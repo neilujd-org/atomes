@@ -61,6 +61,16 @@ describe('what Hidden marks keep off a Profile', () => {
     expect(bySeries.follows).toEqual([]);
   });
 
+  test('a record whose Edition the Catalog does not know is hidden while a Series is Hidden, and shows otherwise', () => {
+    const unknown: Library = { ...library, copies: [{ rkey: 'cx', value: { isbn: '9782723479028', works: ['isbn:9782723479028'], createdAt: at } }], readingStatuses: [], follows: [], loans: [], toBuy: [] };
+
+    expect(withoutHidden(unknown, marks({ series: ['wd:S1'] }), [], editions).copies).toEqual([]);
+    expect(withoutHidden(unknown, marks({ labels: ['l0'] }), labels({ series: ['wd:S1'] }), editions).copies).toEqual([]);
+    expect(withoutHidden(unknown, marks({ works: ['wd:Q1'] }), [], editions).copies).toHaveLength(1);
+    expect(withoutHidden(unknown, marks({ labels: ['l0'] }), labels({ works: ['wd:Q1'] }), editions).copies).toHaveLength(1);
+    expect(withoutHidden(unknown, noMarks, [], editions).copies).toHaveLength(1);
+  });
+
   test('a Label not marked hides nothing', () => {
     expect(withoutHidden(library, noMarks, labels({ works: ['wd:Q1'] }), editions)).toEqual(library);
   });

@@ -28,7 +28,9 @@ export function withoutHidden(library: Library, marks: HiddenMarks, labels: Save
   const seriesHidden = (of: Edition['series'], id?: string) => series.some((hidden) => isSeries(of, hidden) || hidden === id);
   const editionHidden = (isbn: string, ...named: string[]) => {
     const edition = editions.get(isbn);
-    return [...named, `isbn:${isbn}`, ...(edition ? [edition.work.id] : [])].some((work) => works.has(work)) || seriesHidden(edition?.series ?? null);
+    // No Edition: the Series of the book is unknown, so it cannot be proven outside a Hidden Series. Fail closed.
+    if (!edition) return series.length > 0 || [...named, `isbn:${isbn}`].some((work) => works.has(work));
+    return [...named, `isbn:${isbn}`, edition.work.id].some((work) => works.has(work)) || seriesHidden(edition.series);
   };
   const hiddenCopies = new Set(library.copies.filter(({ value }) => editionHidden(value.isbn, ...value.works)).map(({ rkey }) => rkey));
   return {
