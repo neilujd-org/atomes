@@ -147,7 +147,8 @@ export default function ProfileIsland() {
           />
         </div>
 
-        <button class="button button-main" type="submit" disabled={busy}>
+        {/* Not the main action: the Account group above owns the one main action of Settings (Q7). */}
+        <button class="button" type="submit" disabled={busy}>
           {t('profile.save')}
         </button>
         {message && (
@@ -196,7 +197,7 @@ function Find() {
   }
 
   return (
-    <form class="profile-find" role="search" aria-label={t('profile.find')} onSubmit={(event) => void find(event)}>
+    <form class="profile-find" role="search" onSubmit={(event) => void find(event)}>
       <label class="row-label" for="profile-find">
         {t('profile.find')}
       </label>
