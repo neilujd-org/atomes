@@ -175,8 +175,63 @@ export default function ProfileIsland() {
         <p class="row-hint">{t('profile.link-new-hint')}</p>
       </div>
 
+      <Guests />
       <Find />
     </>
+  );
+}
+
+interface Person {
+  id: string;
+  name: string | null;
+}
+
+// The readers who asked to see a Private Profile, and its Guests (ADR 0022):
+// each shows by display name only. The server acts on the Guests of this Account only.
+function Guests() {
+  const [lists, setLists] = useState<{ requests: Person[]; guests: Person[] }>();
+  const [problem, setProblem] = useState(false);
+
+  useEffect(() => {
+    call<{ requests: Person[]; guests: Person[] }>(`${path}/guests`).then(setLists, () => setProblem(true));
+  }, []);
+
+  async function act(action: 'accept' | 'ignore' | 'block' | 'remove', id: string) {
+    setProblem(false);
+    try {
+      setLists(await call(`${path}/guests/${action}`, send('POST', { id })));
+      // The badge of the frame counts the requests.
+      void import('../lib/guest-badge').then(({ startGuestBadge }) => startGuestBadge());
+    } catch {
+      setProblem(true);
+    }
+  }
+
+  const person = ({ id, name }: Person, actions: ('accept' | 'ignore' | 'block' | 'remove')[]) => (
+    <li key={id}>
+      <span>{name ?? t('profile.guest-anonymous')}</span>
+      {actions.map((action) => (
+        <button class="button" type="button" onClick={() => void act(action, id)}>
+          {t(`profile.guest-${action}`)}
+        </button>
+      ))}
+    </li>
+  );
+
+  return (
+    <section class="profile-guests" aria-label={t('profile.guests')}>
+      <p class="row-label">{t('profile.guest-requests')}</p>
+      {problem && (
+        <p class="row-error" role="alert">
+          {t('profile.guest-failed')}
+        </p>
+      )}
+      {lists && lists.requests.length === 0 && <p class="row-hint">{t('profile.guest-requests-none')}</p>}
+      {lists && lists.requests.length > 0 && <ul aria-label={t('profile.guest-requests')}>{lists.requests.map((one) => person(one, ['accept', 'ignore', 'block']))}</ul>}
+      <p class="row-label">{t('profile.guests')}</p>
+      {lists && lists.guests.length === 0 && <p class="row-hint">{t('profile.guests-none')}</p>}
+      {lists && lists.guests.length > 0 && <ul aria-label={t('profile.guests')}>{lists.guests.map((one) => person(one, ['remove']))}</ul>}
+    </section>
   );
 }
 

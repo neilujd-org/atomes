@@ -18,6 +18,7 @@ import { readerOf, sessionCookie, signInAs } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { createExperimental, type Experimental } from './experimental';
+import { createGuests, type Guests } from './guests';
 import { createProfiles, type Profiles } from './profile';
 import { allPartsOff } from '../library/visible';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
@@ -47,6 +48,7 @@ let catalog: Catalog;
 let push: PushSubscriptions;
 let experimental: Experimental;
 let profiles: Profiles;
+let guests: Guests;
 // The reader's public repo on their PDS: none until a test gives one.
 let repoOf: RepoAccess['repoOf'];
 
@@ -60,7 +62,9 @@ function open() {
   library = createLibraryStore(openDatabase(file, librarySteps));
   push = createPushSubscriptions(openDatabase(file, librarySteps));
   experimental = createExperimental(openDatabase(file, librarySteps));
-  profiles = createProfiles(openDatabase(file, librarySteps));
+  const libraryDb = openDatabase(file, librarySteps);
+  profiles = createProfiles(libraryDb);
+  guests = createGuests(libraryDb);
   sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
 }
 
@@ -97,6 +101,7 @@ function request(cookie: string, method: string, path: string): Promise<Response
     push,
     experimental,
     profiles,
+    guests,
   });
 }
 
@@ -178,6 +183,14 @@ async function aliceEverywhere() {
   push.markSent(account, ['9782723478991'], '2026-11-30', true);
   experimental.setOthersUnconfirmed(account, true);
   profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false });
+  // Alice as owner, as visitor, and as a blocked reader.
+  guests.ask(account, accounts.ofDid(bob));
+  guests.ask(accounts.ofDid(bob), account);
+  guests.accept(accounts.ofDid(bob), account);
+  guests.ask(account, 'account-zed' as AccountId);
+  guests.block(account, 'account-zed' as AccountId);
+  guests.ask('account-zed' as AccountId, account);
+  guests.block('account-zed' as AccountId, account);
   expect(rowsHolding([account, email, alice]).length).toBeGreaterThan(0);
   return { a, b, account, email, invite };
 }

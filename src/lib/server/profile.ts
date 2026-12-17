@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { allPartsOff, partNames, type Parts } from '../library/visible';
 import type { AccountId } from './accounts';
+import type { Guests } from './guests';
 
 export const profilePath = '/api/profile';
 export const audiences = ['private', 'shared', 'public'] as const;
@@ -98,26 +99,39 @@ export function createProfiles(db: DatabaseSync): Profiles {
 }
 
 // The Profile access check: who may open the page of a link. `visitor` is the
-// Account of the session, undefined when signed out. Shared asks for a session
-// (401: the page sends the visitor to sign in); Public asks for nothing;
-// Private shows to its reader only until Guests (ADR 0022), and a stranger gets
-// the 404 of an unknown link, so the page does not tell that the link is real.
+// Account of the session, undefined when signed out. Shared and Private ask for
+// a session (401: the page sends the visitor to sign in); Public asks for
+// nothing. A signed-in reader who is neither the owner nor a Guest of a Private
+// Profile gets `locked`: the display name and whether they asked, no part and
+// no Account. Ignore and Block both read as `asked`: never a refusal.
 // The headers are those of the page: never cached, and `noindex` for every
 // Profile but a Public one whose reader allowed indexing.
 export type Opened =
-  | { status: 200; headers: Record<string, string>; profile: ProfileSettings & { account: AccountId } }
+  | { status: 200; headers: Record<string, string>; profile: ProfileSettings & { account: AccountId }; locked?: undefined }
+  | { status: 200; headers: Record<string, string>; locked: { name: string; asked: boolean }; profile?: undefined }
   | { status: 401 | 404; headers: Record<string, string> };
 
 const noStore = { 'cache-control': 'no-store' };
 
-export function openProfile(profiles: Pick<Profiles, 'byLink'>, link: string, visitor: AccountId | undefined): Opened {
+export function openProfile(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Guests, 'isGuest' | 'asked'>, link: string, visitor: AccountId | undefined): Opened {
   const profile = profiles.byLink(link);
   if (!profile) return { status: 404, headers: noStore };
   const mine = visitor === profile.account;
-  if (!mine && profile.audience === 'private') return { status: 404, headers: noStore };
-  if (!mine && profile.audience === 'shared' && !visitor) return { status: 401, headers: noStore };
+  if (!mine && profile.audience !== 'public' && !visitor) return { status: 401, headers: noStore };
+  const headers = { ...noStore, 'x-robots-tag': 'noindex' };
+  if (!mine && profile.audience === 'private' && visitor && !guests.isGuest(profile.account, visitor)) {
+    return { status: 200, headers, locked: { name: profile.name, asked: guests.asked(profile.account, visitor) } };
+  }
   const indexed = profile.audience === 'public' && profile.indexing;
-  return { status: 200, headers: indexed ? noStore : { ...noStore, 'x-robots-tag': 'noindex' }, profile };
+  return { status: 200, headers: indexed ? noStore : headers, profile };
+}
+
+// The "Ask to see" of a signed-in reader on the Private Profile behind a link.
+// Anything else (signed out, the owner, another Audience) does nothing; a
+// blocked reader does nothing and still sees Asked.
+export function askToSee(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Guests, 'ask'>, link: string, visitor: AccountId | undefined): void {
+  const profile = profiles.byLink(link);
+  if (profile && visitor && visitor !== profile.account && profile.audience === 'private') guests.ask(profile.account, visitor);
 }
 
 export interface ProfileDeps {
