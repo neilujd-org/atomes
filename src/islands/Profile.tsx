@@ -5,6 +5,7 @@
 // length, the Audience, the parts.
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../lib/i18n/i18n';
+import { HiddenList } from './Hidden';
 import { partNames, type Parts } from '../lib/library/visible';
 
 interface Settings {
@@ -174,6 +175,8 @@ export default function ProfileIsland() {
         </button>
         <p class="row-hint">{t('profile.link-new-hint')}</p>
       </div>
+
+      <HiddenList />
 
       <Find />
     </>

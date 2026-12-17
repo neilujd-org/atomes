@@ -55,6 +55,7 @@ import { spaceErrorMessage, type Space, type WriteState } from '../lib/space/que
 import { toast } from '../lib/toast';
 import { Cover } from './Cover';
 import { liveSelection, SelectionBar, type SelectionSources } from './Selection';
+import { HiddenSwitch } from './Hidden';
 import { SeriesLabels } from './SeriesLabels';
 import { ReportVolume } from './ReportVolume';
 import { liveVolumeScan, VolumeScan, type VolumeScanSources } from './VolumeScan';
@@ -496,6 +497,7 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
             )}
           </div>
           <SeriesLabels series={edition.series} sources={sources} />
+          <HiddenSwitch kind="series" id={edition.series.id} name={() => edition.series?.title ?? ''} />
         </div>
       </div>
 

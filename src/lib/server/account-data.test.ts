@@ -18,6 +18,7 @@ import { readerOf, sessionCookie, signInAs } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { createExperimental, type Experimental } from './experimental';
+import { createHidden, type Hidden } from './hidden';
 import { createProfiles, type Profiles } from './profile';
 import { allPartsOff } from '../library/visible';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
@@ -47,6 +48,7 @@ let catalog: Catalog;
 let push: PushSubscriptions;
 let experimental: Experimental;
 let profiles: Profiles;
+let hidden: Hidden;
 // The reader's public repo on their PDS: none until a test gives one.
 let repoOf: RepoAccess['repoOf'];
 
@@ -61,6 +63,7 @@ function open() {
   push = createPushSubscriptions(openDatabase(file, librarySteps));
   experimental = createExperimental(openDatabase(file, librarySteps));
   profiles = createProfiles(openDatabase(file, librarySteps));
+  hidden = createHidden(openDatabase(file, librarySteps));
   sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
 }
 
@@ -97,6 +100,7 @@ function request(cookie: string, method: string, path: string): Promise<Response
     push,
     experimental,
     profiles,
+    hidden,
   });
 }
 
@@ -104,6 +108,18 @@ function request(cookie: string, method: string, path: string): Promise<Response
 function fill(account: AccountId, name: string) {
   for (const collection of collections) library.put(account, collection, `${name}-1`, { $type: collection, owner: name });
 }
+
+test('the export holds the Hidden marks of the Account only', async () => {
+  const a = signedIn(alice);
+  signedIn(bob);
+  hidden.set(accounts.ofDid(alice), 'work', 'wd:Q1', true);
+  hidden.set(accounts.ofDid(alice), 'label', 'rkey1', true);
+  hidden.set(accounts.ofDid(bob), 'series', 'wd:Q9', true);
+
+  const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { hidden: unknown };
+
+  expect(body.hidden).toEqual({ works: ['wd:Q1'], series: [], labels: ['rkey1'] });
+});
 
 test('the export holds every collection of the Account, Loans included, and no record of another Account', async () => {
   const a = signedIn(alice);
@@ -177,6 +193,7 @@ async function aliceEverywhere() {
   push.save(account, { endpoint: 'https://fcm.googleapis.com/fcm/send/alice', p256dh: 'p', auth: 'a', device: 'Phone', language: 'en' }, '2026-11-30');
   push.markSent(account, ['9782723478991'], '2026-11-30', true);
   experimental.setOthersUnconfirmed(account, true);
+  hidden.set(account, 'work', 'wd:Q1', true);
   profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false });
   expect(rowsHolding([account, email, alice]).length).toBeGreaterThan(0);
   return { a, b, account, email, invite };

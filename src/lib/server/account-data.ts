@@ -2,7 +2,8 @@
 // ADR 0016, CORE-55), always for the Account of the browser session: no
 // request names an Account.
 //   GET  /api/account/export  One JSON file: every record of the Account, in
-//                             lexicon shape, by collection, and its identities.
+//                             lexicon shape, by collection, its Hidden marks
+//                             and its identities.
 //   POST /api/account/delete  Deletes the Account: records, Shared choices,
 //                             identities, sessions, OAuth session. Answers
 //                             { sharedLeft } and removes the cookie.
@@ -12,6 +13,7 @@ import type { AccountId, Accounts, Did } from './accounts';
 import { sessionCookieHeader } from './auth';
 import type { AuthStore } from './auth-store';
 import type { Experimental } from './experimental';
+import type { Hidden } from './hidden';
 import type { Profiles } from './profile';
 import type { LibraryStore } from './library-store';
 import type { PushSubscriptions } from './push';
@@ -33,10 +35,13 @@ export interface DeleteDeps {
   experimental: Pick<Experimental, 'forget'>;
   // The Profile (ADR 0022).
   profiles: Pick<Profiles, 'forget'>;
+  // The Hidden marks (ADR 0022).
+  hidden: Pick<Hidden, 'forget'>;
 }
 
 export interface AccountDataDeps extends DeleteDeps {
   account: AccountId;
+  hidden: Pick<Hidden, 'marks' | 'forget'>;
   library: Pick<LibraryStore, 'changesSince' | 'forget'>;
 }
 
@@ -52,7 +57,7 @@ export async function handleAccountRequest(request: Request, deps: AccountDataDe
   return Response.json({ error: 'NotFound', message: 'Not found' }, { status: 404, headers: noStore });
 }
 
-function exportLibrary({ account, accounts, library }: AccountDataDeps): Response {
+function exportLibrary({ account, accounts, library, hidden }: AccountDataDeps): Response {
   const records: Record<string, { rkey: string; value: unknown }[]> = Object.fromEntries(recordCollections.map((collection) => [collection, []]));
   for (const { collection, rkey, value } of library.changesSince(account, 0).records) {
     (records[collection] ??= []).push({ rkey, value });
@@ -60,7 +65,7 @@ function exportLibrary({ account, accounts, library }: AccountDataDeps): Respons
   for (const list of Object.values(records)) list.sort((a, b) => (a.rkey < b.rkey ? -1 : a.rkey > b.rkey ? 1 : 0));
   const { did, email } = accounts.identitiesOf(account);
   const now = new Date();
-  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records };
+  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records, hidden: hidden.marks(account) };
   return new Response(JSON.stringify(body, null, 2), {
     headers: {
       ...noStore,
@@ -77,7 +82,7 @@ function exportLibrary({ account, accounts, library }: AccountDataDeps): Respons
 // push subscriptions, its Experimental switch, its sessions, its open Invites, its role, its
 // identities and the Account.
 // `sharedLeft`: the Shared records stay on the PDS, which could not be reached.
-export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
+export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles, hidden }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
   const { did } = accounts.identitiesOf(account);
   const { sharedLeft } = await sharing.forget(account);
   if (did) await revoke(did).catch(() => undefined);
@@ -86,6 +91,7 @@ export async function forgetAccount(account: AccountId, { accounts, library, sha
   push.forget(account);
   experimental.forget(account);
   profiles.forget(account);
+  hidden.forget(account);
   auth.forget(account, did);
   accounts.forget(account);
   return { sharedLeft };

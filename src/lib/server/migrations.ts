@@ -285,6 +285,21 @@ const libraryV14: Step = (db) =>
     );
   `);
 
+// Hidden (ADR 0022, hidden.ts): the Works, Series and Labels a reader keeps off
+// their Profile, by Catalog identifier (Label: record key), with the name the
+// reader saw, for their own list. Kept here only: no PDS record, but part of
+// the export.
+const libraryV15: Step = (db) =>
+  db.exec(`
+    create table hidden (
+      account text not null,
+      kind text not null,
+      id text not null,
+      name text not null default '',
+      primary key (account, kind, id)
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -301,5 +316,6 @@ export const librarySteps: readonly Step[] = [
   libraryV12,
   libraryV13,
   libraryV14,
+  libraryV15,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

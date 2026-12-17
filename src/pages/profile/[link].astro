@@ -21,9 +21,11 @@ import type { Library } from '../../lib/library/model';
 import { profileView } from '../../lib/library/profile-view';
 import { readingStatusCollection, type ReadingStatus } from '../../lib/library/reading-status';
 import { toBuyCollection, type ToBuy } from '../../lib/library/to-buy';
+import { withoutHidden } from '../../lib/library/hidden';
+import { labelCollection, type Label } from '../../lib/library/label';
 import { visibleLibrary } from '../../lib/library/visible';
 import { readerOf } from '../../lib/server/auth';
-import { authDeps, libraryStore, profileStore } from '../../lib/server/instance';
+import { authDeps, hiddenStore, libraryStore, profileStore } from '../../lib/server/instance';
 import { openProfile } from '../../lib/server/profile';
 
 const reader = readerOf(Astro.request, await authDeps());
@@ -35,28 +37,28 @@ if (opened.status !== 200) return new Response(null, { status: 404, headers: ope
 const { profile } = opened;
 const store = libraryStore();
 const saved = <T,>(collection: string) => store.list(profile.account, collection).map(({ rkey, value }) => ({ rkey, value: value as T }));
-const library: Library = visibleLibrary(
-  {
-    copies: saved<Copy>(copyCollection),
-    readingStatuses: saved<ReadingStatus>(readingStatusCollection),
-    follows: saved<Follow>(followCollection),
-    loans: saved<Loan>(loanCollection),
-    toBuy: saved<ToBuy>(toBuyCollection),
-  },
-  profile.parts,
-);
-// The Editions the Catalog already stores: a visitor makes it ask no source.
+const everything: Library = {
+  copies: saved<Copy>(copyCollection),
+  readingStatuses: saved<ReadingStatus>(readingStatusCollection),
+  follows: saved<Follow>(followCollection),
+  loans: saved<Loan>(loanCollection),
+  toBuy: saved<ToBuy>(toBuyCollection),
+};
+// The Editions the Catalog already stores: a visitor makes it ask no source. Loaded
+// before the Hidden marks apply, which need the Work and Series of each Edition.
 const isbns = new Set([
-  ...library.copies.map(({ value }) => value.isbn),
-  ...library.readingStatuses.map(({ value }) => value.isbn),
-  ...library.follows.map(({ value }) => value.anchorIsbn),
-  ...library.toBuy.map(({ value }) => value.isbn),
+  ...everything.copies.map(({ value }) => value.isbn),
+  ...everything.readingStatuses.map(({ value }) => value.isbn),
+  ...everything.follows.map(({ value }) => value.anchorIsbn),
+  ...everything.toBuy.map(({ value }) => value.isbn),
 ]);
 const editions = new Map<string, Edition>();
 for (const isbn of isbns) {
   const edition = catalog().stored(isbn);
   if (edition) editions.set(isbn, edition);
 }
+// What the reader Hid never shows, whatever the parts: then the parts filter.
+const library: Library = visibleLibrary(withoutHidden(everything, hiddenStore().marks(profile.account), saved<Label>(labelCollection), editions), profile.parts);
 
 const language = requestLanguage(Astro.request);
 const t = translator(language);

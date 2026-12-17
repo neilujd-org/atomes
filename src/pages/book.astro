@@ -4,9 +4,11 @@
 // `&isbn=`, a Work not in the Library shows from that Catalog Edition (New Volumes).
 import Icon from '../components/Icon.astro';
 import BookLabels from '../islands/BookLabels';
+import Hidden from '../islands/Hidden';
 import WorkPrivacy from '../islands/WorkPrivacy';
 import AppShell from '../layouts/AppShell.astro';
 import '../styles/correction.css';
+import '../styles/hidden.css';
 // The glow, halo and rings (ADR 0018, Q9): the parts of the Shelf Check result, in this page's tone.
 import '../styles/glow.css';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
@@ -127,6 +129,9 @@ const choices = [
 
         <!-- Keep this Work Private inside a Shared category (src/islands/WorkPrivacy.tsx). -->
         <WorkPrivacy client:only="preact" />
+
+        <!-- Keep this Work off the Profile (src/islands/Hidden.tsx). -->
+        <Hidden client:only="preact" />
 
         <section class="group card" aria-labelledby="copies-title">
           <h2 class="small-heading" id="copies-title">{t('book.copies')}</h2>

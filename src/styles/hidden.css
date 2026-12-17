@@ -1,0 +1,24 @@
+/*
+ * The Hidden switch (src/islands/Hidden.tsx) on the Book page, the Series page
+ * and the Library label filter. Global: the island renders on the device.
+ * Tokens only.
+ */
+.hidden-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.hidden-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.hidden-switch-hint {
+  color: var(--text-quiet);
+  font-size: var(--type-small);
+}
