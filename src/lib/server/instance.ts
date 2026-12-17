@@ -14,6 +14,7 @@ import type { LinkEmailDeps } from './link-email';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
+import { createHidden, type Hidden } from './hidden';
 import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
 import { createOAuthClient, oauthPort, repoAccess } from './oauth';
@@ -31,6 +32,7 @@ let accessRequests: AccessRequests | undefined;
 let push: PushSubscriptions | undefined;
 let experimental: Experimental | undefined;
 let profiles: Profiles | undefined;
+let hidden: Hidden | undefined;
 let sharing: Promise<Sharing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
@@ -100,6 +102,12 @@ export function experimentalSettings(): Experimental {
 export function profileStore(): Profiles {
   profiles ??= createProfiles(open('library.sqlite'));
   return profiles;
+}
+
+// The Hidden marks (ADR 0022), in `library.sqlite`.
+export function hiddenStore(): Hidden {
+  hidden ??= createHidden(open('library.sqlite'));
+  return hidden;
 }
 
 // A new connection to `library.sqlite`, for a store of another module (admin-instance.ts).
