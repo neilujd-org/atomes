@@ -26,6 +26,8 @@ import { session, sessionCookie, signInAs } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { openDatabase, openFile } from './migrate';
 import { authSteps, librarySteps } from './migrations';
+import { allPartsOff } from '../library/visible';
+import { createProfiles } from './profile';
 import { createRoles, type Roles } from './roles';
 import { accountReference } from './account-reference';
 import { createAdminStore } from './admin-store';
@@ -394,6 +396,7 @@ describe('the Accounts part', () => {
     library.delete(carol, 'app.atomes.copy', 'gone');
     correct(carol, '9782723488525');
     makeInvite(db);
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'shared', parts: allPartsOff, indexing: false });
 
     const { totals, accounts: rows } = await view(cookie);
 
@@ -413,6 +416,7 @@ describe('the Accounts part', () => {
       invitesUsed: 0,
       corrections: 1,
       sessions: 2,
+      audience: 'shared',
       invited: [],
       you: false,
       admin: false,
@@ -429,7 +433,9 @@ describe('the Accounts part', () => {
       accounts: { total: 4, new7d: 4, new30d: 4, active7d: 1, active30d: 1 },
       invites: { open: 1, used: 2, expired: 0 },
       records: 2,
+      profiles: { private: 0, shared: 1, public: 0, none: 3 },
     });
+    expect(row(dave).audience).toBeNull();
   });
 
   test('the answer holds no email address, no handle, no DID and nothing a Library holds', async () => {
@@ -438,10 +444,11 @@ describe('the Accounts part', () => {
     accounts.link(carol, 'did', 'did:plc:carol');
     auth.openBrowserSession({ account: carol, handle: 'carol.test' });
     library.put(carol, 'app.atomes.copy', 'one', { $type: 'app.atomes.copy', title: 'A secret title' });
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'public', parts: allPartsOff, indexing: false });
 
     const text = await (await call(cookie, 'GET', '/api/admin/accounts')).text();
 
-    for (const secret of ['carol@', 'example.org', 'carol.test', 'test.reader', 'did:', 'secret title']) expect(text).not.toContain(secret);
+    for (const secret of ['carol@', 'example.org', 'carol.test', 'test.reader', 'did:', 'secret title', 'Carol Reader']) expect(text).not.toContain(secret);
   });
 
   test('flagged Accounts come first, and "flagged only" leaves the others out', async () => {

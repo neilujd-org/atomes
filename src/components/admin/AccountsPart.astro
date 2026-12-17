@@ -12,6 +12,7 @@ import DeleteAccount from './DeleteAccount.astro';
 import Identity from './Identity.astro';
 import { formatDay } from '../../lib/admin/format';
 import { translator, type Language } from '../../lib/i18n/i18n';
+import { audiences } from '../../lib/server/profile';
 import type { AccountsRow } from '../../lib/server/admin';
 import type { AccountRow, Flag, Totals } from '../../lib/server/admin-accounts';
 
@@ -97,6 +98,20 @@ const signInLabels: Record<AccountRow['signIn'], string> = {
         <dd>{format(totals.records)}</dd>
       </dl>
     </div>
+    <div class="card total total-invites" data-profiles>
+      {
+        audiences.map((audience) => (
+          <dl class="figure">
+            <dt>{t(`profile.audience-${audience}`)}</dt>
+            <dd>{format(totals.profiles[audience])}</dd>
+          </dl>
+        ))
+      }
+      <dl class="figure">
+        <dt>{t('admin.no-profile')}</dt>
+        <dd>{format(totals.profiles.none)}</dd>
+      </dl>
+    </div>
   </div>
 </section>
 
@@ -134,6 +149,7 @@ const signInLabels: Record<AccountRow['signIn'], string> = {
               <th scope="col">{t('admin.last-active')}</th>
               <th scope="col">{t('admin.started')}</th>
               <th scope="col">{t('admin.sign-in')}</th>
+              <th scope="col">{t('profile.audience')}</th>
               <th scope="col" class="num">
                 {t('admin.records')}
               </th>
@@ -184,6 +200,9 @@ const signInLabels: Record<AccountRow['signIn'], string> = {
                   </span>
                 </td>
                 <td data-label={t('admin.sign-in')}>{signInLabels[account.signIn]}</td>
+                <td data-label={t('profile.audience')}>
+                  {account.audience ? t(`profile.audience-${account.audience}`) : <span class="none">{t('admin.no-profile')}</span>}
+                </td>
                 <td data-label={t('admin.records')} class="num">
                   {format(account.records)}
                 </td>
