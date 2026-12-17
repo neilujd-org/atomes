@@ -2,6 +2,7 @@
 import Icon from '../components/Icon.astro';
 import type { IconName } from '../components/icons';
 import Experimental from '../islands/Experimental';
+import Profile from '../islands/Profile';
 import Sharing from '../islands/Sharing';
 import AppShell from '../layouts/AppShell.astro';
 import { version } from '../../package.json';
@@ -301,6 +302,13 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
           </div>
         </form>
       </dialog>
+    </section>
+    <!-- Profile (ADR 0022): display name, Audience, parts, link, and the search of other readers (src/islands/Profile.tsx). -->
+    <section class="group" aria-labelledby="profile-title">
+      <h2 class="small-heading" id="profile-title">{t('profile.title')}</h2>
+      <div class="card group-card">
+        <Profile client:only="preact" />
+      </div>
     </section>
     <!-- Experimental (ADR 0023): a switch of the Account, kept on the server (src/islands/Experimental.tsx). -->
     <section class="group" aria-labelledby="experimental-title">

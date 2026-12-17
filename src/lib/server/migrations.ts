@@ -270,6 +270,21 @@ const libraryV13: Step = (db) =>
     alter table account add column added_from_request integer not null default 0;
   `);
 
+// Profiles (ADR 0022, profile.ts): one row for each Account that set a display
+// name. `link` is random and unique; `parts` is the JSON of the six switches.
+// Not a reader record: it stays out of the export for now.
+const libraryV14: Step = (db) =>
+  db.exec(`
+    create table profile (
+      account text primary key,
+      name text not null,
+      link text not null unique,
+      audience text not null default 'private',
+      parts text not null,
+      indexing integer not null default 0
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -285,5 +300,6 @@ export const librarySteps: readonly Step[] = [
   libraryV11,
   libraryV12,
   libraryV13,
+  libraryV14,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

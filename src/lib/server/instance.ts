@@ -14,6 +14,7 @@ import type { LinkEmailDeps } from './link-email';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
+import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
 import { createOAuthClient, oauthPort, repoAccess } from './oauth';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
@@ -29,6 +30,7 @@ let roles: Roles | undefined;
 let accessRequests: AccessRequests | undefined;
 let push: PushSubscriptions | undefined;
 let experimental: Experimental | undefined;
+let profiles: Profiles | undefined;
 let sharing: Promise<Sharing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
@@ -92,6 +94,12 @@ export function pushSubscriptions(): PushSubscriptions {
 export function experimentalSettings(): Experimental {
   experimental ??= createExperimental(open('library.sqlite'));
   return experimental;
+}
+
+// The Profiles (ADR 0022), in `library.sqlite`.
+export function profileStore(): Profiles {
+  profiles ??= createProfiles(open('library.sqlite'));
+  return profiles;
 }
 
 // A new connection to `library.sqlite`, for a store of another module (admin-instance.ts).

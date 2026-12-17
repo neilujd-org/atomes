@@ -12,6 +12,7 @@ import type { AccountId, Accounts, Did } from './accounts';
 import { sessionCookieHeader } from './auth';
 import type { AuthStore } from './auth-store';
 import type { Experimental } from './experimental';
+import type { Profiles } from './profile';
 import type { LibraryStore } from './library-store';
 import type { PushSubscriptions } from './push';
 import type { Sharing } from './sharing';
@@ -30,6 +31,8 @@ export interface DeleteDeps {
   push: Pick<PushSubscriptions, 'forget'>;
   // The Experimental switch of Settings.
   experimental: Pick<Experimental, 'forget'>;
+  // The Profile (ADR 0022).
+  profiles: Pick<Profiles, 'forget'>;
 }
 
 export interface AccountDataDeps extends DeleteDeps {
@@ -74,7 +77,7 @@ function exportLibrary({ account, accounts, library }: AccountDataDeps): Respons
 // push subscriptions, its Experimental switch, its sessions, its open Invites, its role, its
 // identities and the Account.
 // `sharedLeft`: the Shared records stay on the PDS, which could not be reached.
-export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
+export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
   const { did } = accounts.identitiesOf(account);
   const { sharedLeft } = await sharing.forget(account);
   if (did) await revoke(did).catch(() => undefined);
@@ -82,6 +85,7 @@ export async function forgetAccount(account: AccountId, { accounts, library, sha
   catalog.forgetAuthor(account);
   push.forget(account);
   experimental.forget(account);
+  profiles.forget(account);
   auth.forget(account, did);
   accounts.forget(account);
   return { sharedLeft };

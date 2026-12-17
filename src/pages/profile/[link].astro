@@ -1,0 +1,224 @@
+---
+// A Profile page (ADR 0022): the parts a reader turned on, for a visitor who
+// has the link. Checked on the server on every request, outside the client
+// `gate()`: a Public Profile needs no Account (src/lib/server/profile.ts,
+// `openProfile`). The visitor gets only the records they may see, and the
+// numbers are computed from those records only. Never the email address, the
+// Account Reference, a borrower or a Label name. `no-store`; `noindex` unless
+// the reader allowed search engines on a Public Profile; the service worker
+// keeps none of it (public/sw.js).
+import '@fontsource-variable/schibsted-grotesk';
+import '../../styles/theme.css';
+import PageHead from '../../components/PageHead.astro';
+import { bootScript } from '../../lib/appearance';
+import { catalog } from '../../lib/catalog/instance';
+import type { Edition } from '../../lib/catalog/catalog';
+import { requestLanguage, translator } from '../../lib/i18n/i18n';
+import { copyCollection, type Copy } from '../../lib/library/copy';
+import { followCollection, type Follow } from '../../lib/library/follow';
+import { loanCollection, type Loan } from '../../lib/library/loan';
+import type { Library } from '../../lib/library/model';
+import { profileView } from '../../lib/library/profile-view';
+import { readingStatusCollection, type ReadingStatus } from '../../lib/library/reading-status';
+import { toBuyCollection, type ToBuy } from '../../lib/library/to-buy';
+import { visibleLibrary } from '../../lib/library/visible';
+import { readerOf } from '../../lib/server/auth';
+import { authDeps, libraryStore, profileStore } from '../../lib/server/instance';
+import { openProfile } from '../../lib/server/profile';
+
+const reader = readerOf(Astro.request, await authDeps());
+const opened = openProfile(profileStore(), Astro.params.link ?? '', reader?.account);
+for (const [name, value] of Object.entries(opened.headers)) Astro.response.headers.set(name, value);
+if (opened.status === 401) return Astro.redirect('/sign-in');
+if (opened.status !== 200) return new Response(null, { status: 404, headers: opened.headers });
+
+const { profile } = opened;
+const store = libraryStore();
+const saved = <T,>(collection: string) => store.list(profile.account, collection).map(({ rkey, value }) => ({ rkey, value: value as T }));
+const library: Library = visibleLibrary(
+  {
+    copies: saved<Copy>(copyCollection),
+    readingStatuses: saved<ReadingStatus>(readingStatusCollection),
+    follows: saved<Follow>(followCollection),
+    loans: saved<Loan>(loanCollection),
+    toBuy: saved<ToBuy>(toBuyCollection),
+  },
+  profile.parts,
+);
+// The Editions the Catalog already stores: a visitor makes it ask no source.
+const isbns = new Set([
+  ...library.copies.map(({ value }) => value.isbn),
+  ...library.readingStatuses.map(({ value }) => value.isbn),
+  ...library.follows.map(({ value }) => value.anchorIsbn),
+  ...library.toBuy.map(({ value }) => value.isbn),
+]);
+const editions = new Map<string, Edition>();
+for (const isbn of isbns) {
+  const edition = catalog().stored(isbn);
+  if (edition) editions.set(isbn, edition);
+}
+
+const language = requestLanguage(Astro.request);
+const t = translator(language);
+const view = profileView(library, profile.parts, editions, language, new Date());
+const indexable = !('x-robots-tag' in opened.headers);
+const stats = view.statistics;
+---
+
+<html lang={language}>
+  <head>
+    <PageHead title={t('profile.of', profile.name)} boot={bootScript}>
+      {!indexable && <meta name="robots" content="noindex" />}
+    </PageHead>
+  </head>
+  <body>
+    <main class="profile">
+      <h1>{profile.name}</h1>
+      <p class="quiet">{t('profile.of', profile.name)}</p>
+
+      {
+        view.owned && (
+          <section aria-labelledby="part-owned">
+            <h2 id="part-owned">{t('profile.part-owned')}</h2>
+            {view.owned.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
+              <ul>
+                {view.owned.map(({ title, acquiredAt }) => (
+                  <li>
+                    {title}
+                    {acquiredAt && <span class="quiet"> · {t('profile.acquired', acquiredAt)}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      }
+
+      {
+        view.statuses && (
+          <section aria-labelledby="part-statuses">
+            <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
+            {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
+              <ul>
+                {view.statuses.map(({ title, status, startedAt, finishedAt }) => (
+                  <li>
+                    {title} <span class="quiet">· {t(`status.${status}`)}</span>
+                    {startedAt && <span class="quiet"> · {t('profile.started', startedAt)}</span>}
+                    {finishedAt && <span class="quiet"> · {t('profile.finished', finishedAt)}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      }
+
+      {
+        view.toBuy && (
+          <section aria-labelledby="part-to-buy">
+            <h2 id="part-to-buy">{t('profile.part-toBuy')}</h2>
+            {view.toBuy.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.toBuy.map(({ title }) => <li>{title}</li>)}</ul>}
+          </section>
+        )
+      }
+
+      {
+        view.loans && (
+          <section aria-labelledby="part-loans">
+            <h2 id="part-loans">{t('profile.part-loans')}</h2>
+            {view.loans.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
+              <ul>
+                {view.loans.map(({ title, lentAt, returnedAt }) => (
+                  <li>
+                    {title ?? t('profile.unnamed-book')} <span class="quiet">· {t('profile.lent', lentAt)}</span>
+                    {returnedAt && <span class="quiet"> · {t('profile.returned', returnedAt)}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      }
+
+      {
+        view.follows && (
+          <section aria-labelledby="part-follows">
+            <h2 id="part-follows">{t('profile.part-follows')}</h2>
+            {view.follows.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.follows.map(({ title }) => <li>{title}</li>)}</ul>}
+          </section>
+        )
+      }
+
+      {
+        stats && (
+          <section aria-labelledby="part-statistics">
+            <h2 id="part-statistics">{t('profile.part-statistics')}</h2>
+            <dl class="numbers">
+              <div><dt>{t('profile.stat-read')}</dt><dd data-stat="read">{stats.read}</dd></div>
+              <div><dt>{t('profile.stat-added')}</dt><dd data-stat="added">{stats.added}</dd></div>
+              <div><dt>{t('profile.stat-owned')}</dt><dd data-stat="owned">{stats.ownedCopies}</dd></div>
+              <div><dt>{t('profile.stat-reading')}</dt><dd data-stat="reading">{stats.reading}</dd></div>
+              <div><dt>{t('profile.stat-lent')}</dt><dd data-stat="lent">{stats.lentNow}</dd></div>
+              <div><dt>{t('profile.stat-followed')}</dt><dd data-stat="followed">{stats.followed}</dd></div>
+            </dl>
+          </section>
+        )
+      }
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  .profile {
+    max-width: 40rem;
+    margin-inline: auto;
+    padding: var(--space-24) var(--space-20);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-24);
+  }
+
+  .profile h1,
+  .profile h2,
+  .profile p,
+  .profile ul,
+  .profile dl {
+    margin: 0;
+  }
+
+  .profile h2 {
+    font-size: var(--type-heading);
+    margin-bottom: var(--space-8);
+  }
+
+  .profile ul {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .profile .quiet {
+    color: var(--text-quiet);
+  }
+
+  .profile .numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-12);
+  }
+
+  .profile .numbers div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  .profile .numbers dd {
+    margin: 0;
+    font-size: var(--type-heading);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

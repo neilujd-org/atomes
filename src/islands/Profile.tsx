@@ -1,0 +1,224 @@
+// The Profile group of Settings, a Preact island (ADR 0022): the display name,
+// the Audience, the six parts, the link and its renewal, and a search of the
+// other readers of this instance by name. Kept by the Account on the server
+// (src/lib/server/profile.ts). The server checks everything again: the name
+// length, the Audience, the parts.
+import { useEffect, useState } from 'preact/hooks';
+import { t } from '../lib/i18n/i18n';
+import { partNames, type Parts } from '../lib/library/visible';
+
+interface Settings {
+  name: string;
+  audience: 'private' | 'shared' | 'public';
+  parts: Parts;
+  indexing: boolean;
+  link: string | null;
+}
+
+const path = '/api/profile';
+const audiences = ['private', 'shared', 'public'] as const;
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin', ...init });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  return (await response.json()) as T;
+}
+
+const send = (method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { 'content-type': 'application/json' },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export default function ProfileIsland() {
+  const [settings, setSettings] = useState<Settings>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; problem: boolean }>();
+
+  useEffect(() => {
+    call<Settings>(path).then(setSettings, () => setMessage({ text: t('profile.load-failed'), problem: true }));
+  }, []);
+
+  if (!settings) return message ? <p class="row-error" role="alert">{message.text}</p> : null;
+
+  const change = (next: Partial<Settings>) => setSettings({ ...settings, ...next });
+  const origin = typeof location === 'undefined' ? '' : location.origin;
+
+  async function save(event: Event) {
+    event.preventDefault();
+    if (!settings) return;
+    const name = settings.name.trim();
+    if (name.length === 0 || [...name].length > 40) return setMessage({ text: t('profile.name-invalid'), problem: true });
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const { audience, parts, indexing } = settings;
+      setSettings(await call<Settings>(path, send('PUT', { name, audience, parts, indexing })));
+      setMessage({ text: t('profile.saved'), problem: false });
+    } catch {
+      setMessage({ text: t('profile.failed'), problem: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function newLink() {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const { link } = await call<{ link: string }>(`${path}/link`, send('POST'));
+      change({ link });
+    } catch {
+      setMessage({ text: t('profile.failed'), problem: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <form class="profile-settings" onSubmit={(event) => void save(event)}>
+        <p class="row-hint">{t('profile.hint')}</p>
+        <label class="row-label" for="profile-name">
+          {t('profile.name')}
+        </label>
+        <input
+          class="field"
+          id="profile-name"
+          type="text"
+          maxLength={80}
+          autocomplete="off"
+          aria-describedby="profile-name-hint"
+          value={settings.name}
+          onInput={(event) => change({ name: event.currentTarget.value })}
+        />
+        <p class="row-hint" id="profile-name-hint">
+          {t('profile.name-hint')}
+        </p>
+
+        <label class="row-label" for="profile-audience">
+          {t('profile.audience')}
+        </label>
+        <select class="field" id="profile-audience" aria-describedby="profile-audience-hint" value={settings.audience} onChange={(event) => change({ audience: event.currentTarget.value as Settings['audience'] })}>
+          {audiences.map((audience) => (
+            <option value={audience} selected={settings.audience === audience}>
+              {t(`profile.audience-${audience}`)}
+            </option>
+          ))}
+        </select>
+        <p class="row-hint" id="profile-audience-hint">
+          {t('profile.audience-hint')}
+        </p>
+
+        <p class="row-label" id="profile-parts">
+          {t('profile.parts')}
+        </p>
+        <p class="row-hint">{t('profile.parts-hint')}</p>
+        {partNames.map((part) => (
+          <div class="row" key={part}>
+            <p class="row-label" id={`profile-part-${part}`}>
+              {t(`profile.part-${part}`)}
+            </p>
+            <input
+              class="switch"
+              type="checkbox"
+              role="switch"
+              aria-labelledby={`profile-part-${part}`}
+              checked={settings.parts[part]}
+              onChange={(event) => change({ parts: { ...settings.parts, [part]: event.currentTarget.checked } })}
+            />
+          </div>
+        ))}
+
+        <div class="row">
+          <div>
+            <p class="row-label" id="profile-indexing">
+              {t('profile.indexing')}
+            </p>
+            <p class="row-hint">{t('profile.indexing-hint')}</p>
+          </div>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="profile-indexing"
+            checked={settings.indexing}
+            onChange={(event) => change({ indexing: event.currentTarget.checked })}
+          />
+        </div>
+
+        <button class="button button-main" type="submit" disabled={busy}>
+          {t('profile.save')}
+        </button>
+        {message && (
+          <p class={message.problem ? 'row-error' : 'row-hint'} role={message.problem ? 'alert' : 'status'}>
+            {message.text}
+          </p>
+        )}
+      </form>
+
+      <div class="profile-link">
+        <p class="row-label">{t('profile.link')}</p>
+        {settings.link ? (
+          <p class="row-hint">
+            <a href={`/profile/${settings.link}`} data-profile-link>
+              {`${origin}/profile/${settings.link}`}
+            </a>
+          </p>
+        ) : (
+          <p class="row-hint">{t('profile.link-none')}</p>
+        )}
+        <button class="button" type="button" disabled={busy || !settings.link} onClick={() => void newLink()}>
+          {t('profile.link-new')}
+        </button>
+        <p class="row-hint">{t('profile.link-new-hint')}</p>
+      </div>
+
+      <Find />
+    </>
+  );
+}
+
+// The other readers of this instance, by display name.
+function Find() {
+  const [words, setWords] = useState('');
+  const [found, setFound] = useState<{ name: string; link: string }[]>();
+  const [problem, setProblem] = useState(false);
+
+  async function find(event: Event) {
+    event.preventDefault();
+    setProblem(false);
+    try {
+      setFound((await call<{ profiles: { name: string; link: string }[] }>(`${path}/search?q=${encodeURIComponent(words)}`)).profiles);
+    } catch {
+      setProblem(true);
+    }
+  }
+
+  return (
+    <form class="profile-find" role="search" aria-label={t('profile.find')} onSubmit={(event) => void find(event)}>
+      <label class="row-label" for="profile-find">
+        {t('profile.find')}
+      </label>
+      <input class="field" id="profile-find" type="search" autocomplete="off" value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+      <button class="button" type="submit">
+        {t('profile.find-go')}
+      </button>
+      {problem && (
+        <p class="row-error" role="alert">
+          {t('profile.find-failed')}
+        </p>
+      )}
+      {found && found.length === 0 && <p class="row-hint">{t('profile.find-none')}</p>}
+      {found && found.length > 0 && (
+        <ul aria-label={t('profile.found')}>
+          {found.map(({ name, link }) => (
+            <li key={link}>
+              <a href={`/profile/${link}`}>{name}</a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}
