@@ -9,6 +9,7 @@ import { version } from '../../package.json';
 import { languageCookie, parseLanguage, requestLanguage, translator } from '../lib/i18n/i18n';
 import { nativeLanguageName, preferredLanguages } from '../lib/catalog/languages';
 import { landingPage } from '../lib/server/settings';
+import '../styles/hidden.css';
 
 const appLanguage = requestLanguage(Astro.request);
 const t = translator(appLanguage);

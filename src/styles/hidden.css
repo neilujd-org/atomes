@@ -22,3 +22,27 @@
   color: var(--text-quiet);
   font-size: var(--type-small);
 }
+
+/*
+ * The lists of Profile settings (src/islands/Hidden.tsx, src/islands/Profile.tsx):
+ * what is Hidden, the requests and the Guests. One row each: the name, then its
+ * buttons, all inside the row.
+ */
+.profile-hidden ul,
+.profile-guests ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-hidden li,
+.profile-guests li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
