@@ -22,6 +22,7 @@ const facts = (over: Partial<AccountFacts> = {}): AccountFacts => ({
   corrections: 0,
   corrections7d: 0,
   sessions: 0,
+  audience: null,
   ...over,
 });
 
@@ -142,5 +143,24 @@ test('totals: Accounts in total, new and active in 7 and 30 days, and the record
     accounts: { total: 3, new7d: 1, new30d: 2, active7d: 1, active30d: 2 },
     invites: { open: 1, used: 2, expired: 3 },
     records: 15,
+    profiles: { private: 0, shared: 0, public: 0, none: 3 },
   });
+});
+
+test('totals: Profiles for each Audience, and the Accounts with no Profile', () => {
+  const totals = totalsOf(
+    [facts({ audience: 'private' }), facts({ audience: 'shared' }), facts({ audience: 'shared' }), facts({ audience: 'public' }), facts(), facts()],
+    { open: 0, used: 0, expired: 0 },
+    now,
+  );
+
+  expect(totals.profiles).toEqual({ private: 1, shared: 2, public: 1, none: 2 });
+});
+
+test('row: the Audience of the Account, or null with no Profile, and never a display name', () => {
+  const rows = accountRows([facts({ account: 'with', audience: 'public' }), facts({ account: 'without' })], new Map(), now);
+
+  expect(rows.find(({ account }) => account === 'with')!.audience).toBe('public');
+  expect(rows.find(({ account }) => account === 'without')!.audience).toBeNull();
+  expect(Object.keys(rows[0])).not.toContain('name');
 });

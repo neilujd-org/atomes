@@ -7,6 +7,7 @@ import type { AccountFacts, Start, Totals } from './admin-accounts';
 import { readLog, writeLog, type LogLine } from './admin-log';
 import { inviteLifetimeMs, makeInvite, type InviteOrigin } from './invites';
 import { inTransaction } from './migrate';
+import type { Audience } from './profile';
 
 // An Invite as the Invites part lists it. `id` is the hash of its token: the
 // instance keeps no token, so no list can show a link again.
@@ -72,6 +73,8 @@ export function createAdminStore(db: DatabaseSync): AdminStore {
       const all = <T>(sql: string, ...values: string[]) => db.prepare(sql).all(...values) as T[];
       const by = <T extends { account: string }>(rows: T[]) => new Map(rows.map((row) => [row.account, row]));
 
+      // Never `name`: the panel shows no display name.
+      const audiences = new Map(all<{ account: string; audience: Audience }>('select account, audience from profile').map((row) => [row.account, row.audience]));
       const identities = by(all<{ account: string; kinds: string }>('select account, group_concat(kind) as kinds from identity group by account'));
       const records = by(
         all<{ account: string; records: number; changed7d: number; changed24h: number }>(
@@ -115,6 +118,7 @@ export function createAdminStore(db: DatabaseSync): AdminStore {
           changed24h: records.get(id)?.changed24h ?? 0,
           invitesMade: made.get(id)?.made ?? 0,
           invitesUsed: made.get(id)?.used ?? 0,
+          audience: audiences.get(id) ?? null,
         };
       });
     },

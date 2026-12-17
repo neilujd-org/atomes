@@ -30,6 +30,11 @@ test('An Admin makes Invites, adds an Account, shows its identity, deletes it an
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Admin panel' })).toBeVisible();
 
+  // The totals count the Profiles of each Audience, and the Accounts with no Profile; each row has its Audience.
+  const profiles = page.locator('[data-profiles]');
+  for (const audience of ['Private', 'Shared', 'Public', 'No Profile']) await expect(profiles.getByText(audience, { exact: true })).toBeVisible();
+  await expect(page.locator('tbody[data-account]').first().getByText(/^(Private|Shared|Public|No Profile)$/)).toBeVisible();
+
   // Another site cannot act with the Admin's session.
   expect((await page.request.post('/api/admin/invites', { data: { count: 1 }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
 
