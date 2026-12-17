@@ -2,18 +2,24 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { AccountId } from './accounts';
 import { openDatabase } from './migrate';
 import { librarySteps } from './migrations';
-import { createProfiles, handleProfileRequest, openProfile, type Profiles } from './profile';
+import { createGuests, type Guests } from './guests';
+import { askToSee, createProfiles, handleProfileRequest, openProfile, type Profiles } from './profile';
 import { allPartsOff } from '../library/visible';
 
 const julie = 'account-julie' as AccountId;
 const paul = 'account-paul' as AccountId;
+const lea = 'account-lea' as AccountId;
 let profiles: Profiles;
+let guests: Guests;
+const open = (link: string, visitor: AccountId | undefined) => openProfile(profiles, guests, link, visitor);
 
 const settings = { name: 'Julie', audience: 'private' as const, parts: allPartsOff, indexing: false };
 const linkOf = (account: AccountId) => profiles.settings(account).link!;
 
 beforeEach(() => {
-  profiles = createProfiles(openDatabase(':memory:', librarySteps));
+  const db = openDatabase(':memory:', librarySteps);
+  profiles = createProfiles(db);
+  guests = createGuests(db);
 });
 
 describe('the Profile access check', () => {
@@ -21,24 +27,57 @@ describe('the Profile access check', () => {
     profiles.save(julie, { ...settings, audience: 'shared' });
     const link = linkOf(julie);
 
-    expect(openProfile(profiles, link, undefined).status).toBe(401);
-    expect(openProfile(profiles, link, paul).status).toBe(200);
+    expect(open(link, undefined).status).toBe(401);
+    expect(open(link, paul).status).toBe(200);
   });
 
   test('Public accepts a signed-out visitor', () => {
     profiles.save(julie, { ...settings, audience: 'public' });
 
-    expect(openProfile(profiles, linkOf(julie), undefined).status).toBe(200);
+    expect(open(linkOf(julie), undefined).status).toBe(200);
   });
 
-  test('Private shows to its reader only, and a stranger gets the same 404 as an unknown link', () => {
+  test('Private asks a signed-out visitor to sign in, as Shared does', () => {
     profiles.save(julie, settings);
+
+    expect(open(linkOf(julie), undefined).status).toBe(401);
+    expect(open('unknown', paul).status).toBe(404);
+  });
+
+  test('a signed-in stranger gets the display name and the way to ask, never the parts', () => {
+    profiles.save(julie, { ...settings, parts: { ...allPartsOff, owned: true } });
     const link = linkOf(julie);
 
-    expect(openProfile(profiles, link, julie).status).toBe(200);
-    expect(openProfile(profiles, link, paul).status).toBe(404);
-    expect(openProfile(profiles, link, undefined).status).toBe(404);
-    expect(openProfile(profiles, 'unknown', paul).status).toBe(404);
+    expect(open(link, julie)).toMatchObject({ status: 200, profile: { account: julie } });
+    const opened = open(link, paul);
+    expect(opened).toMatchObject({ status: 200, locked: { name: 'Julie', asked: false } });
+    expect(opened).not.toHaveProperty('profile');
+
+    guests.ask(julie, paul);
+    expect(open(link, paul)).toMatchObject({ locked: { asked: true } });
+  });
+
+  test('a Guest gets the Profile, and a removed Guest goes back to the display name', () => {
+    profiles.save(julie, settings);
+    const link = linkOf(julie);
+    guests.ask(julie, paul);
+    guests.accept(julie, paul);
+
+    expect(open(link, paul)).toMatchObject({ status: 200, profile: { account: julie } });
+
+    guests.remove(julie, paul);
+    expect(open(link, paul)).toMatchObject({ status: 200, locked: { asked: false } });
+  });
+
+  test('a blocked or ignored reader sees Asked, never a refusal', () => {
+    profiles.save(julie, settings);
+    guests.ask(julie, paul);
+    guests.ignore(julie, paul);
+    guests.block(julie, lea);
+    guests.ask(julie, lea);
+
+    expect(open(linkOf(julie), paul)).toMatchObject({ locked: { asked: true } });
+    expect(open(linkOf(julie), lea)).toMatchObject({ locked: { asked: true } });
   });
 
   test('a new link stops the old one', () => {
@@ -47,8 +86,8 @@ describe('the Profile access check', () => {
     profiles.newLink(julie);
 
     expect(linkOf(julie)).not.toBe(old);
-    expect(openProfile(profiles, old, undefined).status).toBe(404);
-    expect(openProfile(profiles, linkOf(julie), undefined).status).toBe(200);
+    expect(open(old, undefined).status).toBe(404);
+    expect(open(linkOf(julie), undefined).status).toBe(200);
   });
 
   test('the link is random and keeps through a change of settings', () => {
@@ -61,18 +100,40 @@ describe('the Profile access check', () => {
   });
 });
 
+describe('asking to see a Private Profile', () => {
+  test('a signed-in reader asks once, and the owner finds the request', () => {
+    profiles.save(julie, settings);
+    askToSee(profiles, guests, linkOf(julie), paul);
+    askToSee(profiles, guests, linkOf(julie), paul);
+
+    expect(guests.requests(julie)).toEqual([paul]);
+  });
+
+  test('nothing from a signed-out visitor, the owner, an unknown link or a Profile that is not Private', () => {
+    profiles.save(julie, settings);
+    askToSee(profiles, guests, linkOf(julie), undefined);
+    askToSee(profiles, guests, linkOf(julie), julie);
+    askToSee(profiles, guests, 'unknown', paul);
+    profiles.save(julie, { ...settings, audience: 'shared' });
+    askToSee(profiles, guests, linkOf(julie), paul);
+
+    expect(guests.requests(julie)).toEqual([]);
+    expect(guests.asked(julie, paul)).toBe(false);
+  });
+});
+
 describe('the page headers', () => {
   test('a Public Profile says noindex until the reader allows indexing', () => {
     profiles.save(julie, { ...settings, audience: 'public' });
-    expect(openProfile(profiles, linkOf(julie), undefined).headers['x-robots-tag']).toBe('noindex');
+    expect(open(linkOf(julie), undefined).headers['x-robots-tag']).toBe('noindex');
 
     profiles.save(julie, { ...settings, audience: 'public', indexing: true });
-    expect(openProfile(profiles, linkOf(julie), undefined).headers['x-robots-tag']).toBeUndefined();
+    expect(open(linkOf(julie), undefined).headers['x-robots-tag']).toBeUndefined();
   });
 
   test('indexing never applies to a Shared Profile, and no page is cached', () => {
     profiles.save(julie, { ...settings, audience: 'shared', indexing: true });
-    const { headers } = openProfile(profiles, linkOf(julie), paul);
+    const { headers } = open(linkOf(julie), paul);
 
     expect(headers['x-robots-tag']).toBe('noindex');
     expect(headers['cache-control']).toBe('no-store');

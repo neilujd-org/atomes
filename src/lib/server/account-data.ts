@@ -14,6 +14,7 @@ import { sessionCookieHeader } from './auth';
 import type { AuthStore } from './auth-store';
 import type { Experimental } from './experimental';
 import type { Hidden } from './hidden';
+import type { Guests } from './guests';
 import type { Profiles } from './profile';
 import type { LibraryStore } from './library-store';
 import type { PushSubscriptions } from './push';
@@ -37,6 +38,8 @@ export interface DeleteDeps {
   profiles: Pick<Profiles, 'forget'>;
   // The Hidden marks (ADR 0022).
   hidden: Pick<Hidden, 'forget'>;
+  // Its Guests, requests and blocks, as owner and as visitor (ADR 0022).
+  guests: Pick<Guests, 'forget'>;
 }
 
 export interface AccountDataDeps extends DeleteDeps {
@@ -82,7 +85,7 @@ function exportLibrary({ account, accounts, library, hidden }: AccountDataDeps):
 // push subscriptions, its Experimental switch, its sessions, its open Invites, its role, its
 // identities and the Account.
 // `sharedLeft`: the Shared records stay on the PDS, which could not be reached.
-export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles, hidden }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
+export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles, hidden, guests }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
   const { did } = accounts.identitiesOf(account);
   const { sharedLeft } = await sharing.forget(account);
   if (did) await revoke(did).catch(() => undefined);
@@ -92,6 +95,7 @@ export async function forgetAccount(account: AccountId, { accounts, library, sha
   experimental.forget(account);
   profiles.forget(account);
   hidden.forget(account);
+  guests.forget(account);
   auth.forget(account, did);
   accounts.forget(account);
   return { sharedLeft };

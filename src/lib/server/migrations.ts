@@ -300,6 +300,19 @@ const libraryV15: Step = (db) =>
     );
   `);
 
+// Guests of a Private Profile (ADR 0022, guests.ts): pairs of Account ids.
+// `ignored` keeps an ignored request, so the visitor still sees Asked.
+// Not reader records: out of the export.
+const libraryV16: Step = (db) =>
+  db.exec(`
+    create table guest_request (owner text not null, visitor text not null, ignored integer not null default 0, primary key (owner, visitor));
+    create table guest (owner text not null, visitor text not null, primary key (owner, visitor));
+    create table guest_block (owner text not null, visitor text not null, primary key (owner, visitor));
+    create index guest_request_visitor on guest_request (visitor);
+    create index guest_visitor on guest (visitor);
+    create index guest_block_visitor on guest_block (visitor);
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -317,5 +330,6 @@ export const librarySteps: readonly Step[] = [
   libraryV13,
   libraryV14,
   libraryV15,
+  libraryV16,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

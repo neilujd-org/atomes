@@ -15,6 +15,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
 import { createHidden, type Hidden } from './hidden';
+import { createGuests, type Guests } from './guests';
 import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
 import { createOAuthClient, oauthPort, repoAccess } from './oauth';
@@ -33,6 +34,7 @@ let push: PushSubscriptions | undefined;
 let experimental: Experimental | undefined;
 let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
+let guests: Guests | undefined;
 let sharing: Promise<Sharing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
@@ -108,6 +110,12 @@ export function profileStore(): Profiles {
 export function hiddenStore(): Hidden {
   hidden ??= createHidden(open('library.sqlite'));
   return hidden;
+}
+
+// The Guests of Private Profiles (ADR 0022), in `library.sqlite`.
+export function guestStore(): Guests {
+  guests ??= createGuests(open('library.sqlite'));
+  return guests;
 }
 
 // A new connection to `library.sqlite`, for a store of another module (admin-instance.ts).

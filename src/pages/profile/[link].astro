@@ -25,61 +25,88 @@ import { withoutHidden } from '../../lib/library/hidden';
 import { labelCollection, type Label } from '../../lib/library/label';
 import { visibleLibrary } from '../../lib/library/visible';
 import { readerOf } from '../../lib/server/auth';
-import { authDeps, hiddenStore, libraryStore, profileStore } from '../../lib/server/instance';
-import { openProfile } from '../../lib/server/profile';
+import { authDeps, guestStore, hiddenStore, libraryStore, profileStore } from '../../lib/server/instance';
+import { askToSee, openProfile } from '../../lib/server/profile';
 
 const reader = readerOf(Astro.request, await authDeps());
-const opened = openProfile(profileStore(), Astro.params.link ?? '', reader?.account);
+const link = Astro.params.link ?? '';
+// "Ask to see" is a plain form: it works before any script has run.
+if (Astro.request.method === 'POST') {
+  askToSee(profileStore(), guestStore(), link, reader?.account);
+  return Astro.redirect(Astro.url.pathname, 303);
+}
+const opened = openProfile(profileStore(), guestStore(), link, reader?.account);
 for (const [name, value] of Object.entries(opened.headers)) Astro.response.headers.set(name, value);
 if (opened.status === 401) return Astro.redirect('/sign-in');
 if (opened.status !== 200) return new Response(null, { status: 404, headers: opened.headers });
 
-const { profile } = opened;
-const store = libraryStore();
-const saved = <T,>(collection: string) => store.list(profile.account, collection).map(({ rkey, value }) => ({ rkey, value: value as T }));
-const everything: Library = {
-  copies: saved<Copy>(copyCollection),
-  readingStatuses: saved<ReadingStatus>(readingStatusCollection),
-  follows: saved<Follow>(followCollection),
-  loans: saved<Loan>(loanCollection),
-  toBuy: saved<ToBuy>(toBuyCollection),
-};
-// The Editions the Catalog already stores: a visitor makes it ask no source. Loaded
-// before the Hidden marks apply, which need the Work and Series of each Edition.
-const isbns = new Set([
-  ...everything.copies.map(({ value }) => value.isbn),
-  ...everything.readingStatuses.map(({ value }) => value.isbn),
-  ...everything.follows.map(({ value }) => value.anchorIsbn),
-  ...everything.toBuy.map(({ value }) => value.isbn),
-]);
-const editions = new Map<string, Edition>();
-for (const isbn of isbns) {
-  const edition = catalog().stored(isbn);
-  if (edition) editions.set(isbn, edition);
+const { profile, locked } = opened;
+// A reader who is not a Guest gets the display name and nothing else: no record is read.
+// A Guest gets what any visitor gets: the Hidden marks apply to everyone.
+let view: ReturnType<typeof profileView> | undefined;
+if (profile) {
+  const store = libraryStore();
+  const saved = <T,>(collection: string) => store.list(profile.account, collection).map(({ rkey, value }) => ({ rkey, value: value as T }));
+  const everything: Library = {
+    copies: saved<Copy>(copyCollection),
+    readingStatuses: saved<ReadingStatus>(readingStatusCollection),
+    follows: saved<Follow>(followCollection),
+    loans: saved<Loan>(loanCollection),
+    toBuy: saved<ToBuy>(toBuyCollection),
+  };
+  // The Editions the Catalog already stores: a visitor makes it ask no source. Loaded
+  // before the Hidden marks apply, which need the Work and Series of each Edition.
+  const isbns = new Set([
+    ...everything.copies.map(({ value }) => value.isbn),
+    ...everything.readingStatuses.map(({ value }) => value.isbn),
+    ...everything.follows.map(({ value }) => value.anchorIsbn),
+    ...everything.toBuy.map(({ value }) => value.isbn),
+  ]);
+  const editions = new Map<string, Edition>();
+  for (const isbn of isbns) {
+    const edition = catalog().stored(isbn);
+    if (edition) editions.set(isbn, edition);
+  }
+  // What the reader Hid never shows, whatever the parts: then the parts filter.
+  const library: Library = visibleLibrary(withoutHidden(everything, hiddenStore().marks(profile.account), saved<Label>(labelCollection), editions), profile.parts);
+  view = profileView(library, profile.parts, editions, requestLanguage(Astro.request), new Date());
 }
-// What the reader Hid never shows, whatever the parts: then the parts filter.
-const library: Library = visibleLibrary(withoutHidden(everything, hiddenStore().marks(profile.account), saved<Label>(labelCollection), editions), profile.parts);
 
 const language = requestLanguage(Astro.request);
 const t = translator(language);
-const view = profileView(library, profile.parts, editions, language, new Date());
 const indexable = !('x-robots-tag' in opened.headers);
-const stats = view.statistics;
+const name = profile?.name ?? locked?.name ?? '';
+const stats = view?.statistics;
 ---
 
 <html lang={language}>
   <head>
-    <PageHead title={t('profile.of', profile.name)} boot={bootScript}>
+    <PageHead title={t('profile.of', name)} boot={bootScript}>
       {!indexable && <meta name="robots" content="noindex" />}
     </PageHead>
   </head>
   <body>
     <main class="profile">
-      <h1>{profile.name}</h1>
-      <p class="quiet">{t('profile.of', profile.name)}</p>
+      <h1>{name}</h1>
+      <p class="quiet">{t('profile.of', name)}</p>
 
       {
-        view.owned && (
+        locked && (
+          <section aria-label={t('profile.guest-ask')}>
+            <p class="quiet">{t('profile.guest-private')}</p>
+            {locked.asked ? (
+              <p role="status" data-asked>{t('profile.guest-asked')}</p>
+            ) : (
+              <form method="post">
+                <button class="button" type="submit">{t('profile.guest-ask')}</button>
+              </form>
+            )}
+          </section>
+        )
+      }
+
+      {
+        view?.owned && (
           <section aria-labelledby="part-owned">
             <h2 id="part-owned">{t('profile.part-owned')}</h2>
             {view.owned.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
@@ -97,7 +124,7 @@ const stats = view.statistics;
       }
 
       {
-        view.statuses && (
+        view?.statuses && (
           <section aria-labelledby="part-statuses">
             <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
             {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
@@ -116,7 +143,7 @@ const stats = view.statistics;
       }
 
       {
-        view.toBuy && (
+        view?.toBuy && (
           <section aria-labelledby="part-to-buy">
             <h2 id="part-to-buy">{t('profile.part-toBuy')}</h2>
             {view.toBuy.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.toBuy.map(({ title }) => <li>{title}</li>)}</ul>}
@@ -125,7 +152,7 @@ const stats = view.statistics;
       }
 
       {
-        view.loans && (
+        view?.loans && (
           <section aria-labelledby="part-loans">
             <h2 id="part-loans">{t('profile.part-loans')}</h2>
             {view.loans.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
@@ -143,7 +170,7 @@ const stats = view.statistics;
       }
 
       {
-        view.follows && (
+        view?.follows && (
           <section aria-labelledby="part-follows">
             <h2 id="part-follows">{t('profile.part-follows')}</h2>
             {view.follows.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.follows.map(({ title }) => <li>{title}</li>)}</ul>}

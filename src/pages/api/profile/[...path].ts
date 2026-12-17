@@ -3,11 +3,14 @@
 // PUT and POST: the middleware refuses them from another site (security.ts).
 import type { APIRoute } from 'astro';
 import { readerOf, signedOut } from '../../../lib/server/auth';
-import { authDeps, profileStore } from '../../../lib/server/instance';
+import { authDeps, guestStore, profileStore } from '../../../lib/server/instance';
+import { guestsPath, handleGuestRequest } from '../../../lib/server/guests-api';
 import { handleProfileRequest } from '../../../lib/server/profile';
 
 export const ALL: APIRoute = async ({ request }) => {
   const reader = readerOf(request, await authDeps());
   if (!reader) return signedOut();
+  const { pathname } = new URL(request.url);
+  if (pathname === guestsPath || pathname.startsWith(`${guestsPath}/`)) return handleGuestRequest(request, { account: reader.account, guests: guestStore(), profiles: profileStore() });
   return handleProfileRequest(request, { account: reader.account, profiles: profileStore() });
 };
