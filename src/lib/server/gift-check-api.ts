@@ -43,7 +43,9 @@ export async function handleGiftCheck(request: Request, deps: GiftCheckDeps): Pr
   if (visitor && guests.blocked(profile.account, visitor)) return reply(403, { error: 'Refused', message: 'Refused.' });
   const read = readIsbn(isbn);
   if ('problem' in read) return reply(400, { error: 'InvalidIsbn', problem: read.problem, message: 'Not an ISBN.' });
-  const taken = checks.take(profile.account, visitor ? `account:${visitor}` : `ip:${ip ?? 'unknown'}`);
+  // No readable address: refuse, rather than count every such visitor under one `ip:unknown` limit.
+  if (!visitor && !ip) return reply(401, { error: 'SignedOut', message: 'Sign in to check.' });
+  const taken = checks.take(profile.account, visitor ? `account:${visitor}` : `ip:${ip}`);
   if (!taken.allowed) {
     return reply(429, { error: 'TooManyChecks', retryAfterSeconds: taken.retryAfterSeconds, message: 'Too many checks. Try again later.' }, { 'retry-after': String(taken.retryAfterSeconds) });
   }

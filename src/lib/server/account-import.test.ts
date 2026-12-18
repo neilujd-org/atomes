@@ -30,6 +30,7 @@ let profiles: Profiles;
 let hidden: Hidden;
 let account: AccountId;
 let written: string[];
+let imported: number;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'atomes-import-'));
@@ -41,6 +42,7 @@ beforeEach(() => {
   hidden = createHidden(db);
   account = accounts.ofDid('did:plc:reader');
   written = [];
+  imported = 0;
 });
 
 afterEach(() => {
@@ -62,6 +64,7 @@ async function send(file: unknown, size?: number): Promise<{ status: number; bod
     profiles,
     hidden,
     onWrite: (collection, rkey) => written.push(`${collection}/${rkey}`),
+    onImported: () => void (imported += 1),
   });
   return { status: response.status, body: (await response.json()) as ImportReport & { error?: string } };
 }
@@ -250,4 +253,27 @@ test('the export of an Account with no Profile brings no Profile and skips nothi
 
   expect(body).toMatchObject({ skipped: 0, profile: 'none' });
   expect(profiles.settings(account).link).toBeNull();
+});
+
+test('an existing Label with no works still merges with a Label of the same name', async () => {
+  library.put(account, label, 'lab1', { $type: label, name: 'Sci-fi', createdAt: early });
+
+  const { status, body } = await send(exportOf({ [label]: [{ rkey: 'lab2', value: labelValue('sci-fi', ['wd:Q2']) }] }));
+
+  expect(status).toBe(200);
+  expect(body.replaced).toBe(1);
+  expect(library.get(account, label, 'lab1')).toMatchObject({ works: ['wd:Q2'] });
+});
+
+test('a Hidden mark or a Profile made Private tells the caller, so the PDS follows; a plain import does not', async () => {
+  await send(exportOf({ [copy]: [{ rkey: '3abc', value: copyValue(early) }] }));
+  expect(imported).toBe(0);
+
+  await send(exportOf({}, { hidden: { works: ['wd:Q1'], series: [], labels: [] } }));
+  expect(imported).toBe(1);
+
+  profiles.save(account, { ...profiles.settings(account), name: 'Me', audience: 'public' });
+  const { body } = await send(exportOf({}));
+  expect(body.madePrivate).toBe(true);
+  expect(imported).toBe(2);
 });

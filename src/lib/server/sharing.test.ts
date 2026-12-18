@@ -181,3 +181,15 @@ describe('deleting an Account', () => {
     expect(pds.get(owner)!.calls).toEqual([]);
   });
 });
+
+test('a reader who turns publishing on while the delete runs keeps the records published after that', async () => {
+  leftBySharing();
+  markPending();
+  // Publishing turns on after the first delete.
+  publishing.has = () => pds.get(owner)!.calls.some((call) => call.endsWith('deleteRecord'));
+
+  await sharing.sync(owner);
+
+  expect(keys()).toEqual(['app.atomes.copy/3l2copy', 'app.atomes.follow/wd:Q673', 'app.atomes.readingStatus/wd:Q1']);
+  expect(sharing.pending(owner)).toBe(true);
+});

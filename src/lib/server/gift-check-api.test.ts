@@ -78,6 +78,13 @@ describe('who may use Gift Check', () => {
     expect(asked).toHaveLength(1);
   });
 
+  test('a signed-out visitor with no readable address is refused, so none shares a counter with the others', async () => {
+    const response = await check(undefined, undefined, '');
+
+    expect(response.status).toBe(401);
+    expect(asked).toHaveLength(0);
+  });
+
   test('with the switch off, or an unknown link, there is nothing to check', async () => {
     expect((await check(paul, { link: 'nope', isbn })).status).toBe(404);
     profiles.save(julie, { ...settings, giftCheck: false });

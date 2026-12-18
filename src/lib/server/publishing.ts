@@ -144,6 +144,7 @@ export function createPublishing({
   };
 
   const queues = new Map<string, Promise<unknown>>();
+  const bursts = new Map<string, Map<string, [string, string]>>();
   function serial<T>(account: AccountId, task: () => Promise<T>): Promise<T> {
     const run = (queues.get(account) ?? Promise.resolve()).then(task, task);
     const settled = run.catch(() => undefined);
@@ -287,21 +288,30 @@ export function createPublishing({
         if (rowOf(account)) await trySync(account);
         return state(account);
       }),
-    recordChanged: (account, collection, rkey) =>
-      serial(account, async () => {
+    recordChanged: (account, collection, rkey) => {
+      // Changes that wait in the queue run together: a burst (an import) rebuilds once.
+      const batch = bursts.get(account) ?? new Map<string, [string, string]>();
+      bursts.set(account, batch);
+      batch.set(`${collection}/${rkey}`, [collection, rkey]);
+      return serial(account, async () => {
+        const changes = bursts.get(account);
+        if (!changes) return;
+        bursts.delete(account);
         try {
           const row = rowOf(account);
           // A Label with its Works Hidden changes which records show: sync them all.
-          const labelChanged = collection === 'app.atomes.label';
-          if (!row || collection === profileCollection || !(labelChanged || publishedCollections.includes(collection))) return;
-          if (row.pending || !row.enabled || labelChanged) return await trySync(account);
+          const relevant = [...changes.values()].filter(([each]) => each !== profileCollection && (each === 'app.atomes.label' || publishedCollections.includes(each)));
+          if (!row || relevant.length === 0) return;
+          const labelChanged = relevant.some(([each]) => each === 'app.atomes.label');
+          if (row.pending || !row.enabled || labelChanged || relevant.length > 1) return await trySync(account);
           leaveWhenNotPublic(account);
           if (!rowOf(account)?.enabled) return await trySync(account);
           const repo = await repoOf(account);
           if (!repo) return markPending(account);
-          const record = wantedOf(account).get(collection)?.get(rkey);
-          if (record) await repo.put(collection, rkey, record);
-          else await repo.delete(collection, rkey);
+          const [[only, key]] = relevant as [[string, string]];
+          const record = wantedOf(account).get(only)?.get(key);
+          if (record) await repo.put(only, key, record);
+          else await repo.delete(only, key);
         } catch (error) {
           logFailure('publishing', error);
           try {
@@ -310,7 +320,8 @@ export function createPublishing({
             logFailure('publishing', stored);
           }
         }
-      }),
+      });
+    },
     signedIn: (account) =>
       serial(account, async () => {
         if (rowOf(account)?.pending) await trySync(account);

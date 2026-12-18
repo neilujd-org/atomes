@@ -18,6 +18,9 @@ export const ALL: APIRoute = async ({ request }) => {
     onWrite: (collection, rkey) => {
       publishing.recordChanged(reader.account, collection, rkey).catch((error: unknown) => logFailure('publish', error));
     },
+    onImported: () => {
+      publishing.changed(reader.account).catch((error: unknown) => logFailure('publish', error));
+    },
     accounts: accountStore(),
     library: libraryStore(),
     sharing,

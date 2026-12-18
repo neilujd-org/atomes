@@ -58,6 +58,8 @@ export interface AccountDataDeps extends DeleteDeps {
   profiles: Pick<Profiles, 'settings' | 'save' | 'forget'>;
   // After each record the import writes, as the Library API does (the Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
+  // After an import that added Hidden marks or made the Profile Private: the PDS must follow.
+  onImported?: () => void;
 }
 
 // Every record type of the lexicons (ADR 0010).

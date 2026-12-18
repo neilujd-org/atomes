@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { PublishingState } from '../lib/sharing/published';
 import type { PublishingAnswer, PublishingClient } from '../lib/sharing/publishing-client';
-import { PublishProfile } from './PublishProfile';
+import PublishProfileIsland, { PublishProfile } from './PublishProfile';
+import { useState } from 'preact/hooks';
 
 const linkedPublic: PublishingState = { published: false, pending: false, canPublish: true, atproto: true, public: true };
 
@@ -81,4 +82,18 @@ describe('Also publish on my AT Protocol Account', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(server.synced).toBe(1));
   });
+});
+
+test('the island asks the server once, not again each time it tells Settings the state', async () => {
+  const fetcher = vi.fn(() => Promise.resolve(Response.json(linkedPublic)));
+  vi.stubGlobal('fetch', fetcher);
+  function Settings() {
+    const [, setPublishing] = useState<PublishingState>();
+    return <PublishProfileIsland reload={0} onState={setPublishing} />;
+  }
+  render(<Settings />);
+  await screen.findByRole('switch');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  vi.unstubAllGlobals();
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

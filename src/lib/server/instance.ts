@@ -78,6 +78,12 @@ function dataDir() {
 
 const open = (name: string) => openFile(join(dataDir(), name));
 
+// A service cached as a promise must not keep a rejection for ever: the next call starts it again.
+function retryable<T>(promise: Promise<T>, forget: () => void): Promise<T> {
+  promise.catch(forget);
+  return promise;
+}
+
 export function libraryStore(): LibraryStore {
   library ??= createLibraryStore(open('library.sqlite'));
   return library;
@@ -159,7 +165,7 @@ export function giftCheckStore(): GiftChecks {
 export const libraryDatabase = () => open('library.sqlite');
 
 export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
-  auth ??= (async () => {
+  auth ??= retryable((async () => {
     const { appOrigin, sessionKey } = settings();
     const store = createAuthStore({ db: open('auth.sqlite'), box: secretBox(sessionKey), seen: (account) => accountStore().seen(account) });
     const client = await createOAuthClient(settings(), store);
@@ -169,20 +175,20 @@ export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
         .then((sharing) => sharing.signedIn(account))
         .catch((error: unknown) => logFailure('after sign-in', error));
     return { oauth: oauthPort(client), store, accounts: accountStore(), appOrigin, client, onSignedIn };
-  })();
+  })(), () => (auth = undefined));
   return auth;
 }
 
 // What waits to be deleted from the PDS after sharing by category (sharing.ts).
 export function sharingService(): Promise<Sharing> {
-  sharing ??= Promise.all([authDeps(), publishingService()]).then(([{ client }, publishing]) =>
+  sharing ??= retryable(Promise.all([authDeps(), publishingService()]).then(([{ client }, publishing]) =>
     createSharing({
       db: open('library.sqlite'),
       access: repoAccess(client, grantsRetiredSharing, retiredSharedCollections),
       didOf: (account) => accountStore().identitiesOf(account).did,
       deferTo: (account) => publishing.active(account),
     }),
-  );
+  ), () => (sharing = undefined));
   return sharing;
 }
 
@@ -191,7 +197,7 @@ export function sharingService(): Promise<Sharing> {
 // before signs in again once.
 export function publishingService(): Promise<Publishing> {
   // The Catalog module imports this one: load it when the service starts, not at import.
-  publishing ??= Promise.all([authDeps(), import('../catalog/instance')]).then(([{ client }, { catalog }]) =>
+  publishing ??= retryable(Promise.all([authDeps(), import('../catalog/instance')]).then(([{ client }, { catalog }]) =>
     createPublishing({
       db: open('library.sqlite'),
       library: libraryStore(),
@@ -210,7 +216,7 @@ export function publishingService(): Promise<Publishing> {
       // What sharing by category left, and waited for the Profile to end, is deleted now.
       afterUnpublish: (account) => sharingService().then((sharing) => void sharing.sync(account)),
     }),
-  );
+  ), () => (publishing = undefined));
   return publishing;
 }
 

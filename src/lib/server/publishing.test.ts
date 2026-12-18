@@ -36,6 +36,8 @@ let noConsent: boolean;
 let linked: boolean;
 let publishing: Publishing;
 let unpublished: AccountId[];
+// How many times the wanted records were rebuilt (it reads the editions each time).
+let rebuilt: number;
 
 beforeEach(() => {
   db = openDatabase(':memory:', librarySteps);
@@ -46,12 +48,13 @@ beforeEach(() => {
   noConsent = false;
   linked = true;
   unpublished = [];
+  rebuilt = 0;
   publishing = createPublishing({
     db,
     library,
     profiles,
     hidden,
-    editions: (isbns) => new Map(isbns.flatMap((isbn) => (editions.has(isbn) ? [[isbn, editions.get(isbn)!] as const] : []))),
+    editions: (isbns) => (rebuilt += 1, new Map(isbns.flatMap((isbn) => (editions.has(isbn) ? [[isbn, editions.get(isbn)!] as const] : [])))),
     access: { repoOf: () => Promise.resolve(noConsent ? undefined : publicRepo(pds.handler, did, ['app.atomes.copy', 'app.atomes.readingStatus', 'app.atomes.follow', 'app.atomes.toBuy', profileCollection])) },
     didOf: () => (linked ? did : undefined),
     now: () => new Date(at),
@@ -272,4 +275,16 @@ describe('publishing', () => {
     expect(keys()).toEqual([]);
     expect(db.prepare('select count(*) as n from pds_publish').get()).toEqual({ n: 0 });
   });
+});
+
+test('a burst of record changes rebuilds what the PDS must hold once, not once for each record', async () => {
+  fillLibrary();
+  publicProfile();
+  await publishing.setPublished(owner, true);
+  rebuilt = 0;
+
+  await Promise.all(['c1', 'c2'].map((rkey) => publishing.recordChanged(owner, 'app.atomes.copy', rkey)));
+
+  expect(rebuilt).toBe(1);
+  expect(keys()).toContain('app.atomes.copy/c2');
 });

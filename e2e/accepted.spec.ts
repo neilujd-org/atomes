@@ -16,7 +16,7 @@ async function outbox(page: Page, address: string): Promise<string | undefined> 
 test('A accepts the request of B, who has an email address: the mail fake gets one email with the name and the link', async ({ page, signIn, browserName, baseURL }) => {
   test.slow();
   if (browserName === 'webkit') await keepCookiesWithoutSecure(page, baseURL!);
-  const name = `Ada ${browserName}`;
+  const name = `Ada accepted ${browserName}`;
   const address = `e2e-${browserName}-accepted@example.org`;
 
   await signIn();

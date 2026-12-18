@@ -20,8 +20,11 @@ function signInAgain() {
   form.submit();
 }
 
+// One client for the page: a new one each render would restart the load effect, which sets the state of Settings, which renders again.
+const liveClient = publishingClient();
+
 export default function PublishProfileIsland(props: { reload: number; onState: (state: PublishingState | undefined) => void }) {
-  return <PublishProfile client={publishingClient()} signInAgain={signInAgain} {...props} />;
+  return <PublishProfile client={liveClient} signInAgain={signInAgain} {...props} />;
 }
 
 export function PublishProfile({

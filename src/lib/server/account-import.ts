@@ -28,6 +28,9 @@ export interface ImportDeps {
   hidden: Pick<Hidden, 'marks' | 'set'>;
   // Called after each record written, as the Library API does (Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
+  // Called once at the end when the import changed what a Public Profile shows besides records:
+  // a Hidden mark was added, or the Profile became Private or came in.
+  onImported?: () => void;
 }
 
 export interface ImportReport {
@@ -78,7 +81,7 @@ function compatible(base: unknown, sent: unknown): unknown {
   return typeof sent === typeof base ? sent : base;
 }
 
-export function importLibrary(file: unknown, { account, library, profiles, hidden, onWrite }: ImportDeps): ImportReport | { error: string } {
+export function importLibrary(file: unknown, { account, library, profiles, hidden, onWrite, onImported }: ImportDeps): ImportReport | { error: string } {
   if (!isObject(file) || !isObject(file.records)) return { error: 'This is not an Atomes export file.' };
   const report: ImportReport = { added: 0, replaced: 0, kept: 0, skipped: 0, skippedRecords: [], duplicates: [], profile: 'none', hiddenAdded: 0, madePrivate: false };
   const skip = (collection: string, rkey: string, reason: string) => {
@@ -164,10 +167,11 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
     }
     labelAt.set(rkey, target);
     const mine = library.get(account, labelCollection, target) as Json;
-    const union = (key: 'works' | 'series') => [...new Set([...((mine[key] as string[] | undefined) ?? []), ...((value[key] as string[] | undefined) ?? [])])];
+    const listOf = (record: Json, key: 'works' | 'series') => (Array.isArray(record[key]) ? (record[key] as string[]) : []);
+    const union = (key: 'works' | 'series') => [...new Set([...listOf(mine, key), ...listOf(value, key)])];
     const works = union('works');
     const series = union('series');
-    const grew = works.length > ((mine.works as string[]).length) || series.length > ((mine.series as string[] | undefined)?.length ?? 0);
+    const grew = works.length > listOf(mine, 'works').length || series.length > listOf(mine, 'series').length;
     if (grew) {
       write(labelCollection, target, { ...mine, works, ...(series.length > 0 ? { series } : {}) });
       report.replaced += 1;
@@ -225,6 +229,7 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
       report.profile = 'added';
     }
   }
+  if (report.hiddenAdded > 0 || report.madePrivate || report.profile === 'added') onImported?.();
   return report;
 }
 

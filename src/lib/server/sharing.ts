@@ -96,8 +96,15 @@ export function createSharing({
     return run;
   }
 
-  async function deleteAll(repo: PublicRepo, collections: readonly string[]) {
-    for (const collection of collections) for (const { rkey } of await repo.list(collection)) await repo.delete(collection, rkey);
+  // `yieldTo`: the Account whose Public Profile may turn on meanwhile. Its records are
+  // fresh then, so only the retired Labels go on being deleted.
+  async function deleteAll(repo: PublicRepo, collections: readonly string[], yieldTo?: AccountId) {
+    for (const collection of collections) {
+      for (const { rkey } of await repo.list(collection)) {
+        if (yieldTo !== undefined && collection !== retiredLabelCollection && deferTo?.(yieldTo)) break;
+        await repo.delete(collection, rkey);
+      }
+    }
   }
 
   // Runs the delete and remembers whether it must run again.
@@ -108,8 +115,8 @@ export function createSharing({
       // No session, or no permission: the reader signs in again.
       if (!repo) return;
       const published = deferTo?.(account) ?? false;
-      await deleteAll(repo, published ? [retiredLabelCollection] : retiredSharedCollections);
-      if (!published) setPending(account, false);
+      await deleteAll(repo, published ? [retiredLabelCollection] : retiredSharedCollections, account);
+      if (!deferTo?.(account)) setPending(account, false);
     } catch (error) {
       logFailure('delete', error);
     }
