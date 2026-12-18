@@ -146,11 +146,11 @@ test('the export holds the Hidden marks of the Account only', async () => {
 
 test('the export holds the Profile settings, with no link', async () => {
   const a = signedIn(alice);
-  profiles.save(accounts.ofDid(alice), { name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false });
+  profiles.save(accounts.ofDid(alice), { name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false, giftCheck: false });
 
   const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { profile: unknown };
 
-  expect(body.profile).toEqual({ name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false });
+  expect(body.profile).toEqual({ name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false, giftCheck: false });
 });
 
 test('the export holds every collection of the Account, Loans included, and no record of another Account', async () => {
@@ -294,7 +294,7 @@ test('a delete removes the published Public Profile from the PDS and forgets its
   repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, publishedCollections));
   const a = signedIn(alice);
   const account = accounts.ofDid(alice);
-  profiles.save(account, { name: 'Alice', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false });
+  profiles.save(account, { name: 'Alice', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false, giftCheck: false });
   await publishing.setPublished(account, true);
   expect(pds.records.has('app.atomes.profile/self')).toBe(true);
 

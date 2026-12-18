@@ -44,7 +44,7 @@ beforeEach(() => {
     },
     didOf: () => (linked ? did : undefined),
   });
-  profiles.save(owner, { name: 'Julien', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false });
+  profiles.save(owner, { name: 'Julien', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false, giftCheck: false });
 });
 
 afterEach(() => {
@@ -73,7 +73,7 @@ describe('the publishing API', () => {
   });
 
   test('refuses when the Audience is not Public', async () => {
-    profiles.save(owner, { name: 'Julien', audience: 'shared', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false });
+    profiles.save(owner, { name: 'Julien', audience: 'shared', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false, giftCheck: false });
 
     const response = await call('PUT', '', { published: true });
 

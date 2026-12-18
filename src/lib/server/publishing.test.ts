@@ -78,7 +78,7 @@ function fillLibrary() {
 }
 
 function publicProfile(parts: Parts = allParts, audience: 'public' | 'shared' = 'public') {
-  profiles.save(owner, { name: 'Julien', audience, parts, indexing: false });
+  profiles.save(owner, { name: 'Julien', audience, parts, indexing: false, giftCheck: false });
 }
 
 const keys = () => [...pds.records.keys()].sort();
