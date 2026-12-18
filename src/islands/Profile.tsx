@@ -127,59 +127,64 @@ export default function ProfileIsland() {
           {t('profile.audience-hint')}
         </p>
 
-        <p class="row-label" id="profile-parts">
-          {t('profile.parts')}
-        </p>
-        <p class="row-hint">{t('profile.parts-hint')}</p>
-        {partNames.map((part) => (
-          <div class="row" key={part}>
-            <p class="row-label" id={`profile-part-${part}`}>
-              {t(`profile.part-${part}`)}
+        {/* One switch per line, with space between them, like the other switch groups of Settings. */}
+        <div class="sharing">
+          <div>
+            <p class="row-label" id="profile-parts">
+              {t('profile.parts')}
             </p>
+            <p class="row-hint">{t('profile.parts-hint')}</p>
+          </div>
+          {partNames.map((part) => (
+            <div class="row sharing-row" key={part}>
+              <p class="row-label" id={`profile-part-${part}`}>
+                {t(`profile.part-${part}`)}
+              </p>
+              <input
+                class="switch"
+                type="checkbox"
+                role="switch"
+                aria-labelledby={`profile-part-${part}`}
+                checked={settings.parts[part]}
+                onChange={(event) => change({ parts: { ...settings.parts, [part]: event.currentTarget.checked } })}
+              />
+            </div>
+          ))}
+
+          <div class="row sharing-row">
+            <div>
+              <p class="row-label" id="profile-indexing">
+                {t('profile.indexing')}
+              </p>
+              <p class="row-hint">{t('profile.indexing-hint')}</p>
+            </div>
             <input
               class="switch"
               type="checkbox"
               role="switch"
-              aria-labelledby={`profile-part-${part}`}
-              checked={settings.parts[part]}
-              onChange={(event) => change({ parts: { ...settings.parts, [part]: event.currentTarget.checked } })}
+              aria-labelledby="profile-indexing"
+              checked={settings.indexing}
+              onChange={(event) => change({ indexing: event.currentTarget.checked })}
             />
           </div>
-        ))}
 
-        <div class="row">
-          <div>
-            <p class="row-label" id="profile-indexing">
-              {t('profile.indexing')}
-            </p>
-            <p class="row-hint">{t('profile.indexing-hint')}</p>
+          <div class="row sharing-row">
+            <div>
+              <p class="row-label" id="profile-gift-check">
+                {t('profile.gift-check')}
+              </p>
+              <p class="row-hint">{t('profile.gift-check-hint')}</p>
+              <GiftCheckCount />
+            </div>
+            <input
+              class="switch"
+              type="checkbox"
+              role="switch"
+              aria-labelledby="profile-gift-check"
+              checked={settings.giftCheck}
+              onChange={(event) => change({ giftCheck: event.currentTarget.checked })}
+            />
           </div>
-          <input
-            class="switch"
-            type="checkbox"
-            role="switch"
-            aria-labelledby="profile-indexing"
-            checked={settings.indexing}
-            onChange={(event) => change({ indexing: event.currentTarget.checked })}
-          />
-        </div>
-
-        <div class="row">
-          <div>
-            <p class="row-label" id="profile-gift-check">
-              {t('profile.gift-check')}
-            </p>
-            <p class="row-hint">{t('profile.gift-check-hint')}</p>
-            <GiftCheckCount />
-          </div>
-          <input
-            class="switch"
-            type="checkbox"
-            role="switch"
-            aria-labelledby="profile-gift-check"
-            checked={settings.giftCheck}
-            onChange={(event) => change({ giftCheck: event.currentTarget.checked })}
-          />
         </div>
 
         {/* Not the main action: the Account group above owns the one main action of Settings (Q7). */}
@@ -286,11 +291,13 @@ function Guests() {
   const person = ({ id, name }: Person, actions: ('accept' | 'ignore' | 'block' | 'remove')[]) => (
     <li key={id}>
       <span>{name ?? t('profile.guest-anonymous')}</span>
-      {actions.map((action) => (
-        <button class="button" type="button" onClick={() => void act(action, id)}>
-          {t(`profile.guest-${action}`)}
-        </button>
-      ))}
+      <span class="profile-guests-actions">
+        {actions.map((action) => (
+          <button class="button" type="button" onClick={() => void act(action, id)}>
+            {t(`profile.guest-${action}`)}
+          </button>
+        ))}
+      </span>
     </li>
   );
 

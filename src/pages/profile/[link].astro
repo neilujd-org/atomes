@@ -95,7 +95,7 @@ const stats = view?.statistics;
 
       {
         locked && (
-          <section aria-label={t('profile.guest-ask')}>
+          <section class="profile-ask" aria-label={t('profile.guest-ask')}>
             <p class="quiet">{t('profile.guest-private')}</p>
             {locked.asked ? (
               <p role="status" data-asked>{t('profile.guest-asked')}</p>
@@ -231,6 +231,13 @@ const stats = view?.statistics;
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+  }
+
+  .profile-ask {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-12);
   }
 
   .gift-check {

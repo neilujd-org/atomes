@@ -26,7 +26,8 @@
 /*
  * The lists of Profile settings (src/islands/Hidden.tsx, src/islands/Profile.tsx):
  * what is Hidden, the requests and the Guests. One row each: the name, then its
- * buttons, all inside the row.
+ * buttons, all inside the row. When the buttons do not fit beside the name, they
+ * go under it together.
  */
 .profile-hidden ul,
 .profile-guests ul {
@@ -45,4 +46,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
+}
+
+.profile-guests-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* The Guests list starts its own block, after the requests. */
+.profile-guests > .row-label:not(:first-child) {
+  margin-top: var(--space-16);
 }

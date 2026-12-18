@@ -143,7 +143,7 @@ export const en = {
   'mail.expires-after': 'and works once.',
   'mail.never-ask': 'Atomes will never ask you for this code by email, phone or message.',
   'mail.sent-to': (email: string) => `Sent to ${email}`,
-  'mail.private': 'Your Library stays private unless you share it.',
+  'mail.private': 'Your Library stays private: only your Profile shows a part of it, to the Audience you choose.',
   // The mail to a person an Admin added (ADR 0020)
   'mail.added.subject': 'An Atomes Account was made for you',
   'mail.added.heading': 'An Account for you',

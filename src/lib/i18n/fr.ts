@@ -139,7 +139,7 @@ export const fr: typeof en = {
   'mail.expires-after': 'et ne sert qu’une fois.',
   'mail.never-ask': 'Atomes ne vous demandera jamais ce code par e-mail, téléphone ou message.',
   'mail.sent-to': (email: string) => `Envoyé à ${email}`,
-  'mail.private': 'Votre bibliothèque reste privée, sauf si vous la partagez.',
+  'mail.private': 'Votre bibliothèque reste privée : seul votre profil en montre une partie, à l’audience que vous choisissez.',
   // L’e-mail à une personne qu’un administrateur a ajoutée (ADR 0020)
   'mail.added.subject': 'Un compte Atomes a été créé pour vous',
   'mail.added.heading': 'Un compte pour vous',
