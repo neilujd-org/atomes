@@ -13,6 +13,7 @@ interface Settings {
   audience: 'private' | 'shared' | 'public';
   parts: Parts;
   indexing: boolean;
+  giftCheck: boolean;
   link: string | null;
 }
 
@@ -53,8 +54,8 @@ export default function ProfileIsland() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const { audience, parts, indexing } = settings;
-      setSettings(await call<Settings>(path, send('PUT', { name, audience, parts, indexing })));
+      const { audience, parts, indexing, giftCheck } = settings;
+      setSettings(await call<Settings>(path, send('PUT', { name, audience, parts, indexing, giftCheck })));
       setMessage({ text: t('profile.saved'), problem: false });
     } catch {
       setMessage({ text: t('profile.failed'), problem: true });
@@ -148,6 +149,24 @@ export default function ProfileIsland() {
           />
         </div>
 
+        <div class="row">
+          <div>
+            <p class="row-label" id="profile-gift-check">
+              {t('profile.gift-check')}
+            </p>
+            <p class="row-hint">{t('profile.gift-check-hint')}</p>
+            <GiftCheckCount />
+          </div>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="profile-gift-check"
+            checked={settings.giftCheck}
+            onChange={(event) => change({ giftCheck: event.currentTarget.checked })}
+          />
+        </div>
+
         {/* Not the main action: the Account group above owns the one main action of Settings (Q7). */}
         <button class="button" type="submit" disabled={busy}>
           {t('profile.save')}
@@ -181,6 +200,19 @@ export default function ProfileIsland() {
       <Guests />
       <Find />
     </>
+  );
+}
+
+// "N checks in the last 30 days": a number, never who asked or what.
+function GiftCheckCount() {
+  const [count, setCount] = useState<number>();
+  useEffect(() => {
+    call<{ count: number }>(`${path}/gift-check`).then(({ count: n }) => setCount(n), () => undefined);
+  }, []);
+  return count === undefined ? null : (
+    <p class="row-hint" data-gift-check-count>
+      {t('profile.gift-check-count', count)}
+    </p>
   );
 }
 

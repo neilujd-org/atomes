@@ -20,6 +20,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { createExperimental, type Experimental } from './experimental';
 import { createHidden, type Hidden } from './hidden';
 import { createGuests, type Guests } from './guests';
+import { createGiftChecks, type GiftChecks } from './gift-checks';
 import { createProfiles, type Profiles } from './profile';
 import { allPartsOff } from '../library/visible';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
@@ -51,6 +52,7 @@ let experimental: Experimental;
 let profiles: Profiles;
 let hidden: Hidden;
 let guests: Guests;
+let giftChecks: GiftChecks;
 // The reader's public repo on their PDS: none until a test gives one.
 let repoOf: RepoAccess['repoOf'];
 
@@ -68,6 +70,7 @@ function open() {
   const libraryDb = openDatabase(file, librarySteps);
   profiles = createProfiles(libraryDb);
   guests = createGuests(libraryDb);
+  giftChecks = createGiftChecks({ db: libraryDb });
   sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
 }
 
@@ -106,6 +109,7 @@ function request(cookie: string, method: string, path: string): Promise<Response
     profiles,
     hidden,
     guests,
+    giftChecks,
   });
 }
 
@@ -199,7 +203,7 @@ async function aliceEverywhere() {
   push.markSent(account, ['9782723478991'], '2026-11-30', true);
   experimental.setOthersUnconfirmed(account, true);
   hidden.set(account, 'work', 'wd:Q1', true);
-  profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false });
+  profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false, giftCheck: false });
   // Alice as owner, as visitor, and as a blocked reader.
   guests.ask(account, accounts.ofDid(bob));
   guests.ask(accounts.ofDid(bob), account);
@@ -208,6 +212,8 @@ async function aliceEverywhere() {
   guests.block(account, 'account-zed' as AccountId);
   guests.ask('account-zed' as AccountId, account);
   guests.block('account-zed' as AccountId, account);
+  giftChecks.take(account, 'ip:203.0.113.9');
+  giftChecks.take('account-zed' as AccountId, 'ip:203.0.113.9');
   expect(rowsHolding([account, email, alice]).length).toBeGreaterThan(0);
   return { a, b, account, email, invite };
 }

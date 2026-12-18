@@ -16,6 +16,7 @@ import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
 import { createHidden, type Hidden } from './hidden';
 import { createGuests, type Guests } from './guests';
+import { createGiftChecks, type GiftChecks } from './gift-checks';
 import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
 import { createOAuthClient, oauthPort, repoAccess } from './oauth';
@@ -35,6 +36,7 @@ let experimental: Experimental | undefined;
 let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
 let guests: Guests | undefined;
+let giftChecks: GiftChecks | undefined;
 let sharing: Promise<Sharing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
@@ -116,6 +118,12 @@ export function hiddenStore(): Hidden {
 export function guestStore(): Guests {
   guests ??= createGuests(open('library.sqlite'));
   return guests;
+}
+
+// The limits and the count of Gift Check (ADR 0022), in `library.sqlite`.
+export function giftCheckStore(): GiftChecks {
+  giftChecks ??= createGiftChecks({ db: open('library.sqlite') });
+  return giftChecks;
 }
 
 // A new connection to `library.sqlite`, for a store of another module (admin-instance.ts).

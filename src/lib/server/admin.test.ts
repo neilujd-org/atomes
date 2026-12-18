@@ -124,7 +124,7 @@ const deps = () => ({
   sendMail,
   limits: codes,
   contact: 'ada@atomes.test',
-  deletion: { accounts, library, sharing, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined } },
+  deletion: { accounts, library, sharing, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined }, giftChecks: { forget: () => undefined } },
   watch: createWatchLog(watchDb),
 });
 
@@ -396,7 +396,7 @@ describe('the Accounts part', () => {
     library.delete(carol, 'app.atomes.copy', 'gone');
     correct(carol, '9782723488525');
     makeInvite(db);
-    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'shared', parts: allPartsOff, indexing: false });
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'shared', parts: allPartsOff, indexing: false, giftCheck: false });
 
     const { totals, accounts: rows } = await view(cookie);
 
@@ -444,7 +444,7 @@ describe('the Accounts part', () => {
     accounts.link(carol, 'did', 'did:plc:carol');
     auth.openBrowserSession({ account: carol, handle: 'carol.test' });
     library.put(carol, 'app.atomes.copy', 'one', { $type: 'app.atomes.copy', title: 'A secret title' });
-    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'public', parts: allPartsOff, indexing: false });
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'public', parts: allPartsOff, indexing: false, giftCheck: false });
 
     const text = await (await call(cookie, 'GET', '/api/admin/accounts')).text();
 
