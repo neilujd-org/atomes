@@ -141,6 +141,8 @@ export function askToSee(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Guests
 export interface ProfileDeps {
   account: AccountId;
   profiles: Profiles;
+  // The settings were saved (the Public Profile on the PDS follows).
+  onChanged?: (account: AccountId) => void;
 }
 
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -158,7 +160,7 @@ function parse(body: unknown): ProfileSettings | string {
   return { name: trimmed, audience: audience as Audience, parts: Object.fromEntries(partNames.map((part) => [part, sent[part]])) as Parts, indexing, giftCheck };
 }
 
-export async function handleProfileRequest(request: Request, { account, profiles }: ProfileDeps): Promise<Response> {
+export async function handleProfileRequest(request: Request, { account, profiles, onChanged }: ProfileDeps): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === `${profilePath}/search`) {
     if (request.method !== 'GET') return reply(405, { error: 'MethodNotAllowed', message: 'Use GET' });
@@ -174,6 +176,7 @@ export async function handleProfileRequest(request: Request, { account, profiles
     const settings = parse(await request.json().catch(() => undefined));
     if (typeof settings === 'string') return invalid(settings);
     profiles.save(account, settings);
+    onChanged?.(account);
   } else if (request.method !== 'GET') return reply(405, { error: 'MethodNotAllowed', message: 'Use GET or PUT' });
   return reply(200, profiles.settings(account));
 }

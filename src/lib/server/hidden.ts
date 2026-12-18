@@ -57,6 +57,8 @@ export function createHidden(db: DatabaseSync): Hidden {
 export interface HiddenDeps {
   account: AccountId;
   hidden: Hidden;
+  // A mark was saved (the Public Profile follows).
+  onChanged?: (account: AccountId) => void;
 }
 
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -68,7 +70,7 @@ const named = {
   label: (id: string) => id.length > 0 && id.length <= longestLabelKey && /^[\w.~-]+$/.test(id),
 };
 
-export async function handleHiddenRequest(request: Request, { account, hidden }: HiddenDeps): Promise<Response> {
+export async function handleHiddenRequest(request: Request, { account, hidden, onChanged }: HiddenDeps): Promise<Response> {
   if (new URL(request.url).pathname !== hiddenPath) return reply(404, { error: 'NotFound', message: 'Not found' });
   if (request.method === 'PUT') {
     const { kind, id, hidden: hide, name } = ((await request.json().catch(() => undefined)) ?? {}) as Record<string, unknown>;
@@ -76,6 +78,7 @@ export async function handleHiddenRequest(request: Request, { account, hidden }:
     if (!named[kind as HiddenKind](id)) return invalid(`Not a ${kind as string} identifier.`);
     if (name !== undefined && typeof name !== 'string') return invalid('The name is text.');
     hidden.set(account, kind as HiddenKind, id, hide, name?.trim().slice(0, longestName));
+    onChanged?.(account);
   } else if (request.method !== 'GET') return reply(405, { error: 'MethodNotAllowed', message: 'Use GET or PUT' });
   return reply(200, { ...hidden.marks(account), items: hidden.items(account) });
 }

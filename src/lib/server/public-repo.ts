@@ -24,9 +24,12 @@ export class PdsError extends Error {
   }
 }
 
-export function publicRepo(fetchHandler: FetchHandler, did: string): PublicRepo {
+// `allowed`: the collections the caller may touch. Sharing by category passes
+// the Shared ones; publishing a Public Profile passes the published ones
+// (sharing/published.ts). Never `app.atomes.loan`, in either.
+export function publicRepo(fetchHandler: FetchHandler, did: string, allowed: readonly string[] = sharedCollections): PublicRepo {
   function shared(collection: string) {
-    if (!sharedCollections.includes(collection)) throw new Error(`${collection} is never Shared`);
+    if (!allowed.includes(collection)) throw new Error(`${collection} is never published`);
   }
 
   // Answers carry no record value in errors: only the XRPC error name.

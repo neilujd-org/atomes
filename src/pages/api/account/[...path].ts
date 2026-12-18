@@ -5,7 +5,7 @@ import { catalog } from '../../../lib/catalog/instance';
 import { handleAccountRequest } from '../../../lib/server/account-data';
 import { readerOf, signedOut } from '../../../lib/server/auth';
 import { logFailure } from '../../../lib/server/sharing';
-import { accountStore, authDeps, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryStore, profileStore, pushSubscriptions, sharingService } from '../../../lib/server/instance';
+import { accountStore, authDeps, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryStore, profileStore, pushSubscriptions, publishingService, sharingService } from '../../../lib/server/instance';
 
 export const ALL: APIRoute = async ({ request }) => {
   const deps = await authDeps();
@@ -20,6 +20,7 @@ export const ALL: APIRoute = async ({ request }) => {
     accounts: accountStore(),
     library: libraryStore(),
     sharing,
+    publishing: await publishingService(),
     auth: deps.store,
     revoke: (did) => deps.oauth.revoke(did),
     catalog: catalog(),

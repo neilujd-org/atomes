@@ -325,6 +325,19 @@ const libraryV17: Step = (db) =>
     create table gift_check_day (profile text not null, day text not null, count integer not null, primary key (profile, day));
   `);
 
+// Publishing a Public Profile on the AT Protocol Account (ADR 0022, "Hosting",
+// publishing.ts): one row for each Account that turned it on, or that still has
+// to delete what it published. `enabled`: the switch; `pending`: the PDS does
+// not match yet. Not a reader record: out of the export.
+const libraryV18: Step = (db) =>
+  db.exec(`
+    create table pds_publish (
+      account text primary key,
+      enabled integer not null default 0,
+      pending integer not null default 0
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -344,5 +357,6 @@ export const librarySteps: readonly Step[] = [
   libraryV15,
   libraryV16,
   libraryV17,
+  libraryV18,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

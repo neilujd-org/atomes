@@ -5,6 +5,9 @@ import { copyCollection } from './copy';
 import { followCollection } from './follow';
 import { labelCollection } from './label';
 import { loanCollection } from './loan';
+import { lexicons } from './records';
+import { profileCollection, profileLexicons, publishedProfile } from './profile-record';
+import { allPartsOff } from './visible';
 import { readingStatusCollection } from './reading-status';
 import { toBuyCollection } from './to-buy';
 
@@ -27,7 +30,7 @@ test('every lexicon file is a valid lexicon whose id matches its path', async ()
 const libraryTypes = [copyCollection, followCollection, labelCollection, loanCollection, readingStatusCollection, toBuyCollection].sort();
 
 test('the loaded lexicons are exactly the Library record types', async () => {
-  const docs = (await lexiconFiles()).map(({ doc }) => doc);
+  const docs = (await lexiconFiles()).map(({ doc }) => doc).filter((doc) => doc.id !== profileCollection);
 
   expect(docs.every((doc) => doc.defs.main?.type === 'record')).toBe(true);
   expect(docs.map((doc) => doc.id).sort()).toEqual(libraryTypes);
@@ -38,4 +41,26 @@ test('a Copy no longer says who has it: Loans do', async () => {
   const copy = (await lexiconFiles()).find(({ doc }) => doc.id === copyCollection)?.doc.defs.main;
 
   expect(copy?.type === 'record' && Object.keys(copy.record.properties ?? {})).not.toContain('lentTo');
+});
+
+// ADR 0022, "Hosting": the Profile record is published, never a Library record.
+test('app.atomes.profile is a lexicon file but never a Library record type', () => {
+  expect([...lexicons].map((doc) => doc.id)).not.toContain(profileCollection);
+  expect(lexicons.getDef(profileCollection)).toBeUndefined();
+});
+
+test('app.atomes.profile validates the record the server publishes', () => {
+  const record = publishedProfile('Julien', { ...allPartsOff, owned: true, loans: true }, new Date('2026-12-18T10:00:00.000Z'));
+
+  expect(() => profileLexicons.assertValidRecord(profileCollection, record)).not.toThrow();
+  expect(record.parts).toEqual({ owned: true, statuses: false, toBuy: false, follows: false, statistics: false });
+  expect(JSON.stringify(record)).not.toMatch(/loan/i);
+});
+
+test('app.atomes.profile refuses a record with no display name or a too long one', () => {
+  const record = publishedProfile('x', allPartsOff, new Date());
+
+  expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, displayName: '' })).toThrow();
+  expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, displayName: 'x'.repeat(41) })).toThrow();
+  expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, parts: undefined })).toThrow();
 });

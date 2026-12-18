@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { confidentialClientMetadata, grantsSharing, oauthScope } from './client-config';
+import { confidentialClientMetadata, grantsPublishing, grantsSharing, oauthScope } from './client-config';
 
 describe('confidentialClientMetadata', () => {
   test('is a confidential, DPoP-bound web client whose id, callback and keys sit on the app origin', () => {
@@ -21,7 +21,7 @@ describe('confidentialClientMetadata', () => {
 
     expect(scopes).toEqual([
       'atproto',
-      'repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow',
+      'repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow&collection=app.atomes.copy&collection=app.atomes.toBuy&collection=app.atomes.profile',
     ]);
   });
 
@@ -51,5 +51,17 @@ describe('grantsSharing', () => {
     ['no atproto scope', 'repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow'],
   ])('refuses %s', (_, scope) => {
     expect(grantsSharing(scope)).toBe(false);
+  });
+});
+
+describe('grantsPublishing', () => {
+  test('the scope Atomes asks for allows publishing, and never names Loans', () => {
+    expect(grantsPublishing(oauthScope)).toBe(true);
+    expect(oauthScope).not.toContain('loan');
+  });
+
+  test('a session signed in for sharing only must sign in again to publish', () => {
+    expect(grantsPublishing('atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow')).toBe(false);
+    expect(grantsSharing('atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow')).toBe(true);
   });
 });
