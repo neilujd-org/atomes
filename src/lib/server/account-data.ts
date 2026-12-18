@@ -4,6 +4,8 @@
 //   GET  /api/account/export  One JSON file: every record of the Account, in
 //                             lexicon shape, by collection, its Hidden marks
 //                             and its identities.
+//   POST /api/account/import  Merges an export file into the Library
+//                             (account-import.ts).
 //   POST /api/account/delete  Deletes the Account: records, Shared choices,
 //                             identities, sessions, OAuth session. Answers
 //                             { sharedLeft } and removes the cookie.
@@ -13,6 +15,7 @@ import type { AccountId, Accounts, Did } from './accounts';
 import { sessionCookieHeader } from './auth';
 import type { AuthStore } from './auth-store';
 import type { Experimental } from './experimental';
+import { importRequest } from './account-import';
 import type { Hidden } from './hidden';
 import type { Guests } from './guests';
 import type { Profiles } from './profile';
@@ -44,8 +47,11 @@ export interface DeleteDeps {
 
 export interface AccountDataDeps extends DeleteDeps {
   account: AccountId;
-  hidden: Pick<Hidden, 'marks' | 'forget'>;
-  library: Pick<LibraryStore, 'changesSince' | 'forget'>;
+  hidden: Pick<Hidden, 'marks' | 'set' | 'forget'>;
+  library: Pick<LibraryStore, 'changesSince' | 'get' | 'list' | 'put' | 'forget'>;
+  profiles: Pick<Profiles, 'settings' | 'save' | 'forget'>;
+  // After each record the import writes, as the Library API does (the sharing mirror).
+  onWrite?: (collection: string, rkey: string) => void;
 }
 
 // Every record type of the lexicons (ADR 0010).
@@ -56,11 +62,12 @@ const noStore = { 'cache-control': 'no-store' };
 export async function handleAccountRequest(request: Request, deps: AccountDataDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === '/api/account/export' && request.method === 'GET') return exportLibrary(deps);
+  if (pathname === '/api/account/import' && request.method === 'POST') return importRequest(request, deps);
   if (pathname === '/api/account/delete' && request.method === 'POST') return deleteAccount(deps);
   return Response.json({ error: 'NotFound', message: 'Not found' }, { status: 404, headers: noStore });
 }
 
-function exportLibrary({ account, accounts, library, hidden }: AccountDataDeps): Response {
+function exportLibrary({ account, accounts, library, hidden, profiles }: AccountDataDeps): Response {
   const records: Record<string, { rkey: string; value: unknown }[]> = Object.fromEntries(recordCollections.map((collection) => [collection, []]));
   for (const { collection, rkey, value } of library.changesSince(account, 0).records) {
     (records[collection] ??= []).push({ rkey, value });
@@ -68,7 +75,9 @@ function exportLibrary({ account, accounts, library, hidden }: AccountDataDeps):
   for (const list of Object.values(records)) list.sort((a, b) => (a.rkey < b.rkey ? -1 : a.rkey > b.rkey ? 1 : 0));
   const { did, email } = accounts.identitiesOf(account);
   const now = new Date();
-  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records, hidden: hidden.marks(account) };
+  // The Profile settings, with no link: the import never brings a link (ADR 0022).
+  const profile = { ...profiles.settings(account), link: undefined };
+  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records, hidden: hidden.marks(account), profile };
   return new Response(JSON.stringify(body, null, 2), {
     headers: {
       ...noStore,

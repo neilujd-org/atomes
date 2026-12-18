@@ -126,6 +126,15 @@ test('the export holds the Hidden marks of the Account only', async () => {
   expect(body.hidden).toEqual({ works: ['wd:Q1'], series: [], labels: ['rkey1'] });
 });
 
+test('the export holds the Profile settings, with no link', async () => {
+  const a = signedIn(alice);
+  profiles.save(accounts.ofDid(alice), { name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false });
+
+  const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { profile: unknown };
+
+  expect(body.profile).toEqual({ name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false });
+});
+
 test('the export holds every collection of the Account, Loans included, and no record of another Account', async () => {
   const a = signedIn(alice);
   signedIn(bob);

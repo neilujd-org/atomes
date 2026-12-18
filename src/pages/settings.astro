@@ -284,6 +284,17 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
         </div>
         <div class="row">
           <div>
+            <p class="row-label">{t('settings.import')}</p>
+            <p class="row-hint">{t('settings.import-hint')}</p>
+          </div>
+          <!-- Disabled until its script is ready (ui-direction: Before the scripts run). -->
+          <button class="button" type="button" data-import-choose disabled>{t('settings.import-choose')}</button>
+          <input class="visually-hidden" type="file" accept="application/json,.json" aria-label={t('settings.import-file')} data-import-file tabindex="-1" />
+        </div>
+        <div class="import-report" data-import-report role="status" hidden></div>
+        <p class="row-error" data-import-error role="alert" hidden></p>
+        <div class="row">
+          <div>
             <p class="row-label">{t('settings.delete')}</p>
             <p class="row-hint">{t('settings.delete-hint')}</p>
           </div>
@@ -367,6 +378,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
   import { readPreferredLanguage, savePreferredLanguage } from '../lib/preferred-language';
   import { loadSession, type AuthState } from '../lib/auth/session';
   import { deleteAccount } from '../lib/auth/delete-account';
+  import { importLibrary, reportLines } from '../lib/auth/import-library';
   import { deviceData } from '../lib/auth/device-data';
   import { accountName, addAddress, askLinkCode, linkResultMessage } from '../lib/auth/link';
   import { inviteDate, inviteStatus, makeInviteLink, readInvite, type InviteState } from '../lib/auth/invite';
@@ -438,6 +450,47 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
         .finally(() => busy(false));
     });
   });
+
+  // Import a Library: an Atomes export file, merged on the server (ATO-185).
+  const importButton = document.querySelector<HTMLButtonElement>('[data-import-choose]')!;
+  const importFile = document.querySelector<HTMLInputElement>('[data-import-file]')!;
+  const importReport = document.querySelector<HTMLElement>('[data-import-report]')!;
+  const importError = document.querySelector<HTMLElement>('[data-import-error]')!;
+  importButton.addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    importButton.disabled = true;
+    importButton.setAttribute('aria-busy', 'true');
+    importError.hidden = true;
+    importReport.hidden = true;
+    void importLibrary(file, (input, init) => fetch(input, init)).then((result) => {
+      importFile.value = '';
+      importButton.disabled = false;
+      importButton.removeAttribute('aria-busy');
+      if ('message' in result) {
+        importError.textContent = result.message;
+        importError.hidden = false;
+        return;
+      }
+      const lines = reportLines(result.report);
+      const paragraph = (text: string, className: string) => Object.assign(document.createElement('p'), { textContent: text, className });
+      const list = (title: string, items: string[]) =>
+        items.length === 0
+          ? []
+          : [
+              paragraph(title, 'row-label'),
+              Object.assign(document.createElement('ul'), { className: 'row-hint' }) as HTMLElement,
+            ].map((node, index) => (index === 0 ? node : (node.append(...items.map((text) => Object.assign(document.createElement('li'), { textContent: text }))), node)));
+      importReport.replaceChildren(
+        ...lines.summary.map((text) => paragraph(text, 'row-hint')),
+        ...list(t('import.duplicates'), lines.duplicates),
+        ...list(t('import.skipped'), lines.skipped),
+      );
+      importReport.hidden = false;
+    });
+  });
+  importButton.disabled = false;
 
   // Delete my account, after the confirm step. Deleted: the sign-in screen
   // says so. Else the reason stays here.
@@ -742,6 +795,12 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     color: var(--text-quiet);
     font-size: var(--type-small);
     text-wrap: pretty;
+  }
+
+  .import-report {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-12);
   }
 
   .settings :global(.row-error) {
