@@ -353,6 +353,10 @@ const libraryV19: Step = (db) =>
     drop table private_work;
   `);
 
+// The language of the visitor's app when they asked (guests.ts), for the one
+// mail to a new Guest (ADR 0022, guest-mail.ts): no Account language is stored.
+const libraryV20: Step = (db) => db.exec('alter table guest_request add column language text');
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -374,5 +378,6 @@ export const librarySteps: readonly Step[] = [
   libraryV17,
   libraryV18,
   libraryV19,
+  libraryV20,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

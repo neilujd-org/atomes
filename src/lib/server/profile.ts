@@ -11,6 +11,7 @@
 // Always for the Account of the browser session: the routes check it first.
 import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Language } from '../i18n/i18n';
 import { allPartsOff, partNames, type Parts } from '../library/visible';
 import type { AccountId } from './accounts';
 import type { Guests } from './guests';
@@ -133,9 +134,9 @@ export function openProfile(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Gue
 // The "Ask to see" of a signed-in reader on the Private Profile behind a link.
 // Anything else (signed out, the owner, another Audience) does nothing; a
 // blocked reader does nothing and still sees Asked.
-export function askToSee(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Guests, 'ask'>, link: string, visitor: AccountId | undefined): void {
+export function askToSee(profiles: Pick<Profiles, 'byLink'>, guests: Pick<Guests, 'ask'>, link: string, visitor: AccountId | undefined, language?: Language): void {
   const profile = profiles.byLink(link);
-  if (profile && visitor && visitor !== profile.account && profile.audience === 'private') guests.ask(profile.account, visitor);
+  if (profile && visitor && visitor !== profile.account && profile.audience === 'private') guests.ask(profile.account, visitor, language);
 }
 
 export interface ProfileDeps {

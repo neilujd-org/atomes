@@ -13,10 +13,11 @@ const lea = 'account-lea' as AccountId;
 let guests: Guests;
 let profiles: Profiles;
 
+const accepted: unknown[][] = [];
 const call = (account: AccountId, path: string, body?: unknown) =>
   handleGuestRequest(
     new Request(`http://x/api/profile/guests${path}`, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) }),
-    { account, guests, profiles },
+    { account, guests, profiles, onAccepted: (...args) => accepted.push(args) },
   );
 
 beforeEach(() => {
@@ -27,6 +28,17 @@ beforeEach(() => {
 });
 
 describe('the Guests routes of the owner', () => {
+  test('accept tells onAccepted once, with the language the visitor asked in; nothing for a visitor who did not ask', async () => {
+    accepted.length = 0;
+    guests.ask(julie, paul, 'fr');
+
+    await call(julie, '/accept', { id: paul });
+    await call(julie, '/accept', { id: paul });
+    await call(julie, '/accept', { id: lea });
+
+    expect(accepted).toEqual([[julie, paul, 'fr']]);
+  });
+
   test('lists the requests by display name, a reader with no Profile as null, and counts them', async () => {
     guests.ask(julie, paul);
     guests.ask(julie, lea);
