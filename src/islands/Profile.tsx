@@ -3,9 +3,11 @@
 // other readers of this instance by name. Kept by the Account on the server
 // (src/lib/server/profile.ts). The server checks everything again: the name
 // length, the Audience, the parts.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../lib/i18n/i18n';
+import type { PublishingState } from '../lib/sharing/published';
 import { HiddenList } from './Hidden';
+import PublishProfile from './PublishProfile';
 import { partNames, type Parts } from '../lib/library/visible';
 
 interface Settings {
@@ -35,6 +37,10 @@ export default function ProfileIsland() {
   const [settings, setSettings] = useState<Settings>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; problem: boolean }>();
+  // Published on the AT Protocol Account (ADR 0022): saving a Profile that leaves Public unpublishes it.
+  const [publishing, setPublishing] = useState<PublishingState>();
+  const [saved, setSaved] = useState(0);
+  const leaving = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     call<Settings>(path).then(setSettings, () => setMessage({ text: t('profile.load-failed'), problem: true }));
@@ -45,17 +51,26 @@ export default function ProfileIsland() {
   const change = (next: Partial<Settings>) => setSettings({ ...settings, ...next });
   const origin = typeof location === 'undefined' ? '' : location.origin;
 
-  async function save(event: Event) {
+  function save(event: Event) {
     event.preventDefault();
     if (!settings) return;
     const name = settings.name.trim();
     if (name.length === 0 || [...name].length > 40) return setMessage({ text: t('profile.name-invalid'), problem: true });
+    // The reader is warned first: a delete on the PDS is only a request.
+    if (publishing?.published && settings.audience !== 'public') return leaving.current?.showModal();
+    void commit();
+  }
+
+  async function commit() {
+    if (!settings) return;
+    const name = settings.name.trim();
     setBusy(true);
     setMessage(undefined);
     try {
       const { audience, parts, indexing } = settings;
       setSettings(await call<Settings>(path, send('PUT', { name, audience, parts, indexing })));
       setMessage({ text: t('profile.saved'), problem: false });
+      setSaved((count) => count + 1);
     } catch {
       setMessage({ text: t('profile.failed'), problem: true });
     } finally {
@@ -78,7 +93,7 @@ export default function ProfileIsland() {
 
   return (
     <>
-      <form class="profile-settings" onSubmit={(event) => void save(event)}>
+      <form class="profile-settings" onSubmit={save}>
         <p class="row-hint">{t('profile.hint')}</p>
         <label class="row-label" for="profile-name">
           {t('profile.name')}
@@ -158,6 +173,32 @@ export default function ProfileIsland() {
           </p>
         )}
       </form>
+
+      <PublishProfile reload={saved} onState={setPublishing} />
+      {/* Cancel comes first, so the dialog focuses it. */}
+      <dialog ref={leaving} class="confirm" aria-labelledby="publish-leave-title" aria-describedby="publish-leave-text">
+        <h2 class="confirm-title" id="publish-leave-title">
+          {t('publish.leave-title')}
+        </h2>
+        <p class="confirm-text" id="publish-leave-text">
+          {t('publish.leave-text')}
+        </p>
+        <div class="confirm-actions">
+          <button class="button" type="button" onClick={() => leaving.current?.close()}>
+            {t('publish.cancel')}
+          </button>
+          <button
+            class="button button-main"
+            type="button"
+            onClick={() => {
+              leaving.current?.close();
+              void commit();
+            }}
+          >
+            {t('publish.leave')}
+          </button>
+        </div>
+      </dialog>
 
       <div class="profile-link">
         <p class="row-label">{t('profile.link')}</p>

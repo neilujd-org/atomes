@@ -313,6 +313,20 @@ const libraryV16: Step = (db) =>
     create index guest_block_visitor on guest_block (visitor);
   `);
 
+// Publishing a Public Profile on the AT Protocol Account (ADR 0022, "Hosting",
+// publishing.ts): one row for each Account that turned it on, or that still has
+// to delete what it published. `enabled`: the switch; `pending`: the PDS does
+// not match yet. Not a reader record: out of the export.
+// Named V17 on this branch: the Gift Check step also wants V17, so the merger renumbers one of them.
+const libraryV17: Step = (db) =>
+  db.exec(`
+    create table pds_publish (
+      account text primary key,
+      enabled integer not null default 0,
+      pending integer not null default 0
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -331,5 +345,6 @@ export const librarySteps: readonly Step[] = [
   libraryV14,
   libraryV15,
   libraryV16,
+  libraryV17,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

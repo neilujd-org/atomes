@@ -3,8 +3,9 @@
 // PUT and POST: the middleware refuses them from another site (security.ts).
 import type { APIRoute } from 'astro';
 import { readerOf, signedOut } from '../../../lib/server/auth';
-import { authDeps, guestStore, profileStore } from '../../../lib/server/instance';
+import { authDeps, guestStore, profileStore, publishingService } from '../../../lib/server/instance';
 import { guestsPath, handleGuestRequest } from '../../../lib/server/guests-api';
+import { logFailure } from '../../../lib/server/sharing';
 import { handleProfileRequest } from '../../../lib/server/profile';
 
 export const ALL: APIRoute = async ({ request }) => {
@@ -12,5 +13,10 @@ export const ALL: APIRoute = async ({ request }) => {
   if (!reader) return signedOut();
   const { pathname } = new URL(request.url);
   if (pathname === guestsPath || pathname.startsWith(`${guestsPath}/`)) return handleGuestRequest(request, { account: reader.account, guests: guestStore(), profiles: profileStore() });
-  return handleProfileRequest(request, { account: reader.account, profiles: profileStore() });
+  return handleProfileRequest(request, {
+    account: reader.account,
+    profiles: profileStore(),
+    // The name, the parts or the Audience changed: the PDS follows, after the answer.
+    onChanged: (account) => void publishingService().then((publishing) => publishing.changed(account)).catch((error: unknown) => logFailure('publish', error)),
+  });
 };

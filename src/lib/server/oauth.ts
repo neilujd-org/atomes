@@ -110,14 +110,16 @@ export function oauthPort(client: NodeOAuthClient): OAuthPort {
 // none (a /dev/sign-in-as browser), it ended, or its granted scope lacks the
 // Shared collections. A network failure is thrown: it says nothing about the
 // permission.
-export function repoAccess(client: NodeOAuthClient): RepoAccess {
+// `grants`: whether a granted scope covers what the caller writes (client-config.ts);
+// `allowed`: the collections the repo accepts (public-repo.ts).
+export function repoAccess(client: NodeOAuthClient, grants: (scope: string) => boolean = grantsSharing, allowed?: readonly string[]): RepoAccess {
   return {
     async repoOf(did) {
       try {
         const session = await client.restore(did);
         const { scope } = await session.getTokenInfo();
-        if (!grantsSharing(scope)) return undefined;
-        return publicRepo((pathname, init) => session.fetchHandler(pathname, init), did);
+        if (!grants(scope)) return undefined;
+        return publicRepo((pathname, init) => session.fetchHandler(pathname, init), did, allowed);
       } catch (error) {
         if (error instanceof TokenRefreshError || error instanceof TokenRevokedError || error instanceof TokenInvalidError) return undefined;
         throw error;

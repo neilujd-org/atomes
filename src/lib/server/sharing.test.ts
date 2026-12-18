@@ -377,3 +377,30 @@ describe('signing in again', () => {
     expect(pds.get(owner)!.calls.length).toBe(calls);
   });
 });
+
+describe('while a Public Profile is published', () => {
+  test('sharing writes nothing and deletes nothing in the PDS, and catches up when it ends', async () => {
+    fillLibrary();
+    let publishing = false;
+    sharing.close();
+    sharing = createSharing({
+      db: openDatabase(':memory:', librarySteps),
+      library,
+      access: { repoOf: (did) => Promise.resolve(publicRepo(pds.get(accountOf(did))!.handler, did)) },
+      didOf: (account) => dids.get(account),
+      deferTo: () => publishing,
+    });
+    publishing = true;
+    pds.get(owner)!.records.set('app.atomes.readingStatus/published', { $type: 'app.atomes.readingStatus' });
+
+    await sharing.setShared(owner, 'readingStatuses', true);
+    await sharing.recordChanged(owner, 'app.atomes.readingStatus', onePiece);
+
+    expect(publicKeys()).toEqual(['app.atomes.readingStatus/published']);
+
+    publishing = false;
+    await sharing.sync(owner);
+
+    expect(publicKeys()).toEqual([`app.atomes.readingStatus/${secret}`, `app.atomes.readingStatus/${onePiece}`]);
+  });
+});

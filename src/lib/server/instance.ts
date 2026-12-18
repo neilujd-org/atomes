@@ -23,6 +23,10 @@ import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { createRoles, type Roles } from './roles';
 import { secretBox } from './secret-box';
 import { settings } from './settings';
+import type { Edition } from '../catalog/catalog';
+import { grantsPublishing } from '../auth/client-config';
+import { publishedCollections } from '../sharing/published';
+import { createPublishing, type Publishing } from './publishing';
 import { createSharing, logFailure, type Sharing } from './sharing';
 import { createSignInCodes } from './sign-in-codes';
 
@@ -36,6 +40,7 @@ let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
 let guests: Guests | undefined;
 let sharing: Promise<Sharing> | undefined;
+let publishing: Promise<Publishing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
 let emailSignIn: Promise<EmailSignInDeps> | undefined;
@@ -138,15 +143,44 @@ export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
 
 // Shared categories and Private Works live in `library.sqlite` too.
 export function sharingService(): Promise<Sharing> {
-  sharing ??= authDeps().then(({ client }) =>
+  sharing ??= Promise.all([authDeps(), publishingService()]).then(([{ client }, publishing]) =>
     createSharing({
       db: open('library.sqlite'),
       library: libraryStore(),
       access: repoAccess(client),
       didOf: (account) => accountStore().identitiesOf(account).did,
+      deferTo: (account) => publishing.active(account),
     }),
   );
   return sharing;
+}
+
+// The Public Profile published on the AT Protocol Account (ADR 0022, publishing.ts).
+// Its session needs the scope of the published collections, so a reader signed in
+// before signs in again once.
+export function publishingService(): Promise<Publishing> {
+  // The Catalog module imports this one: load it when the service starts, not at import.
+  publishing ??= Promise.all([authDeps(), import('../catalog/instance')]).then(([{ client }, { catalog }]) =>
+    createPublishing({
+      db: open('library.sqlite'),
+      library: libraryStore(),
+      profiles: profileStore(),
+      hidden: hiddenStore(),
+      editions: (isbns) => {
+        const found = new Map<string, Edition>();
+        for (const isbn of isbns) {
+          const edition = catalog().stored(isbn);
+          if (edition) found.set(isbn, edition);
+        }
+        return found;
+      },
+      access: repoAccess(client, grantsPublishing, publishedCollections),
+      didOf: (account) => accountStore().identitiesOf(account).did,
+      // What sharing by category held back while the Profile was published goes back.
+      afterUnpublish: (account) => sharingService().then((sharing) => void sharing.sync(account)),
+    }),
+  );
+  return publishing;
 }
 
 // The Sign-in Codes in `auth.sqlite`, and the mail that sends them: SMTP in a

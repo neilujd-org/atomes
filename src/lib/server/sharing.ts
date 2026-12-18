@@ -118,11 +118,16 @@ export function createSharing({
   library,
   access,
   didOf,
+  deferTo,
 }: {
   db: DatabaseSync;
   library: LibraryStore;
   access: RepoAccess;
   didOf: (account: AccountId) => Did | undefined;
+  // True while a Public Profile is published for the Account (publishing.ts):
+  // it owns the Reading Status and Follow collections of the PDS, so this
+  // service writes nothing there until it ends (it syncs again then).
+  deferTo?: (account: AccountId) => boolean;
 }): Sharing {
   // Undefined for an Account with no DID: it cannot share.
   const repoOf = async (account: AccountId) => {
@@ -175,6 +180,7 @@ export function createSharing({
 
   // Runs the sync and remembers whether it must run again.
   async function trySync(account: AccountId, repo?: PublicRepo) {
+    if (deferTo?.(account)) return;
     try {
       const target = repo ?? (await repoOf(account));
       if (!target) return setPending(account, true);
@@ -252,7 +258,7 @@ export function createSharing({
       serial(account, async () => {
         try {
           const category = categoryOf(collection);
-          if (!category) return;
+          if (!category || deferTo?.(account)) return;
           if (isPending(account)) return await trySync(account);
           if (!sharedOf(account)[category]) return;
           const repo = await repoOf(account);

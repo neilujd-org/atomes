@@ -26,6 +26,8 @@ import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
 import { secretBox } from './secret-box';
+import { createPublishing, type Publishing } from './publishing';
+import { publishedCollections } from '../sharing/published';
 import { createSharing, type RepoAccess, type Sharing } from './sharing';
 
 const alice: Did = 'did:plc:alice';
@@ -45,6 +47,7 @@ let accounts: Accounts;
 let auth: AuthStore;
 let library: LibraryStore;
 let sharing: Sharing;
+let publishing: Publishing;
 let catalog: Catalog;
 let push: PushSubscriptions;
 let experimental: Experimental;
@@ -69,6 +72,15 @@ function open() {
   profiles = createProfiles(libraryDb);
   guests = createGuests(libraryDb);
   sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
+  publishing = createPublishing({
+    db: openDatabase(file, librarySteps),
+    library,
+    profiles,
+    hidden,
+    editions: () => new Map(),
+    access,
+    didOf: (account) => accounts.identitiesOf(account).did,
+  });
 }
 
 beforeEach(() => {
@@ -79,6 +91,7 @@ beforeEach(() => {
 afterEach(() => {
   catalog.close();
   sharing.close();
+  publishing.close();
   library.close();
   auth.close();
   accounts.close();
@@ -98,6 +111,7 @@ function request(cookie: string, method: string, path: string): Promise<Response
     accounts,
     library,
     sharing,
+    publishing,
     auth,
     revoke: () => Promise.resolve(),
     catalog,
@@ -258,4 +272,20 @@ test('a delete while the PDS is down still removes everything on the instance, a
   expect(await response.json()).toEqual({ sharedLeft: true });
   expect(rowsHolding([account, email, alice])).toEqual([]);
   expect(pds.records.size).toBe(1);
+});
+
+test('a delete removes the published Public Profile from the PDS and forgets its row', async () => {
+  const pds = fakePublicRepo(alice);
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, publishedCollections));
+  const a = signedIn(alice);
+  const account = accounts.ofDid(alice);
+  profiles.save(account, { name: 'Alice', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false });
+  await publishing.setPublished(account, true);
+  expect(pds.records.has('app.atomes.profile/self')).toBe(true);
+
+  const response = await request(a, 'POST', '/api/account/delete');
+
+  expect(await response.json()).toEqual({ sharedLeft: false });
+  expect(pds.records.size).toBe(0);
+  expect(publishing.active(account)).toBe(false);
 });

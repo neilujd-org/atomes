@@ -18,6 +18,7 @@ import type { Guests } from './guests';
 import type { Profiles } from './profile';
 import type { LibraryStore } from './library-store';
 import type { PushSubscriptions } from './push';
+import type { Publishing } from './publishing';
 import type { Sharing } from './sharing';
 
 // What the delete of an Account needs: every store that keeps a row of it.
@@ -25,6 +26,8 @@ export interface DeleteDeps {
   accounts: Pick<Accounts, 'identitiesOf' | 'forget'>;
   library: Pick<LibraryStore, 'forget'>;
   sharing: Pick<Sharing, 'forget'>;
+  // The Public Profile published on the PDS (ADR 0022): its records go with the Account.
+  publishing: Pick<Publishing, 'forget'>;
   auth: Pick<AuthStore, 'forget'>;
   // Ends the OAuth session of the DID on its PDS and here (OAuthPort.revoke).
   revoke: (did: Did) => Promise<void>;
@@ -84,10 +87,12 @@ function exportLibrary({ account, accounts, library, hidden }: AccountDataDeps):
 // the PDS answered: the Library, the author of its Series Corrections, its
 // push subscriptions, its Experimental switch, its sessions, its open Invites, its role, its
 // identities and the Account.
-// `sharedLeft`: the Shared records stay on the PDS, which could not be reached.
-export async function forgetAccount(account: AccountId, { accounts, library, sharing, auth, revoke, catalog, push, experimental, profiles, hidden, guests }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
+// `sharedLeft`: the Shared or published records stay on the PDS, which could not be reached.
+export async function forgetAccount(account: AccountId, { accounts, library, sharing, publishing, auth, revoke, catalog, push, experimental, profiles, hidden, guests }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
   const { did } = accounts.identitiesOf(account);
-  const { sharedLeft } = await sharing.forget(account);
+  const shared = await sharing.forget(account);
+  const published = await publishing.forget(account);
+  const sharedLeft = shared.sharedLeft || published.publishedLeft;
   if (did) await revoke(did).catch(() => undefined);
   library.forget(account);
   catalog.forgetAuthor(account);
