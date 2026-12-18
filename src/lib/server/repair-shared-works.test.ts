@@ -7,17 +7,13 @@ import { recordedFetch } from '../catalog/recorded.fake';
 import { copyCollection } from '../library/copy';
 import { labelCollection } from '../library/label';
 import { readingStatusCollection } from '../library/reading-status';
-import type { AccountId, Did } from './accounts';
+import type { AccountId } from './accounts';
 import { createLibraryStore } from './library-store';
 import { openDatabase } from './migrate';
 import { librarySteps } from './migrations';
-import { publicRepo } from './public-repo';
-import { fakePublicRepo } from './public-repo.fake';
 import { collections, planRepair, repairSharedWorks, type ReaderRecords } from './repair-shared-works';
-import { createSharing } from './sharing';
 
 const owner = 'account-owner' as AccountId;
-const ownerDid: Did = 'did:plc:owner';
 const dropped = 'inv:91e782c2fc0f67739836a22c452f3623';
 const volume2 = '9782876952065';
 const volume3 = '9782876952072';
@@ -39,7 +35,6 @@ const reader = (change: Partial<ReaderRecords> = {}): ReaderRecords => ({
   readingStatuses: [],
   copies: [],
   labels: [],
-  privateWorks: [],
   ...change,
 });
 // The Catalog after the drop: Volumes 2 and 3 have their own Work, Volume 1 keeps its own.
@@ -91,17 +86,6 @@ describe('the repair of one reader', () => {
     expect(repair.counts.labels).toBe(1);
   });
 
-  test('a dropped Work kept Private is listed, and its moved Reading Status stays Private', () => {
-    const repair = planRepair(
-      reader({ readingStatuses: [{ rkey: dropped, value: status(dropped, volume2) }], privateWorks: [dropped] }),
-      droppedWorks,
-      workOf,
-    );
-
-    expect(repair.privateWorks).toEqual({ listed: [dropped], added: [`isbn:${volume2}`] });
-    expect(repair.counts.privateWorks).toBe(1);
-  });
-
   test('a record whose Edition the Catalog now gives another real Work moves to that Work', () => {
     // The record says Volume 1 under the dropped Work; the Catalog gives Volume 1 its own Work.
     const repair = planRepair(
@@ -140,18 +124,11 @@ describe('the repair script on an instance', () => {
     await catalog.lookup(volume3);
     catalog.close();
     const library = createLibraryStore(openDatabase(join(dir, 'library.sqlite'), librarySteps));
-    const pds = fakePublicRepo(ownerDid);
-    const sharing = createSharing({
-      db: openDatabase(join(dir, 'library.sqlite'), librarySteps),
-      library,
-      access: { repoOf: () => Promise.resolve(publicRepo(pds.handler, ownerDid)) },
-      didOf: () => ownerDid,
-    });
-    return { dir, library, pds, sharing };
+    return { dir, library };
   }
 
   test('a dry run writes nothing', async () => {
-    const { dir, library, sharing } = await instance();
+    const { dir, library } = await instance();
     library.put(owner, readingStatusCollection, dropped, status(dropped, volume2));
     const rev = library.changesSince(owner, 0).rev;
 
@@ -159,17 +136,13 @@ describe('the repair script on an instance', () => {
 
     expect(report.map(({ account, counts }) => [account, counts.readingStatuses])).toEqual([[owner, 1]]);
     expect(library.changesSince(owner, 0).rev).toBe(rev);
-    expect((await sharing.state(owner)).pending).toBe(false);
-    sharing.close();
     library.close();
   });
 
-  test('moves the Reading Status, devices learn it, and the next share sync moves it on the PDS', async () => {
-    const { dir, library, pds, sharing } = await instance();
+  test('moves the Reading Status and the Copy, and devices learn it', async () => {
+    const { dir, library } = await instance();
     library.put(owner, readingStatusCollection, dropped, status(dropped, volume2));
     library.put(owner, copyCollection, '3l2copy', copy(volume2, [dropped]));
-    await sharing.setShared(owner, 'readingStatuses', true);
-    expect([...pds.records.keys()]).toEqual([`${readingStatusCollection}/${dropped}`]);
     const rev = library.changesSince(owner, 0).rev;
 
     repairSharedWorks(dir, { dryRun: false });
@@ -177,10 +150,6 @@ describe('the repair script on an instance', () => {
     expect(library.list(owner, readingStatusCollection)).toEqual([{ rkey: `isbn:${volume2}`, value: status(`isbn:${volume2}`, volume2) }]);
     expect(library.get(owner, copyCollection, '3l2copy')).toEqual(copy(volume2, [`isbn:${volume2}`]));
     expect(library.changesSince(owner, rev).deleted).toEqual([{ collection: readingStatusCollection, rkey: dropped }]);
-    // The PDS follows at the next sync: the next record change, Settings or sign-in.
-    expect((await sharing.state(owner)).pending).toBe(false);
-    expect([...pds.records.keys()]).toEqual([`${readingStatusCollection}/isbn:${volume2}`]);
-    sharing.close();
     library.close();
   });
 

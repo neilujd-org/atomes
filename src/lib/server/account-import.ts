@@ -26,7 +26,7 @@ export interface ImportDeps {
   library: Pick<LibraryStore, 'get' | 'list' | 'put'>;
   profiles: Pick<Profiles, 'settings' | 'save'>;
   hidden: Pick<Hidden, 'marks' | 'set'>;
-  // Called after each record written, as the Library API does (sharing mirror).
+  // Called after each record written, as the Library API does (Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
 }
 

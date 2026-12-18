@@ -81,8 +81,8 @@ export const fr: typeof en = {
   'signin.title': 'Connexion',
   'signin.heading': 'Se connecter à Atomes',
   'signin.hint': 'Utilisez votre compte AT Protocol. Vous vous connectez sur la page de votre PDS : Atomes ne voit jamais votre mot de passe.',
-  'signin.sharing':
-    "Atomes demande aussi à votre PDS l'autorisation d'écrire ce que vous choisissez de partager : statuts de lecture, séries suivies, étiquettes. Rien n'est partagé tant que vous ne l'activez pas dans les Réglages.",
+  'signin.publishing':
+    'Atomes demande aussi à votre PDS la permission d’écrire un profil public sur votre compte AT Protocol. Rien n’est publié tant que vous ne l’activez pas dans Réglages.',
   'signin.handle': 'Votre identifiant',
   'signin.submit': 'Se connecter',
   'signin.legal': 'Mentions légales',
@@ -402,37 +402,9 @@ Ce que cette instance garde : ${privacy}`,
   'settings.delete-failed': 'Votre compte n’a pas pu être supprimé. Vérifiez le réseau, puis réessayez.',
   'delete.title': 'Supprimer votre compte ?',
   'delete.text':
-    'Atomes efface votre bibliothèque (prêts compris), vos choix de partage et votre compte de cette instance, et vos enregistrements partagés de votre compte AT Protocol. C’est définitif. Exportez d’abord votre bibliothèque pour en garder une copie.',
+    'Atomes efface votre bibliothèque (prêts compris), votre profil et votre compte de cette instance, et les enregistrements de votre profil public de votre compte AT Protocol. C’est définitif. Exportez d’abord votre bibliothèque pour en garder une copie.',
   'delete.cancel': 'Annuler',
 
-  // Partage (Réglages, page d'un livre ; glossaire : Shared, Private)
-  'sharing.title': 'Partage',
-  'sharing.hint':
-    'Exemplaires, prêts et À acheter ne sont jamais partagés. Quand vous arrêtez de partager, Atomes supprime les enregistrements de votre compte AT Protocol, mais d’autres applis ont pu en garder une copie.',
-  'sharing.readingStatuses': 'Statuts de lecture',
-  'sharing.follows': 'Séries suivies',
-  'sharing.labels': 'Étiquettes',
-  'sharing.shared': 'Partagé : public sur votre compte AT Protocol. Tout le monde peut les lire, même sans compte Atomes.',
-  'sharing.private': 'Privé : vous seul les voyez.',
-  'sharing.consent':
-    "Pour partager, Atomes a besoin de l'autorisation d'écrire sur votre compte AT Protocol : statuts de lecture, séries suivies et étiquettes seulement. Votre PDS vous la demande une fois, quand vous vous reconnectez.",
-  'sharing.confirm-title': (category) => `Partager « ${category} » ?`,
-  'sharing.confirm-text':
-    'Atomes les met sur votre compte AT Protocol. Tout le monde peut les lire, même sans compte Atomes, et voir qu’ils sont à vous. Si vous arrêtez de partager, Atomes les y supprime, mais d’autres applis ont pu en garder une copie.',
-  'sharing.confirm': 'Partager',
-  'sharing.cancel': 'Annuler',
-  'sharing.still-shared': 'Encore sur votre compte AT Protocol : Atomes réessaie.',
-  'sharing.needs-link': 'Pour partager, liez un compte Bluesky dans Compte, plus haut.',
-  'sharing.sign-in-again': 'Se reconnecter',
-  'sharing.pending': 'Certains changements ne sont pas encore sur votre PDS.',
-  'sharing.retry': 'Réessayer',
-  'sharing.unreachable': "Impossible de joindre le serveur ou votre PDS. Rien n'a changé.",
-  'sharing.failed': "Le partage n'a pas pu être modifié. Réessayez.",
-  'sharing.private-works': (count) =>
-    `${count} ${count === 1 ? 'œuvre gardée privée' : 'œuvres gardées privées'}, depuis la page du livre.`,
-  'sharing.visibility': 'Visibilité',
-  'sharing.keep-private': 'Garder cette œuvre privée',
-  'sharing.keep-private-hint': 'Son statut de lecture reste privé, et les étiquettes partagées ne la citent pas.',
   'appearance.system': 'Système',
   'appearance.light': 'Clair',
   'appearance.dark': 'Sombre',
@@ -877,7 +849,6 @@ Ce que cette instance garde : ${privacy}`,
   'select.done': 'Terminé',
   'select.label': 'Étiquette',
   'select.status': 'Statut de lecture',
-  'select.private': 'Privé',
   'select.move': 'Déplacer vers une série',
   'select.owned': 'Possédés',
   'select.owned-saved': (count) => `${count} ${count > 1 ? 'tomes marqués possédés' : 'tome marqué possédé'}.`,
@@ -889,11 +860,6 @@ Ce que cette instance garde : ${privacy}`,
   'select.label-removed': (name, count) => `${name} retirée de ${count} ${count > 1 ? 'livres' : 'livre'}.`,
   'select.status-title': (count) => `Statut de lecture de ${count} ${count > 1 ? 'livres' : 'livre'}`,
   'select.status-saved': (status, count) => `${status} : ${count} ${count > 1 ? 'livres' : 'livre'}.`,
-  'select.private-title': (count) => `Privé pour ${count} ${count > 1 ? 'livres' : 'livre'}`,
-  'select.private-on': 'Garder privé',
-  'select.private-off': 'Ne plus garder privé',
-  'select.private-saved': (count) => `${count} ${count > 1 ? 'livres gardés privés' : 'livre gardé privé'}.`,
-  'select.private-freed': (count) => `${count} ${count > 1 ? 'livres ne sont plus gardés privés' : 'livre n’est plus gardé privé'}.`,
   'select.moved': (count) => `${count} ${count > 1 ? 'livres déplacés' : 'livre déplacé'}. Tous les lecteurs le voient.`,
   'select.unchanged': 'Rien à changer.',
   'select.undone': 'Annulé.',
@@ -983,6 +949,12 @@ Ce que cette instance garde : ${privacy}`,
   'share.failed': 'Le partage ne s’est pas ouvert. Téléchargez l’image à la place.',
   'share.not-drawn': 'Ce navigateur n’a pas pu dessiner l’image.',
 
+  // L’avis unique après la fin du partage par catégorie (ATO-186, ADR 0022 « At the deploy »).
+  'notice.sharing-ended-title': 'Le partage par catégorie est terminé',
+  'notice.sharing-ended-text':
+    'Votre bibliothèque n’est plus publique : chaque profil repart en privé, et Atomes supprime de votre compte AT Protocol ce que vous aviez partagé. Les copies que d’autres détiennent peuvent rester. Dans les réglages du profil, choisissez de nouveau qui voit quoi.',
+  'notice.sharing-ended-profile': 'Ouvrir les réglages du profil',
+  'notice.sharing-ended-dismiss': 'Fermer',
   'privacy.title': 'Politique de confidentialité',
   'privacy.intro':
     'Cette page dit ce que cette instance Atomes garde sur vous, qui peut le lire, et comment l’emporter ou l’effacer.',
@@ -991,7 +963,7 @@ Ce que cette instance garde : ${privacy}`,
     `Cette instance est gérée par ${operator}. L’opérateur est responsable du traitement des données que l’instance garde. Contact : ${contact}.`,
   'privacy.stores-heading': 'Ce que l’instance garde',
   'privacy.stores':
-    'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, étiquettes, séries suivies et liste À acheter. Vos choix de partage. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
+    'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, étiquettes, séries suivies et liste À acheter. Votre profil : son nom affiché, son audience, ses lecteurs autorisés, ses éléments masqués et le réglage de la vérification cadeau. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
   // M13 (ADR 0020, CORE-167) : brouillon, à approuver par le propriétaire dans la pull request.
   'privacy.stores-activity':
     'Le dernier jour où vous avez utilisé l’instance. Pour cela, elle garde le jour seulement : ni heure, ni page, ni adresse IP. Si un administrateur a ajouté votre compte.',
@@ -999,7 +971,7 @@ Ce que cette instance garde : ${privacy}`,
     'Aucun mot de passe : vous vous connectez avec un code de connexion ou votre compte AT Protocol. L’instance n’écrit jamais vos enregistrements dans ses journaux. Le catalogue n’apprend que les ISBN que vous cherchez, jamais qui les cherche.',
   'privacy.readers-heading': 'Qui peut le lire',
   'privacy.readers':
-    'Vous, et l’opérateur de cette instance, qui peut lire toutes les bibliothèques qu’elle garde. Un administrateur voit ce que dit la partie suivante, et aucune bibliothèque. Personne d’autre, sauf ce que vous partagez. Pour garder votre bibliothèque hors de portée de tout opérateur, hébergez votre propre instance.',
+    'Vous, et l’opérateur de cette instance, qui peut lire toutes les bibliothèques qu’elle garde. Un administrateur voit ce que dit la partie suivante, et aucune bibliothèque. Personne d’autre, sauf ce que montre votre profil. Pour garder votre bibliothèque hors de portée de tout opérateur, hébergez votre propre instance.',
   'privacy.admins-heading': 'Ce qu’un administrateur voit et fait',
   'privacy.admins':
     'Un administrateur est un compte qui a le rôle qui ouvre l’administration de cette instance. L’opérateur donne le rôle au premier administrateur ; un administrateur peut le donner à un autre compte. Un administrateur crée des invitations, ajoute un compte pour une adresse e-mail, et supprime un compte : la même suppression que « Supprimer mon compte ». Une personne qu’un administrateur ajoute reçoit un e-mail qui le dit, et peut demander la suppression à l’opérateur.',
@@ -1026,18 +998,27 @@ Ce que cette instance garde : ${privacy}`,
     'Quand vous envoyez une demande d’accès, l’instance garde votre adresse e-mail, votre message, la langue de la page et le jour. Les administrateurs les lisent pour décider. Aucun e-mail ne vous est envoyé, sauf si un administrateur dit oui.',
   'privacy.access-kept':
     'Un administrateur qui dit oui crée votre compte et la demande est supprimée ; vous recevez un e-mail. Un administrateur qui dit non supprime la demande. Une demande sans réponse est supprimée au bout de 30 jours.',
-  'privacy.shared-heading': 'Ce que vous partagez',
-  'privacy.shared':
-    'Les enregistrements partagés (statuts de lecture, séries suivies, étiquettes) vont sur votre compte AT Protocol, où tout le monde peut les lire, même sans compte Atomes, et voir qu’ils sont à vous. D’autres applis du réseau AT Protocol peuvent les copier. Quand vous arrêtez de partager, Atomes les supprime de votre compte AT Protocol, mais ne peut pas supprimer ces copies. Rien n’est partagé tant que vous ne l’activez pas. Les exemplaires, les prêts et la liste À acheter ne sont jamais partagés par catégorie. Si votre profil est public, vous pouvez aussi le publier sur votre compte AT Protocol : ce qu’il montre (jamais les prêts) est alors public pour tout le réseau, et une suppression n’est qu’une demande.',
+  // ATO-186 (ADR 0022) : profils, vérification cadeau, e-mail au lecteur autorisé et profil public sur le PDS. Brouillon, à approuver par le propriétaire avant la fusion.
+  'privacy.profile-heading': 'Votre profil',
+  'privacy.profile':
+    'Votre profil est ce que les autres voient de vous : un nom affiché (1 à 40 caractères), un lien aléatoire, et les parties de votre bibliothèque que vous lui laissez montrer : possédés, statuts de lecture, À acheter, prêts, séries suivies et statistiques, avec leurs dates. Un prêt n’indique jamais qui a le livre. Les noms de vos étiquettes et les œuvres que vous masquez ne s’affichent jamais. Votre adresse e-mail ne s’affiche jamais. Il commence privé : seuls vous et vos lecteurs autorisés le voient. Partagé laisse tout lecteur de cette instance le voir, et Public laisse toute personne qui a le lien le voir, sans compte. Ce qu’il montre est identique pour toutes les audiences. Quand votre profil est public, d’autres peuvent le copier : le repasser en privé ne supprime pas ces copies.',
+  'privacy.profile-guests':
+    'Un lecteur de cette instance peut demander à devenir lecteur autorisé de votre profil privé. Vous l’acceptez, l’ignorez ou le bloquez, et vous pouvez retirer un lecteur autorisé à tout moment. Quand vous l’acceptez, il reçoit un e-mail, si son compte a une adresse e-mail, et peut le désactiver dans Réglages.',
+  'privacy.profile-gift-check':
+    'La vérification cadeau est une option de votre profil, avec n’importe quelle audience. Un visiteur donne un ISBN et apprend si vous l’avez, si vous avez une autre édition, si vous le voulez (il est dans À acheter) ou si vous ne l’avez pas. Une œuvre masquée répond toujours « ne l’a pas ». Aucun visiteur n’apprend un statut de lecture. Pour limiter les abus, un visiteur peut faire 10 vérifications par jour et par profil, et 100 par jour au total ; pour cela, l’instance ne garde le visiteur que sous forme d’empreinte, jusqu’à la fin du jour. Vous voyez seulement le nombre de vérifications des 30 derniers jours, jamais qui a demandé ni quoi.',
+  'privacy.profile-published':
+    'Seul un profil public peut aussi être publié sur votre compte AT Protocol : les enregistrements qu’il montre et un enregistrement de profil. Ils sont alors publics pour tout le réseau, d’autres applis peuvent les copier, et une suppression n’est qu’une demande. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de la vérification cadeau ne vont jamais sur votre compte AT Protocol. Rien n’est publié tant que vous ne l’activez pas.',
+  'privacy.profile-ended':
+    'Avant les profils, vous pouviez partager des catégories sur votre compte AT Protocol. C’est fini : chaque bibliothèque est repartie en privé, et Atomes supprime les enregistrements qui étaient partagés. Il ne peut pas supprimer les copies que d’autres détiennent.',
   'privacy.basis-heading': 'Pourquoi',
   'privacy.basis':
     'L’instance garde ces données pour vous rendre le service que vous avez demandé : votre bibliothèque sur tous vos appareils. Elle ne les vend jamais et ne s’en sert jamais pour de la publicité.',
   'privacy.rights-heading': 'L’emporter, ou l’effacer',
   'privacy.rights':
-    'Dans Réglages, « Exporter ma bibliothèque » donne un fichier JSON avec chaque enregistrement de votre bibliothèque, lisible par toute app AT Protocol. « Supprimer mon compte » efface de l’instance votre bibliothèque, vos choix de partage, votre compte et vos sessions, et de votre compte AT Protocol vos enregistrements partagés.',
+    'Dans Réglages, « Exporter ma bibliothèque » donne un fichier JSON avec chaque enregistrement de votre bibliothèque, lisible par toute app AT Protocol. « Supprimer mon compte » efface de l’instance votre bibliothèque, votre profil, votre compte et vos sessions, et de votre compte AT Protocol les enregistrements de votre profil public.',
   'privacy.rights-backups': 'Les sauvegardes chiffrées la gardent encore 30 jours au plus.',
   'privacy.requests': 'Pour toute autre demande, écrivez au contact ci-dessus.',
-  'privacy.updated': 'Dernière modification : 7 décembre 2026.',
+  'privacy.updated': 'Dernière modification : 18 décembre 2026.',
   // Legal notice (src/pages/legal.astro, CORE-160), approved by the owner on
   // 2026-11-19 (CORE-162). A change to it needs the owner's approval and a new date.
   'legal.title': 'Mentions légales',

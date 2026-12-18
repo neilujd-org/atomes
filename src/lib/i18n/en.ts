@@ -82,7 +82,7 @@ export const en = {
   'signin.title': 'Sign in',
   'signin.heading': 'Sign in to Atomes',
   'signin.hint': 'Use your AT Protocol account. You sign in on your PDS page: Atomes never sees your password.',
-  'signin.sharing': 'Atomes also asks your PDS for permission to write the records you choose to share: Reading Statuses, Followed Series, Labels. Nothing is Shared until you turn it on in Settings.',
+  'signin.publishing': 'Atomes also asks your PDS for permission to write a Public Profile on your AT Protocol account. Nothing is published until you turn it on in Settings.',
   'signin.handle': 'Your handle',
   'signin.submit': 'Sign in',
   'signin.legal': 'Legal notice',
@@ -406,36 +406,9 @@ What this instance keeps: ${privacy}`,
   'settings.delete-failed': 'Your account could not be deleted. Check the network, then try again.',
   'delete.title': 'Delete your account?',
   'delete.text':
-    'Atomes deletes your Library (Loans included), your sharing choices and your Account from this instance, and your Shared records from your AT Protocol account. This cannot be undone. Export your Library first to keep a copy.',
+    'Atomes deletes your Library (Loans included), your Profile and your Account from this instance, and the records of your Public Profile from your AT Protocol account. This cannot be undone. Export your Library first to keep a copy.',
   'delete.cancel': 'Cancel',
 
-  // Sharing (Settings, Book page; glossary: Shared, Private)
-  'sharing.title': 'Sharing',
-  'sharing.hint':
-    'Copies, Loans and To Buy are never Shared. When you stop sharing, Atomes deletes the records from your AT Protocol account, but other apps may have kept a copy.',
-  'sharing.readingStatuses': 'Reading Statuses',
-  'sharing.follows': 'Followed Series',
-  'sharing.labels': 'Labels',
-  'sharing.shared': 'Shared: public on your AT Protocol account. Anyone can read them, with no Atomes account.',
-  'sharing.private': 'Private: only you see them.',
-  'sharing.consent':
-    'To share, Atomes needs permission to write on your AT Protocol account: Reading Statuses, Followed Series and Labels only. Your PDS asks you once, when you sign in again.',
-  'sharing.confirm-title': (category: string) => `Share ${category}?`,
-  'sharing.confirm-text':
-    'Atomes puts them on your AT Protocol account. Anyone can read them, with no Atomes account, and see that they are yours. If you stop sharing, Atomes deletes them there, but other apps may have kept a copy.',
-  'sharing.confirm': 'Share',
-  'sharing.cancel': 'Cancel',
-  'sharing.still-shared': 'Still on your AT Protocol account: Atomes tries again.',
-  'sharing.needs-link': 'To share, link a Bluesky account in Account, above.',
-  'sharing.sign-in-again': 'Sign in again',
-  'sharing.pending': 'Some changes have not reached your PDS yet.',
-  'sharing.retry': 'Try again',
-  'sharing.unreachable': 'Could not reach the server or your PDS. Nothing changed.',
-  'sharing.failed': 'Sharing could not be changed. Try again.',
-  'sharing.private-works': (count: number) => `${count} ${count === 1 ? 'Work' : 'Works'} kept Private, from their book page.`,
-  'sharing.visibility': 'Visibility',
-  'sharing.keep-private': 'Keep this Work Private',
-  'sharing.keep-private-hint': 'Its Reading Status stays Private, and Shared Labels leave it out.',
   'appearance.system': 'System',
   'appearance.light': 'Light',
   'appearance.dark': 'Dark',
@@ -888,7 +861,6 @@ What this instance keeps: ${privacy}`,
   'select.done': 'Done',
   'select.label': 'Label',
   'select.status': 'Reading Status',
-  'select.private': 'Private',
   'select.move': 'Move to Series',
   'select.owned': 'Owned',
   'select.owned-saved': (count: number) => `${count} ${count === 1 ? 'Volume' : 'Volumes'} marked owned.`,
@@ -900,11 +872,6 @@ What this instance keeps: ${privacy}`,
   'select.label-removed': (name: string, count: number) => `${name} removed from ${count} ${count === 1 ? 'book' : 'books'}.`,
   'select.status-title': (count: number) => `Reading Status of ${count} ${count === 1 ? 'book' : 'books'}`,
   'select.status-saved': (status: string, count: number) => `${status}: ${count} ${count === 1 ? 'book' : 'books'}.`,
-  'select.private-title': (count: number) => `Private for ${count} ${count === 1 ? 'book' : 'books'}`,
-  'select.private-on': 'Keep Private',
-  'select.private-off': 'Stop keeping Private',
-  'select.private-saved': (count: number) => `${count} ${count === 1 ? 'book' : 'books'} kept Private.`,
-  'select.private-freed': (count: number) => `${count} ${count === 1 ? 'book' : 'books'} no longer kept Private.`,
   'select.moved': (count: number) => `${count} ${count === 1 ? 'book' : 'books'} moved. Every reader sees it.`,
   'select.unchanged': 'Nothing to change.',
   'select.undone': 'Undone.',
@@ -1004,6 +971,12 @@ What this instance keeps: ${privacy}`,
 
   // Privacy notice (src/pages/privacy.astro, CORE-55), approved by the owner on
   // 2026-11-19 (CORE-162). A change to it needs the owner's approval and a new date.
+  // The one-time notice after sharing by category ended (ATO-186, ADR 0022 "At the deploy").
+  'notice.sharing-ended-title': 'Sharing by category has ended',
+  'notice.sharing-ended-text':
+    'Your Library is no longer public: every Profile now starts Private, and Atomes deletes what you had Shared from your AT Protocol account. Copies others hold may stay. In Profile settings, choose again who sees what.',
+  'notice.sharing-ended-profile': 'Open Profile settings',
+  'notice.sharing-ended-dismiss': 'Dismiss',
   'privacy.title': 'Privacy notice',
   'privacy.intro': 'This page tells what this Atomes instance keeps about you, who can read it, and how to take it with you or delete it.',
   'privacy.operator-heading': 'Who is responsible',
@@ -1012,7 +985,7 @@ What this instance keeps: ${privacy}`,
     `This instance is run by ${operator}. The operator is the data controller for what the instance keeps. Contact: ${contact}.`,
   'privacy.stores-heading': 'What the instance keeps',
   'privacy.stores':
-    'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Labels, Followed Series and To Buy. Your sharing choices. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
+    'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Labels, Followed Series and To Buy. Your Profile: its display name, Audience, Guests, Hidden marks and Gift Check setting. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
   // M13 (ADR 0020, CORE-167): draft, to be approved by the owner in the pull request.
   'privacy.stores-activity':
     'The last day on which you used the instance. For this, it keeps the day only: no time, no page, no IP address. Whether an Admin added your Account.',
@@ -1020,7 +993,7 @@ What this instance keeps: ${privacy}`,
     'No password: you sign in with a Sign-in Code or your AT Protocol account. The instance never writes your records in its logs. The Catalog learns only the ISBNs you look up, never who looked them up.',
   'privacy.readers-heading': 'Who can read it',
   'privacy.readers':
-    'You, and the operator of this instance, who can read every Library it keeps. An Admin sees what the next part tells, and no Library. Nobody else, except what you share. To keep your Library from any operator, run your own instance.',
+    'You, and the operator of this instance, who can read every Library it keeps. An Admin sees what the next part tells, and no Library. Nobody else, except what your Profile shows. To keep your Library from any operator, run your own instance.',
   'privacy.admins-heading': 'What an Admin sees and does',
   'privacy.admins':
     'An Admin is an Account with the role that opens the admin panel of this instance. The operator gives the role to the first Admin; an Admin can give it to another Account. An Admin makes Invites, adds an Account for an email address, and deletes an Account: the same delete as "Delete my account". A person an Admin adds gets one mail that says so, and can ask the operator for the delete.',
@@ -1049,18 +1022,27 @@ What this instance keeps: ${privacy}`,
     'When you send an Access Request, the instance keeps your email address, your message, the language of the page and the day. The Admins read them to decide. No mail goes to you unless an Admin says yes.',
   'privacy.access-kept':
     'An Admin who says yes makes your Account and the request is deleted; you get one mail. An Admin who says no deletes the request. A request with no answer is deleted after 30 days.',
-  'privacy.shared-heading': 'What you share',
-  'privacy.shared':
-    'Shared records (Reading Statuses, Followed Series, Labels) go to your AT Protocol account, where anyone can read them, with no Atomes account, and see that they are yours. Other apps of the AT Protocol network can copy them. When you stop sharing, Atomes deletes them from your AT Protocol account, but it cannot delete those copies. Nothing is Shared until you turn it on. Copies, Loans and To Buy are never Shared by category. If your Profile is Public, you can also publish it on your AT Protocol account: what it shows (never Loans) is then public to the whole network, and a delete is only a request.',
+  // ATO-186 (ADR 0022): Profiles, Gift Check, the Guest email and the Public Profile on the PDS. Draft, to be approved by the owner before the merge.
+  'privacy.profile-heading': 'Your Profile',
+  'privacy.profile':
+    'Your Profile is what other people see of you: a display name (1 to 40 characters), a random link, and the parts of your Library you let it show: Owned, Reading Statuses, To Buy, Loans, Followed Series and Statistics, with their dates. A Loan never shows who has the book. The names of your Labels and the Works you Hide never show. Your email address never shows. It starts Private: only you and your Guests see it. Shared lets every reader of this instance see it, and Public lets anyone with the link see it, with no Account. What it shows is the same for every Audience. When your Profile is Public, others may copy it: making it Private again does not remove those copies.',
+  'privacy.profile-guests':
+    'A reader of this instance can ask to become a Guest of your Private Profile. You accept, ignore or block them, and you can remove a Guest at any time. When you accept, the Guest gets one email, if their Account has an email address, and can turn it off in Settings.',
+  'privacy.profile-gift-check':
+    'Gift Check is an option of your Profile, with any Audience. A visitor gives an ISBN and learns whether you have it, have another Edition, want it (it is on To Buy) or do not have it. A Work you Hide always answers "doesn\'t have it". No visitor learns a Reading Status. To limit abuse, a visitor can make 10 checks a day per Profile, and 100 a day in total; for this, the instance keeps the visitor only as a hash until the day ends. You see only how many checks were made in the last 30 days, never who asked or what.',
+  'privacy.profile-published':
+    'Only a Public Profile can also be published on your AT Protocol account: the records it shows and a profile record. They are then public to the whole network, other apps can copy them, and a delete is only a request. Loans, Hidden marks, Guests and Gift Check settings never go to your AT Protocol account. Nothing is published until you turn it on.',
+  'privacy.profile-ended':
+    'Before Profiles, you could Share categories on your AT Protocol account. That ended: every Library started Private, and Atomes deletes the records that were Shared. It cannot delete the copies others hold.',
   'privacy.basis-heading': 'Why',
   'privacy.basis':
     'The instance keeps this data to give you the service you asked for: your Library on all your devices. It never sells it and never uses it for advertising.',
   'privacy.rights-heading': 'Take it with you, or delete it',
   'privacy.rights':
-    'In Settings, "Export my Library" gives one JSON file with every record of your Library, which any AT Protocol app can read. "Delete my account" removes your Library, your sharing choices, your Account and your sessions from the instance, and your Shared records from your AT Protocol account.',
+    'In Settings, "Export my Library" gives one JSON file with every record of your Library, which any AT Protocol app can read. "Delete my account" removes your Library, your Profile, your Account and your sessions from the instance, and the records of your Public Profile from your AT Protocol account.',
   'privacy.rights-backups': 'The encrypted backups still hold it for up to 30 days.',
   'privacy.requests': 'For any other request, write to the contact above.',
-  'privacy.updated': 'Last change: 7 December 2026.',
+  'privacy.updated': 'Last change: 18 December 2026.',
   // Legal notice (src/pages/legal.astro, CORE-160), approved by the owner on
   // 2026-11-19 (CORE-162). A change to it needs the owner's approval and a new date.
   'legal.title': 'Legal notice',

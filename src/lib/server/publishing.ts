@@ -11,7 +11,7 @@
 // `visibleLibrary`), and each record is rebuilt field by field. Sharing a
 // Follow with `dismissed` or `otherEditions` cannot happen here.
 //
-// Like sharing.ts, the PDS follows the instance: `sync` puts every wanted
+// As in the old sharing by category (sharing.ts, now delete-only), the PDS follows the instance: `sync` puts every wanted
 // record and deletes every other record of the published collections (Atomes
 // owns `app.atomes.*`, ADR 0004), so it is safe to run again; `pending` says it
 // must. A change tries at once; a failure leaves the reader pending, and the
@@ -19,9 +19,10 @@
 // (`signedIn`) try again. Unpublishing is the same sync with nothing wanted: it
 // runs when the switch goes off and when the Audience leaves Public.
 //
-// While a reader publishes, sharing by category leaves the Reading Status and
-// Follow collections to this service (`active`), and sync again when the row
-// ends (`afterUnpublish`).
+// A reader whose old Shared categories still wait for a delete (sharing.ts) is
+// published here: while this service owns the Reading Status and Follow
+// collections (`active`), that delete leaves them alone, and runs again when
+// the row ends (`afterUnpublish`).
 // One row in `library.sqlite` for each Account (`pds_publish`). Each call is
 // limited to one Account (ADR 0016). Never logs a record value.
 import type { DatabaseSync } from 'node:sqlite';

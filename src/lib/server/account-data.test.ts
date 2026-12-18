@@ -30,6 +30,7 @@ import { secretBox } from './secret-box';
 import { createPublishing, type Publishing } from './publishing';
 import { publishedCollections } from '../sharing/published';
 import { createSharing, type RepoAccess, type Sharing } from './sharing';
+import { retiredSharedCollections } from '../sharing/retired';
 
 const alice: Did = 'did:plc:alice';
 const bob: Did = 'did:plc:bob';
@@ -74,7 +75,7 @@ function open() {
   profiles = createProfiles(libraryDb);
   guests = createGuests(libraryDb);
   giftChecks = createGiftChecks({ db: libraryDb });
-  sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
+  sharing = createSharing({ db: openDatabase(file, librarySteps), access, didOf: (account) => accounts.identitiesOf(account).did });
   publishing = createPublishing({
     db: openDatabase(file, librarySteps),
     library,
@@ -195,6 +196,13 @@ function rowsHolding(values: readonly string[]): string[] {
 // Shared choices, an email address, an OAuth session, a Series Correction,
 // a Release Report, the push subscription of a device with a push sent, and
 // the Experimental switch on.
+// A reader whose Shared categories the migration of ATO-186 ended: their records wait for a delete from the PDS.
+function markPending(account: AccountId) {
+  const db = new DatabaseSync(join(dir, 'library.sqlite'));
+  db.prepare('insert or ignore into sharing_pending (account) values (?)').run(account);
+  db.close();
+}
+
 async function aliceEverywhere() {
   const invites = new DatabaseSync(join(dir, 'library.sqlite'));
   const { token: invite } = makeInvite(invites);
@@ -205,8 +213,7 @@ async function aliceEverywhere() {
   const account = accounts.ofDid(alice);
   fill(account, 'alice');
   fill(accounts.ofDid(bob), 'bob');
-  await sharing.setShared(account, 'labels', false);
-  await sharing.setPrivate(account, 'wd:Q1', true);
+  markPending(account);
   const email = 'alice@example.test';
   const db = new DatabaseSync(join(dir, 'library.sqlite'));
   db.prepare("insert into identity (account, kind, value) values (?, 'email', ?)").run(account, email);
@@ -259,14 +266,14 @@ test('after a delete, no row of any table holds the Account ID, the email addres
   expect(catalog.correctionAccount('9780000000003')).toBe(accounts.ofDid(bob));
 });
 
-test('a delete removes the Shared records from the PDS of the linked AT Protocol Account', async () => {
+test('a delete removes the records still waiting for a delete from the PDS of the linked AT Protocol Account', async () => {
   const pds = fakePublicRepo(alice);
-  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice));
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, retiredSharedCollections));
   const a = signedIn(alice);
   fill(accounts.ofDid(alice), 'alice');
-  await sharing.setShared(accounts.ofDid(alice), 'readingStatuses', true);
-  await sharing.setShared(accounts.ofDid(alice), 'labels', true);
-  expect(pds.records.size).toBe(2);
+  markPending(accounts.ofDid(alice));
+  pds.records.set('app.atomes.readingStatus/wd:Q1', {});
+  pds.records.set('app.atomes.label/wd:Q2', {});
 
   const response = await request(a, 'POST', '/api/account/delete');
 
@@ -274,11 +281,11 @@ test('a delete removes the Shared records from the PDS of the linked AT Protocol
   expect(pds.records.size).toBe(0);
 });
 
-test('a delete while the PDS is down still removes everything on the instance, and says the Shared records are left', async () => {
+test('a delete while the PDS is down still removes everything on the instance, and says the records are left', async () => {
   const pds = fakePublicRepo(alice);
-  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice));
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, retiredSharedCollections));
   const { a, account, email } = await aliceEverywhere();
-  await sharing.setShared(account, 'readingStatuses', true);
+  pds.records.set('app.atomes.readingStatus/wd:Q1', {});
   pds.network.online = false;
 
   const response = await request(a, 'POST', '/api/account/delete');

@@ -3,7 +3,6 @@ import Icon from '../components/Icon.astro';
 import type { IconName } from '../components/icons';
 import Experimental from '../islands/Experimental';
 import Profile from '../islands/Profile';
-import Sharing from '../islands/Sharing';
 import AppShell from '../layouts/AppShell.astro';
 import { version } from '../../package.json';
 import { languageCookie, parseLanguage, requestLanguage, translator } from '../lib/i18n/i18n';
@@ -234,14 +233,6 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
             </div>
           ))
         }
-      </div>
-    </section>
-
-    <!-- Sharing by category (src/islands/Sharing.tsx). -->
-    <section class="group" aria-labelledby="sharing-title">
-      <h2 class="small-heading" id="sharing-title">{t('sharing.title')}</h2>
-      <div class="card">
-        <Sharing client:only="preact" />
       </div>
     </section>
 
@@ -865,7 +856,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     letter-spacing: var(--tracking-code);
   }
 
-  /* The Sharing island renders on the device: its rows reach here with :global. */
+  /* The Profile islands render on the device: their rows reach here with :global. */
   .group :global(.sharing) {
     display: flex;
     flex-direction: column;

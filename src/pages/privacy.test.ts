@@ -58,7 +58,8 @@ test('with no backups, no copy leaves the server, and the notice says nothing of
 
   expect(html).toContain('No copy of the Library leaves the server of this instance.');
   expect(html).not.toContain('Example Storage');
-  expect(html).not.toContain('30 days');
+  expect(html).not.toContain('kept for 30 days');
+  expect(html).not.toContain('hold it for up to 30 days');
 });
 
 test('with backups but no processor named, the notice says which settings are missing, and names no provider', async () => {

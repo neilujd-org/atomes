@@ -12,15 +12,16 @@ export const ALL: APIRoute = async ({ request }) => {
   const reader = readerOf(request, deps);
   if (!reader) return signedOut();
   const sharing = await sharingService();
+  const publishing = await publishingService();
   return handleAccountRequest(request, {
     account: reader.account,
     onWrite: (collection, rkey) => {
-      sharing.recordChanged(reader.account, collection, rkey).catch((error: unknown) => logFailure('mirror', error));
+      publishing.recordChanged(reader.account, collection, rkey).catch((error: unknown) => logFailure('publish', error));
     },
     accounts: accountStore(),
     library: libraryStore(),
     sharing,
-    publishing: await publishingService(),
+    publishing,
     auth: deps.store,
     revoke: (did) => deps.oauth.revoke(did),
     catalog: catalog(),

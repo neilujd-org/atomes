@@ -13,13 +13,10 @@
 //   already there, it stays and the old one goes;
 // - a Copy's dropped Work becomes the Work of the Copy's Edition, the same way;
 // - a Label is listed, not changed: a dropped Work stands for many Editions;
-// - a Work kept Private (sharing.ts) is listed too; the Work of each Reading
-//   Status moved from it is kept Private, so a Private status stays Private.
 //
 // Writes go through the Library store, so devices learn them at their next
-// sync. A reader with a Shared category is marked pending: the public repo
-// follows at their next record change, Settings visit or sign-in (sharing.ts).
-// Runs again with no change. Node runs it in the Docker image with type
+// sync. A published Public Profile follows at the next record change
+// (publishing.ts). Runs again with no change. Node runs it in the Docker image with type
 // stripping alone: no import outside `node:` and `./library-store.ts` (type imports are erased).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,8 +32,6 @@ export interface ReaderRecords {
   readingStatuses: StoredRecord[];
   copies: StoredRecord[];
   labels: StoredRecord[];
-  // The Works the reader keeps Private.
-  privateWorks: string[];
 }
 
 export interface Repair {
@@ -45,10 +40,8 @@ export interface Repair {
   deletes: { collection: string; rkey: string }[];
   // Listed, not changed.
   labels: { rkey: string; name: string; works: string[] }[];
-  // `listed`: dropped Works kept Private. `added`: Works to keep Private.
-  privateWorks: { listed: string[]; added: string[] };
   // Records per type that the repair moves, changes or lists.
-  counts: { readingStatuses: number; copies: number; labels: number; privateWorks: number };
+  counts: { readingStatuses: number; copies: number; labels: number };
 }
 
 type Fields = Record<string, unknown>;
@@ -64,7 +57,6 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
   const workNow = (isbn: unknown) => workOf(text(isbn)) ?? editionWork(text(isbn));
   const puts: Repair['puts'] = [];
   const deletes: Repair['deletes'] = [];
-  const added = new Set<string>();
 
   const statuses = new Map(reader.readingStatuses.map(({ rkey, value }) => [rkey, fields(value)]));
   let movedStatuses = 0;
@@ -81,7 +73,6 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
       puts.push({ collection: collections.readingStatus, rkey: target, value: moved });
     }
     deletes.push({ collection: collections.readingStatus, rkey });
-    if (reader.privateWorks.includes(rkey) && !reader.privateWorks.includes(target)) added.add(target);
     movedStatuses++;
   }
 
@@ -100,15 +91,13 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
     const works = (Array.isArray(label.works) ? label.works.map(String) : []).filter((work) => dropped.has(work));
     return works.length > 0 ? [{ rkey, name: text(label.name), works }] : [];
   });
-  const listed = reader.privateWorks.filter((work) => dropped.has(work));
 
   return {
     account: reader.account,
     puts,
     deletes,
     labels,
-    privateWorks: { listed, added: [...added] },
-    counts: { readingStatuses: movedStatuses, copies: changedCopies, labels: labels.length, privateWorks: listed.length },
+    counts: { readingStatuses: movedStatuses, copies: changedCopies, labels: labels.length },
   };
 }
 
@@ -141,16 +130,11 @@ export function repairSharedWorks(dataDir: string, options: { dryRun: boolean })
   try {
     // Wait for a write of the running server rather than fail.
     db.exec('pragma busy_timeout = 5000');
-    const sharing = hasTable(db, 'shared_category');
     const owners = (
       db
         .prepare(`select distinct account from record where deleted = 0 and collection in (?, ?, ?) order by account`)
         .all(collections.readingStatus, collections.copy, collections.label) as { account: AccountId }[]
     ).map((row) => row.account);
-    const privateWorksOf = (account: AccountId) =>
-      hasTable(db, 'private_work')
-        ? (db.prepare('select work from private_work where account = ? order by work').all(account) as { work: string }[]).map((row) => row.work)
-        : [];
 
     const repairs = owners
       .map((account) =>
@@ -160,7 +144,6 @@ export function repairSharedWorks(dataDir: string, options: { dryRun: boolean })
             readingStatuses: store.list(account, collections.readingStatus),
             copies: store.list(account, collections.copy),
             labels: store.list(account, collections.label),
-            privateWorks: privateWorksOf(account),
           },
           dropped,
           workOf,
@@ -172,11 +155,7 @@ export function repairSharedWorks(dataDir: string, options: { dryRun: boolean })
     for (const repair of repairs) {
       // The new records first: a repair stopped half-way loses nothing and runs again.
       for (const { collection, rkey, value } of repair.puts) store.put(repair.account, collection, rkey, value);
-      for (const work of repair.privateWorks.added) db.prepare('insert or ignore into private_work (account, work) values (?, ?)').run(repair.account, work);
       for (const { collection, rkey } of repair.deletes) store.delete(repair.account, collection, rkey);
-      const shares = sharing && db.prepare('select 1 from shared_category where account = ?').get(repair.account) !== undefined;
-      if (shares && (repair.puts.length > 0 || repair.deletes.length > 0))
-        db.prepare('insert or ignore into sharing_pending (account) values (?)').run(repair.account);
     }
     return repairs;
   } finally {
