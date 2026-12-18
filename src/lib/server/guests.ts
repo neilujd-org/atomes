@@ -5,21 +5,22 @@
 // where the Account is the owner or the visitor.
 // An ignored or a blocked request never shows as a refusal: `asked` stays true.
 import type { DatabaseSync } from 'node:sqlite';
+import { parseLanguage, type Language } from '../i18n/i18n';
 import type { AccountId } from './accounts';
 
 export interface Guests {
   isGuest(owner: AccountId, visitor: AccountId): boolean;
   // True once the visitor asked, whatever the owner did with it (even a Block).
   asked(owner: AccountId, visitor: AccountId): boolean;
-  // A request of the visitor. Nothing for a Guest, a blocked reader or a reader who already asked.
-  ask(owner: AccountId, visitor: AccountId): void;
+  // A request of the visitor, with the language of their app (for the mail of the accept). Nothing for a Guest, a blocked reader or a reader who already asked.
+  ask(owner: AccountId, visitor: AccountId, language?: Language): void;
   // The owner blocked the visitor: no request, no Gift Check.
   blocked(owner: AccountId, visitor: AccountId): boolean;
   // The visitors whose request waits for the owner, oldest first.
   requests(owner: AccountId): AccountId[];
   guests(owner: AccountId): AccountId[];
-  // Make a Guest of a reader who asked.
-  accept(owner: AccountId, visitor: AccountId): void;
+  // Make a Guest of a reader who asked: the language they asked in (null when not kept). Undefined when nothing was accepted.
+  accept(owner: AccountId, visitor: AccountId): { language: Language | null } | undefined;
   // Take the request off the list; the visitor still sees Asked.
   ignore(owner: AccountId, visitor: AccountId): void;
   // No new request from the visitor; a Guest or a request of theirs goes.
@@ -37,17 +38,19 @@ export function createGuests(db: DatabaseSync): Guests {
   return {
     isGuest: (owner, visitor) => has('guest', owner, visitor),
     asked: (owner, visitor) => has('guest_request', owner, visitor) || has('guest_block', owner, visitor),
-    ask(owner, visitor) {
+    ask(owner, visitor, language) {
       if (has('guest', owner, visitor) || has('guest_block', owner, visitor)) return;
-      db.prepare('insert or ignore into guest_request (owner, visitor, ignored) values (?, ?, 0)').run(owner, visitor);
+      db.prepare('insert or ignore into guest_request (owner, visitor, ignored, language) values (?, ?, 0, ?)').run(owner, visitor, language ?? null);
     },
     blocked: (owner, visitor) => has('guest_block', owner, visitor),
     requests: (owner) => visitors('select visitor from guest_request where owner = ? and ignored = 0 order by rowid', owner),
     guests: (owner) => visitors('select visitor from guest where owner = ? order by rowid', owner),
     accept(owner, visitor) {
-      if (!has('guest_request', owner, visitor) || has('guest_block', owner, visitor)) return;
+      const row = db.prepare('select language from guest_request where owner = ? and visitor = ?').get(owner, visitor) as { language: string | null } | undefined;
+      if (!row || has('guest_block', owner, visitor)) return undefined;
       drop('guest_request', owner, visitor);
       db.prepare('insert or ignore into guest (owner, visitor) values (?, ?)').run(owner, visitor);
+      return { language: parseLanguage(row.language) ?? null };
     },
     ignore(owner, visitor) {
       db.prepare('update guest_request set ignored = 1 where owner = ? and visitor = ?').run(owner, visitor);

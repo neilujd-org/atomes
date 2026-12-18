@@ -33,7 +33,7 @@ const reader = readerOf(Astro.request, await authDeps());
 const link = Astro.params.link ?? '';
 // "Ask to see" is a plain form: it works before any script has run.
 if (Astro.request.method === 'POST') {
-  askToSee(profileStore(), guestStore(), link, reader?.account);
+  askToSee(profileStore(), guestStore(), link, reader?.account, requestLanguage(Astro.request));
   return Astro.redirect(Astro.url.pathname, 303);
 }
 const opened = openProfile(profileStore(), guestStore(), link, reader?.account);

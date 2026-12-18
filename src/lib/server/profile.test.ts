@@ -109,6 +109,13 @@ describe('asking to see a Private Profile', () => {
     expect(guests.requests(julie)).toEqual([paul]);
   });
 
+  test('the request keeps the language of the visitor', () => {
+    profiles.save(julie, settings);
+    askToSee(profiles, guests, linkOf(julie), paul, 'fr');
+
+    expect(guests.accept(julie, paul)).toEqual({ language: 'fr' });
+  });
+
   test('nothing from a signed-out visitor, the owner, an unknown link or a Profile that is not Private', () => {
     profiles.save(julie, settings);
     askToSee(profiles, guests, linkOf(julie), undefined);

@@ -28,6 +28,17 @@ describe('Guests of a Private Profile', () => {
     expect(guests.guests(julie)).toEqual([paul]);
   });
 
+  test('accepting gives back the language the visitor asked in, and nothing without a request', () => {
+    expect(guests.accept(julie, paul)).toBeUndefined();
+
+    guests.ask(julie, paul, 'fr');
+    guests.ask(julie, lea);
+
+    expect(guests.accept(julie, paul)).toEqual({ language: 'fr' });
+    expect(guests.accept(julie, lea)).toEqual({ language: null });
+    expect(guests.accept(julie, paul)).toBeUndefined();
+  });
+
   test('accepting needs a request: nobody becomes a Guest without asking', () => {
     guests.accept(julie, paul);
 

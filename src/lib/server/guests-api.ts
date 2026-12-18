@@ -7,6 +7,7 @@
 //   GET  /api/profile/guests/count    { pending }, for the badge of Settings
 //   POST /api/profile/guests/<accept|ignore|block|remove>  { id }  the same list as GET
 // Asking is a form of the Profile page (src/pages/profile/[link].astro).
+import type { Language } from '../i18n/i18n';
 import type { AccountId } from './accounts';
 import type { Guests } from './guests';
 import type { Profiles } from './profile';
@@ -17,12 +18,14 @@ export interface GuestDeps {
   account: AccountId;
   guests: Guests;
   profiles: Pick<Profiles, 'settings'>;
+  // A request was accepted, after the answer is made: the mail to the new Guest (guest-mail.ts). Its failure never fails the accept.
+  onAccepted?: (owner: AccountId, visitor: AccountId, language: Language | null) => void;
 }
 
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const actions = ['accept', 'ignore', 'block', 'remove'] as const;
 
-export async function handleGuestRequest(request: Request, { account, guests, profiles }: GuestDeps): Promise<Response> {
+export async function handleGuestRequest(request: Request, { account, guests, profiles, onAccepted }: GuestDeps): Promise<Response> {
   const { pathname } = new URL(request.url);
   const action = pathname.slice(guestsPath.length + 1);
   const named = (ids: AccountId[]) => ids.map((id) => ({ id, name: profiles.settings(id).name || null }));
@@ -34,6 +37,9 @@ export async function handleGuestRequest(request: Request, { account, guests, pr
   if (request.method !== 'POST') return reply(405, { error: 'MethodNotAllowed', message: 'Use POST' });
   const { id } = ((await request.json().catch(() => undefined)) ?? {}) as { id?: unknown };
   if (typeof id !== 'string' || id === '') return reply(400, { error: 'InvalidGuest', message: 'Send the id of a reader.' });
-  guests[action as (typeof actions)[number]](account, id as AccountId);
+  if (action === 'accept') {
+    const accepted = guests.accept(account, id as AccountId);
+    if (accepted) onAccepted?.(account, id as AccountId, accepted.language);
+  } else guests[action as Exclude<(typeof actions)[number], 'accept'>](account, id as AccountId);
   return list();
 }

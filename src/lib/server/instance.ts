@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { NodeOAuthClient } from '@atproto/oauth-client-node';
 import { createTransport } from 'nodemailer';
 import { createAccessRequests, type AccessRequests } from './access-requests';
+import type { Language } from '../i18n/i18n';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
 import type { AuthDeps } from './auth';
 import { createAuthStore } from './auth-store';
@@ -15,6 +16,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
 import { createHidden, type Hidden } from './hidden';
+import { createGuestMailSwitch, mailNewGuest, type GuestMailSwitch } from './guest-mail';
 import { createGuests, type Guests } from './guests';
 import { createGiftChecks, type GiftChecks } from './gift-checks';
 import { createProfiles, type Profiles } from './profile';
@@ -40,6 +42,7 @@ let experimental: Experimental | undefined;
 let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
 let guests: Guests | undefined;
+let guestMailSwitch: GuestMailSwitch | undefined;
 let giftChecks: GiftChecks | undefined;
 let sharing: Promise<Sharing> | undefined;
 let publishing: Promise<Publishing> | undefined;
@@ -123,6 +126,18 @@ export function hiddenStore(): Hidden {
 export function guestStore(): Guests {
   guests ??= createGuests(open('library.sqlite'));
   return guests;
+}
+
+// The switch "Email me when a reader accepts my request" of each Account, in `library.sqlite`.
+export function guestMailSetting(): GuestMailSwitch {
+  guestMailSwitch ??= createGuestMailSwitch(open('library.sqlite'));
+  return guestMailSwitch;
+}
+
+// The mail to a new Guest (guest-mail.ts), after the owner accepted: the same sender as the Sign-in Code mail.
+export async function mailNewGuestOf(owner: AccountId, visitor: AccountId, language: Language | null): Promise<void> {
+  const { sendMail, site } = await emailSignInDeps();
+  await mailNewGuest({ accounts: accountStore(), profiles: profileStore(), setting: guestMailSetting(), sendMail, site }, owner, visitor, language);
 }
 
 // The limits and the count of Gift Check (ADR 0022), in `library.sqlite`.
