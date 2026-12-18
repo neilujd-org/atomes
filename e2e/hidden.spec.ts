@@ -39,6 +39,8 @@ test('A hides a Label: B no longer sees its Works, and the Statistics count drop
   await profile.getByRole('button', { name: 'Save the Profile' }).click();
   await expect(profile.getByText('Profile saved.')).toBeVisible();
   const link = (await profile.locator('[data-profile-link]').getAttribute('href'))!;
+  // The long link stays inside the phone: a wider page zooms out, and taps miss their button.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await expect(profile.getByText('Nothing is Hidden.')).toBeVisible();
 
   const seenByB = async () => {

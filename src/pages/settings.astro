@@ -876,6 +876,11 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     background: var(--fill-chip);
   }
 
+  /* The Profile link has no space: it breaks anywhere, or the page grows wider than the phone. */
+  .group :global([data-profile-link]) {
+    overflow-wrap: anywhere;
+  }
+
   /* On the phone too, a category and its switch share a line. */
   .group :global(.sharing-row) {
     flex-direction: row;
