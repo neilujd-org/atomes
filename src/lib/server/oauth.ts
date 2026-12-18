@@ -16,7 +16,7 @@ import {
   type NodeSavedSession,
   type NodeSavedState,
 } from '@atproto/oauth-client-node';
-import { callbackPath, confidentialClientMetadata, grantsSharing, oauthScope } from '../auth/client-config';
+import { callbackPath, confidentialClientMetadata, oauthScope } from '../auth/client-config';
 import { isNetworkFailure } from '../network';
 import { NoInviteError } from './accounts';
 import type { AuthStore } from './auth-store';
@@ -106,13 +106,13 @@ export function oauthPort(client: NodeOAuthClient): OAuthPort {
 }
 
 // The reader's public repo, written with their OAuth session (ADR 0013), for
-// sharing (sharing.ts). Undefined when the session cannot share: there is
-// none (a /dev/sign-in-as browser), it ended, or its granted scope lacks the
-// Shared collections. A network failure is thrown: it says nothing about the
-// permission.
+// publishing (publishing.ts) and for deleting what sharing left (sharing.ts).
+// Undefined when the session cannot write: there is none (a /dev/sign-in-as
+// browser), it ended, or its granted scope lacks the collections. A network
+// failure is thrown: it says nothing about the permission.
 // `grants`: whether a granted scope covers what the caller writes (client-config.ts);
 // `allowed`: the collections the repo accepts (public-repo.ts).
-export function repoAccess(client: NodeOAuthClient, grants: (scope: string) => boolean = grantsSharing, allowed?: readonly string[]): RepoAccess {
+export function repoAccess(client: NodeOAuthClient, grants: (scope: string) => boolean, allowed: readonly string[]): RepoAccess {
   return {
     async repoOf(did) {
       try {

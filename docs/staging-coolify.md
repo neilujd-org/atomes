@@ -240,10 +240,10 @@ Inventaire gave one Work to 19 Volumes of Dragon Ball, so one Copy owned them al
 - After each start, the first health check (`GET /health`, about 30 s after the start) opens the three data files, so every migration step runs, then runs the repair (`src/lib/server/start-up.ts`).
 - A Reading Status moves to the Work of the Edition read (`isbn:<isbn>`): the new record is put, the old one deleted. If a newer Reading Status is already there, it stays.
 - A Copy's dropped Work becomes the Work of the Copy's Edition.
-- A Label that names a dropped Work is **listed, not changed**. A Work kept Private that was dropped is listed too; each Reading Status moved from it stays Private on its new Work.
+- A Label that names a dropped Work is **listed, not changed**.
 - When nothing is left to repair, it writes nothing and logs nothing.
 
-Devices get the changes at their next sync. A reader with a Shared category is marked pending: the public repo follows at their next record change, Settings visit or sign-in, and the old Reading Status is deleted there.
+Devices get the changes at their next sync. Sharing by category is gone (ATO-186): the repair moves no record on a PDS, and the Reading Status records an old Shared category left there are deleted by the pending delete that the migration of ATO-186 set (the first health check after a start tries it; a reader whose session ended waits for their next sign-in).
 
 What you do:
 

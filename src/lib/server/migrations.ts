@@ -338,6 +338,21 @@ const libraryV18: Step = (db) =>
     );
   `);
 
+// Profiles replace sharing by category (ADR 0022, "At the deploy"; ADR 0003,
+// amendment 2026-11-28). Every reader starts Private: each reader with a
+// Shared category waits to be deleted from the PDS (`sharing_pending`, which
+// sharing.ts empties as the OAuth session allows, now or at the next sign-in)
+// and gets the one-time notice (`account_setting`, sharing-notice.ts). Then the
+// sharing tables go: a Private Work does not become a Hidden mark. No reverse:
+// back up first.
+const libraryV19: Step = (db) =>
+  db.exec(`
+    insert or ignore into sharing_pending (account) select distinct account from shared_category;
+    insert or ignore into account_setting (account, name) select distinct account, 'sharing-ended-notice' from shared_category;
+    drop table shared_category;
+    drop table private_work;
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -358,5 +373,6 @@ export const librarySteps: readonly Step[] = [
   libraryV16,
   libraryV17,
   libraryV18,
+  libraryV19,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

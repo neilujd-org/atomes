@@ -5,7 +5,6 @@
 import Icon from '../components/Icon.astro';
 import BookLabels from '../islands/BookLabels';
 import Hidden from '../islands/Hidden';
-import WorkPrivacy from '../islands/WorkPrivacy';
 import AppShell from '../layouts/AppShell.astro';
 import '../styles/correction.css';
 import '../styles/hidden.css';
@@ -126,9 +125,6 @@ const choices = [
           <h2 class="small-heading" id="labels-title">{t('labels.title')}</h2>
           <BookLabels client:only="preact" />
         </section>
-
-        <!-- Keep this Work Private inside a Shared category (src/islands/WorkPrivacy.tsx). -->
-        <WorkPrivacy client:only="preact" />
 
         <!-- Keep this Work off the Profile (src/islands/Hidden.tsx). -->
         <Hidden client:only="preact" />

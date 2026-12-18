@@ -56,7 +56,7 @@ export interface AccountDataDeps extends DeleteDeps {
   hidden: Pick<Hidden, 'marks' | 'set' | 'forget'>;
   library: Pick<LibraryStore, 'changesSince' | 'get' | 'list' | 'put' | 'forget'>;
   profiles: Pick<Profiles, 'settings' | 'save' | 'forget'>;
-  // After each record the import writes, as the Library API does (the sharing mirror).
+  // After each record the import writes, as the Library API does (the Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
 }
 

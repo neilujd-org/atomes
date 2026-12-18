@@ -4,13 +4,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createAccounts } from './accounts';
-import { createLibraryStore } from './library-store';
 import { openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
-import { publicRepo } from './public-repo';
-import { fakePublicRepo } from './public-repo.fake';
 import { emptyDatabases, resetRefusal } from './reset';
-import { createSharing } from './sharing';
 
 describe('emptyDatabases', () => {
   let dir: string;
@@ -70,34 +66,19 @@ describe('emptyDatabases', () => {
     }
   });
 
-  test("empties the reader's sharing choices with the Library: Shared categories, Private Works, pending", async () => {
+  test("empties the reader's pending PDS delete and sharing notice with the Library", () => {
     const file = join(dir, 'library.sqlite');
-    const did = 'did:plc:owner';
-    const library = createLibraryStore(openDatabase(file, librarySteps));
-    const account = createAccounts(openDatabase(file, librarySteps)).ofDid(did);
-    const pds = fakePublicRepo(did);
-    const sharing = createSharing({
-      db: openDatabase(file, librarySteps),
-      library,
-      access: { repoOf: () => Promise.resolve(publicRepo(pds.handler, did)) },
-      didOf: () => did,
-    });
-    await sharing.setShared(account, 'labels', true);
-    pds.network.online = false;
-    await sharing.setPrivate(account, 'wd:Q1', true);
+    const account = createAccounts(openDatabase(file, librarySteps)).ofDid('did:plc:owner');
     const db = new DatabaseSync(file);
-    const counts = () =>
-      ['shared_category', 'private_work', 'sharing_pending'].map(
-        (table) => (db.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n,
-      );
-    expect(counts()).toEqual([1, 1, 1]);
+    db.prepare('insert into sharing_pending (account) values (?)').run(account);
+    db.prepare("insert into account_setting (account, name) values (?, 'sharing-ended-notice')").run(account);
+    const counts = () => ['sharing_pending', 'account_setting'].map((table) => (db.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n);
+    expect(counts()).toEqual([1, 1]);
 
     emptyDatabases(dir, { keepCatalog: true });
 
-    expect(counts()).toEqual([0, 0, 0]);
+    expect(counts()).toEqual([0, 0]);
     db.close();
-    sharing.close();
-    library.close();
   });
 
   test('--keep-catalog keeps the Catalog; a missing file is skipped', () => {

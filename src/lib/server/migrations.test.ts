@@ -12,7 +12,6 @@ import { migrate, openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
 import { createRoles } from './roles';
 import { secretBox } from './secret-box';
-import { createSharing } from './sharing';
 
 const did = 'did:plc:owner';
 const version = (db: DatabaseSync) => (db.prepare('pragma user_version').get() as { user_version: number }).user_version;
@@ -78,10 +77,9 @@ function libraryOfTwoReaders(file: string) {
   db.close();
 }
 
-const noPds = { repoOf: () => Promise.resolve(undefined) };
 
 describe('library.sqlite made before Accounts', () => {
-  test('each DID that owns rows gets one Account, with the same records under the same keys', async () => {
+  test('each DID that owns rows gets one Account, with the same records under the same keys', () => {
     const file = join(dir, 'library.sqlite');
     libraryOfTwoReaders(file);
 
@@ -103,10 +101,8 @@ describe('library.sqlite made before Accounts', () => {
     // Nothing is left under the DID.
     expect(store.list(did as unknown as AccountId, 'app.atomes.toBuy')).toEqual([]);
 
-    const sharing = createSharing({ db: openDatabase(file, librarySteps), library: store, access: noPds, didOf: () => undefined });
-    expect(await sharing.state(first)).toMatchObject({ shared: { labels: true, follows: false }, privateWorks: ['wd:Q1'], pending: true });
-    expect(await sharing.state(next)).toMatchObject({ shared: { labels: false, follows: true }, privateWorks: ['wd:Q2'], pending: false });
-    sharing.close();
+    // The sharing step ran: both readers had a Shared category, so both wait to be deleted from the PDS.
+    expect(db.prepare('select account from sharing_pending order by account').all()).toEqual([first, next].sort().map((account) => ({ account })));
     store.close();
   });
 
@@ -134,7 +130,7 @@ describe('library.sqlite made before Accounts', () => {
 
     const again = openDatabase(file, librarySteps);
     expect(version(again)).toBe(librarySteps.length);
-    expect(counts(again, ['account', 'identity', 'record', 'shared_category'])).toEqual([1, 1, 1, 0]);
+    expect(counts(again, ['account', 'identity', 'record'])).toEqual([1, 1, 1]);
     expect(createAccounts(again).ofDid(did)).toBe(account);
     again.close();
   });
@@ -217,6 +213,53 @@ describe('library.sqlite made before the last active day', () => {
     expect(day(writer)).toBe('2026-11-05');
     expect(day(idle)).toBeNull();
     after.close();
+  });
+});
+
+describe('library.sqlite made before Profiles replaced sharing by category', () => {
+  const noticeName = 'sharing-ended-notice';
+  const settingRows = (db: DatabaseSync) => db.prepare('select account, name from account_setting order by account, name').all();
+
+  // The step under test is the last of librarySteps.
+  function libraryWithSharing(file: string) {
+    const before = openDatabase(file, librarySteps.slice(0, -1));
+    before.exec(`
+      insert into shared_category values ('sharer', 'labels'), ('sharer', 'follows'), ('both', 'readingStatuses');
+      insert into private_work values ('sharer', 'wd:Q1');
+      insert into sharing_pending values ('both'), ('waiting');
+      insert into account_setting values ('sharer', 'others-unconfirmed');
+      insert into record (account, collection, rkey, value, rev, updated_at) values ('sharer', 'app.atomes.label', '3l2a', '{}', 1, 'now');
+    `);
+    before.close();
+  }
+
+  test('a reader with a Shared category waits to be deleted from the PDS and gets the notice; one with none is unchanged', () => {
+    const file = join(dir, 'library.sqlite');
+    libraryWithSharing(file);
+
+    const db = openDatabase(file, librarySteps);
+
+    expect(version(db)).toBe(librarySteps.length);
+    expect(db.prepare('select account from sharing_pending order by account').all()).toEqual([{ account: 'both' }, { account: 'sharer' }, { account: 'waiting' }]);
+    expect(settingRows(db)).toEqual([
+      { account: 'both', name: noticeName },
+      { account: 'sharer', name: 'others-unconfirmed' },
+      { account: 'sharer', name: noticeName },
+    ]);
+    // No sharing row is left, and no Private Work became anything else.
+    for (const table of ['shared_category', 'private_work']) expect(db.prepare('select name from sqlite_master where name = ?').get(table)).toBeUndefined();
+    expect(counts(db, ['record'])).toEqual([1]);
+    db.close();
+  });
+
+  test('a library with no sharing at all gets no pending row and no notice', () => {
+    const file = join(dir, 'library.sqlite');
+    openDatabase(file, librarySteps.slice(0, -1)).close();
+
+    const db = openDatabase(file, librarySteps);
+
+    expect(counts(db, ['sharing_pending', 'account_setting'])).toEqual([0, 0]);
+    db.close();
   });
 });
 

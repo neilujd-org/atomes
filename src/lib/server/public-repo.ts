@@ -1,9 +1,8 @@
-// The reader's public repo on their PDS, where Shared records live (ADR 0003,
-// ADR 0013). The server calls it with the reader's OAuth session
+// The reader's public repo on their PDS, where a Public Profile lives (ADR 0003,
+// ADR 0013, ADR 0022). The server calls it with the reader's OAuth session
 // (`session.fetchHandler`, oauth.ts). It refuses, before any call, every
-// collection that is never Shared: Copies, Loans and To Buy stay off the PDS
-// whatever the caller asks.
-import { sharedCollections } from '../sharing/categories';
+// collection the caller did not name: Loans stay off the PDS whatever the
+// caller asks.
 import type { FetchHandler } from '../space/queued-store';
 
 export interface PublicRepo {
@@ -24,10 +23,10 @@ export class PdsError extends Error {
   }
 }
 
-// `allowed`: the collections the caller may touch. Sharing by category passes
-// the Shared ones; publishing a Public Profile passes the published ones
-// (sharing/published.ts). Never `app.atomes.loan`, in either.
-export function publicRepo(fetchHandler: FetchHandler, did: string, allowed: readonly string[] = sharedCollections): PublicRepo {
+// `allowed`: the collections the caller may touch. Publishing a Public Profile
+// passes the published ones (sharing/published.ts); deleting what sharing by
+// category left passes the retired ones (sharing/retired.ts). Never `app.atomes.loan`.
+export function publicRepo(fetchHandler: FetchHandler, did: string, allowed: readonly string[]): PublicRepo {
   function shared(collection: string) {
     if (!allowed.includes(collection)) throw new Error(`${collection} is never published`);
   }

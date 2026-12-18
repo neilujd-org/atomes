@@ -10,6 +10,7 @@ import type { AuthDeps } from './auth';
 import { createAuthStore } from './auth-store';
 import type { EmailSignInDeps } from './email-sign-in';
 import { createExperimental, type Experimental } from './experimental';
+import { createSharingNotice, type SharingNotice } from './sharing-notice';
 import type { LinkEmailDeps } from './link-email';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
@@ -25,10 +26,11 @@ import { createRoles, type Roles } from './roles';
 import { secretBox } from './secret-box';
 import { settings } from './settings';
 import type { Edition } from '../catalog/catalog';
-import { grantsPublishing } from '../auth/client-config';
 import { publishedCollections } from '../sharing/published';
 import { createPublishing, type Publishing } from './publishing';
 import { createSharing, logFailure, type Sharing } from './sharing';
+import { retiredSharedCollections } from '../sharing/retired';
+import { grantsPublishing, grantsRetiredSharing } from '../auth/client-config';
 import { createSignInCodes } from './sign-in-codes';
 
 let library: LibraryStore | undefined;
@@ -37,6 +39,7 @@ let roles: Roles | undefined;
 let accessRequests: AccessRequests | undefined;
 let push: PushSubscriptions | undefined;
 let experimental: Experimental | undefined;
+let sharingNoticeStore: SharingNotice | undefined;
 let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
 let guests: Guests | undefined;
@@ -107,6 +110,12 @@ export function experimentalSettings(): Experimental {
   return experimental;
 }
 
+// The one-time notice after sharing by category ended (ATO-186), in `library.sqlite`.
+export function sharingNotice(): SharingNotice {
+  sharingNoticeStore ??= createSharingNotice(open('library.sqlite'));
+  return sharingNoticeStore;
+}
+
 // The Profiles (ADR 0022), in `library.sqlite`.
 export function profileStore(): Profiles {
   profiles ??= createProfiles(open('library.sqlite'));
@@ -149,13 +158,12 @@ export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
   return auth;
 }
 
-// Shared categories and Private Works live in `library.sqlite` too.
+// What waits to be deleted from the PDS after sharing by category (sharing.ts).
 export function sharingService(): Promise<Sharing> {
   sharing ??= Promise.all([authDeps(), publishingService()]).then(([{ client }, publishing]) =>
     createSharing({
       db: open('library.sqlite'),
-      library: libraryStore(),
-      access: repoAccess(client),
+      access: repoAccess(client, grantsRetiredSharing, retiredSharedCollections),
       didOf: (account) => accountStore().identitiesOf(account).did,
       deferTo: (account) => publishing.active(account),
     }),
@@ -184,7 +192,7 @@ export function publishingService(): Promise<Publishing> {
       },
       access: repoAccess(client, grantsPublishing, publishedCollections),
       didOf: (account) => accountStore().identitiesOf(account).did,
-      // What sharing by category held back while the Profile was published goes back.
+      // What sharing by category left, and waited for the Profile to end, is deleted now.
       afterUnpublish: (account) => sharingService().then((sharing) => void sharing.sync(account)),
     }),
   );
