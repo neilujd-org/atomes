@@ -45,7 +45,7 @@ export async function handleLibraryRequest(
     account: AccountId;
     store: LibraryStore;
     rules: RecordRules;
-    // A put or a delete was stored (sharing mirrors it to the PDS, sharing.ts).
+    // A put or a delete was stored (publishing mirrors it to the PDS, publishing.ts).
     onWrite?: (collection: string, rkey: string) => void;
   },
 ): Promise<Response> {

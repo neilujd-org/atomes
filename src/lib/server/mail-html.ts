@@ -275,3 +275,40 @@ export function addedMailHtml({ language, site, words }: { language: Language; s
     closing: w.private,
   });
 }
+
+// The words of the mail that tells a reader their request to see a Profile was accepted (ADR 0022, "Guests").
+export interface GuestMailWords {
+  title: string;
+  preheader: string;
+  heading: string;
+  lead: string;
+  button: string;
+  off: string;
+  sentTo: string;
+  reason: string;
+  private: string;
+}
+
+// One button to the Profile: `link` is the Profile link, the only thing the mail carries about it. No record.
+export function guestMailHtml({ language, site, link, words }: { language: Language; site: string; link: string; words: GuestMailWords }): string {
+  const w = escapeAll({ ...words });
+  const main = `              <tr>
+                <td class="px" style="padding:28px 40px 0;">
+                  <a href="${escapeHtml(link)}" style="display:inline-block; background-color:#2E46D1; border-radius:16px; padding:0 22px; font-family:${font}; font-size:15px; line-height:44px; font-weight:600; color:#FFFFFF; text-decoration:none;">${w.button}</a>
+                </td>
+              </tr>
+
+`;
+  return frame({
+    language,
+    site,
+    title: w.title,
+    preheader: w.preheader,
+    heading: w.heading,
+    lead: w.lead,
+    main,
+    notes: [w.off],
+    footer: `${w.sentTo} ${w.reason}`,
+    closing: w.private,
+  });
+}

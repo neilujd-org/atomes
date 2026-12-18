@@ -1,0 +1,60 @@
+/*
+ * The Hidden switch (src/islands/Hidden.tsx) on the Book page, the Series page
+ * and the Library label filter. Global: the island renders on the device.
+ * Tokens only.
+ */
+.hidden-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.hidden-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.hidden-switch-hint {
+  color: var(--text-quiet);
+  font-size: var(--type-small);
+}
+
+/*
+ * The lists of Profile settings (src/islands/Hidden.tsx, src/islands/Profile.tsx):
+ * what is Hidden, the requests and the Guests. One row each: the name, then its
+ * buttons, all inside the row. When the buttons do not fit beside the name, they
+ * go under it together.
+ */
+.profile-hidden ul,
+.profile-guests ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-hidden li,
+.profile-guests li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.profile-guests-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* The Guests list starts its own block, after the requests. */
+.profile-guests > .row-label:not(:first-child) {
+  margin-top: var(--space-16);
+}

@@ -4,6 +4,8 @@
 // row names an Account by its Account Reference and holds counts and dates
 // only: no email address, no handle, no DID, nothing a Library holds.
 
+import type { Audience } from './profile';
+
 const dayMs = 24 * 3600 * 1000;
 
 // The limits of the flags: fixed rules, computed when the page opens.
@@ -47,6 +49,8 @@ export interface AccountFacts {
   corrections: number;
   corrections7d: number;
   sessions: number;
+  // The Audience of its Profile (ADR 0022); null with no Profile. Never the display name.
+  audience: Audience | null;
 }
 
 export interface AccountRow {
@@ -64,6 +68,7 @@ export interface AccountRow {
   invitesUsed: number;
   corrections: number;
   sessions: number;
+  audience: Audience | null;
   // The Account References of the Accounts that signed up with an Invite of this Account: its reader Invite,
   // and the Admin Invites it made (an Admin whose role was revoked can be deleted from the panel).
   invited: string[];
@@ -73,6 +78,8 @@ export interface Totals {
   accounts: { total: number; new7d: number; new30d: number; active7d: number; active30d: number };
   invites: { open: number; used: number; expired: number };
   records: number;
+  // Profiles for each Audience, and the Accounts with no Profile.
+  profiles: Record<Audience | 'none', number>;
 }
 
 const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
@@ -114,6 +121,7 @@ export function accountRows(facts: readonly AccountFacts[], references: Readonly
       invitesUsed: each.invitesUsed,
       corrections: each.corrections,
       sessions: each.sessions,
+      audience: each.audience,
       invited: invitedBy.get(each.account) ?? [],
     };
   });
@@ -141,5 +149,11 @@ export function totalsOf(facts: readonly AccountFacts[], invites: Totals['invite
     },
     invites,
     records: facts.reduce((sum, each) => sum + each.records, 0),
+    profiles: {
+      private: count((each) => each.audience === 'private'),
+      shared: count((each) => each.audience === 'shared'),
+      public: count((each) => each.audience === 'public'),
+      none: count((each) => each.audience === null),
+    },
   };
 }

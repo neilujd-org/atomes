@@ -4,7 +4,9 @@
 import { Lexicons, parseLexiconDoc } from '@atproto/lexicon';
 import type { Space, WriteState } from '../space/queued-store';
 
-const files = import.meta.glob<unknown>('../../../lexicons/app/atomes/*.json', { eager: true, import: 'default' });
+// Every lexicon of the directory but `profile.json`: `app.atomes.profile` is
+// published on the PDS only (profile-record.ts), never a Library record type.
+const files = import.meta.glob<unknown>(['../../../lexicons/app/atomes/*.json', '!../../../lexicons/app/atomes/profile.json'], { eager: true, import: 'default' });
 export const lexicons = new Lexicons(Object.values(files).map((file) => parseLexiconDoc(file)));
 
 export interface Saved<T> {

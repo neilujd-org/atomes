@@ -3,7 +3,7 @@
 // and 2026-11-21; src/lib/server/repair-shared-works.ts). The server already
 // runs this repair at its first health check after each start
 // (src/lib/server/start-up.ts): use the script to see, with --dry-run, which
-// Labels and Private Works it lists, with their names. Runs again with no
+// Labels it lists, with their names. Runs again with no
 // change. `node scripts/repair-shared-works.ts` in the Docker image, which has
 // Node and no Bun; `bun scripts/repair-shared-works.ts` on a laptop.
 //
@@ -18,13 +18,10 @@ const repairs = repairSharedWorks(dir, { dryRun });
 
 console.log(dryRun ? 'Dry run: nothing is written.' : 'Repaired.');
 if (repairs.length === 0) console.log('No reader record names a dropped Work.');
-for (const { account, counts, labels, privateWorks } of repairs) {
+for (const { account, counts, labels } of repairs) {
   console.log(
     `Account ${account}: ${counts.readingStatuses} Reading Statuses moved, ${counts.copies} Copies changed, ` +
-      `${counts.labels} Labels listed, ${counts.privateWorks} Private Works listed (${privateWorks.added.length} kept Private on their new Work)`,
+      `${counts.labels} Labels listed`,
   );
   for (const label of labels) console.log(`  Label ${label.rkey} "${label.name}": ${label.works.join(', ')}`);
-  for (const work of privateWorks.listed) console.log(`  Private Work ${work}`);
 }
-const wrote = repairs.some(({ puts, deletes }) => puts.length > 0 || deletes.length > 0);
-if (!dryRun && wrote) console.log('Shared records follow at each reader\'s next record change, Settings visit or sign-in.');

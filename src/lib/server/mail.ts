@@ -3,7 +3,7 @@
 // transport is given: tests and the dev server send nothing. In development
 // and E2E the mails go to an outbox in memory, read on /dev/outbox.
 import { translator, type Language } from '../i18n/i18n';
-import { addedMailHtml, codeMailHtml } from './mail-html';
+import { addedMailHtml, codeMailHtml, guestMailHtml } from './mail-html';
 import { codeLifetimeMs } from './sign-in-codes';
 
 export interface Mail {
@@ -91,6 +91,32 @@ export function accountAddedMail(to: string, language: Language, site: string, c
     },
   });
   return { to, subject, text: t('mail.added.text', signIn, contact, new URL('/privacy', site).href), html };
+}
+
+// The one mail to a reader whose request to see a Private Profile was accepted
+// (ADR 0022, "Guests"). It names the display name of the Profile and links to
+// it (`link`, the Profile page of the instance); it holds no record.
+export function guestAcceptedMail(to: string, language: Language, site: string, name: string, link: string): Mail {
+  const t = translator(language);
+  const subject = t('mail.guest.subject', name);
+  const off = t('mail.guest.off', t('settings.guest-mail'));
+  const html = guestMailHtml({
+    language,
+    site,
+    link,
+    words: {
+      title: subject,
+      preheader: t('mail.guest.lead', name),
+      heading: t('mail.guest.heading'),
+      lead: t('mail.guest.lead', name),
+      button: t('mail.guest.button'),
+      off,
+      sentTo: t('mail.sent-to', to),
+      reason: t('mail.guest.reason'),
+      private: t('mail.private'),
+    },
+  });
+  return { to, subject, text: t('mail.guest.text', name, link, off), html };
 }
 
 // Development only: no mail leaves. Keeps the last mail of each address.

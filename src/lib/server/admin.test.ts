@@ -26,6 +26,8 @@ import { session, sessionCookie, signInAs } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { openDatabase, openFile } from './migrate';
 import { authSteps, librarySteps } from './migrations';
+import { allPartsOff } from '../library/visible';
+import { createProfiles } from './profile';
 import { createRoles, type Roles } from './roles';
 import { accountReference } from './account-reference';
 import { createAdminStore } from './admin-store';
@@ -36,6 +38,7 @@ import type { NewReport } from '../catalog/release-reports';
 import { followCollection } from '../library/follow';
 import { newAndUpcomingOf } from './new-volumes-api';
 import { createWatchLog, type WatchLog } from '../catalog/watch';
+import { retiredSharedCollections } from '../sharing/retired';
 
 const app = 'https://atomes.test';
 const alice: Did = 'did:plc:alice';
@@ -77,7 +80,6 @@ beforeEach(() => {
   repoOf = () => Promise.resolve(undefined);
   sharing = createSharing({
     db: openDatabase(file, librarySteps),
-    library,
     access: { repoOf: (did) => repoOf(did) },
     didOf: (account) => accounts.identitiesOf(account).did,
   });
@@ -94,6 +96,11 @@ afterEach(() => {
   db.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+// A reader whose Shared categories the migration of ATO-186 ended: their records wait for a delete from the PDS.
+function markPending(account: AccountId) {
+  db.prepare('insert or ignore into sharing_pending (account) values (?)').run(account);
+}
 
 // A browser session of the Account of `did`; gives its cookie value.
 function signedIn(did: Did): string {
@@ -122,7 +129,7 @@ const deps = () => ({
   sendMail,
   limits: codes,
   contact: 'ada@atomes.test',
-  deletion: { accounts, library, sharing, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined } },
+  deletion: { accounts, library, sharing, publishing: { forget: () => Promise.resolve({ publishedLeft: false }) }, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined }, giftChecks: { forget: () => undefined } },
   watch: createWatchLog(watchDb),
 });
 
@@ -394,6 +401,7 @@ describe('the Accounts part', () => {
     library.delete(carol, 'app.atomes.copy', 'gone');
     correct(carol, '9782723488525');
     makeInvite(db);
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'shared', parts: allPartsOff, indexing: false, giftCheck: false });
 
     const { totals, accounts: rows } = await view(cookie);
 
@@ -413,6 +421,7 @@ describe('the Accounts part', () => {
       invitesUsed: 0,
       corrections: 1,
       sessions: 2,
+      audience: 'shared',
       invited: [],
       you: false,
       admin: false,
@@ -429,7 +438,9 @@ describe('the Accounts part', () => {
       accounts: { total: 4, new7d: 4, new30d: 4, active7d: 1, active30d: 1 },
       invites: { open: 1, used: 2, expired: 0 },
       records: 2,
+      profiles: { private: 0, shared: 1, public: 0, none: 3 },
     });
+    expect(row(dave).audience).toBeNull();
   });
 
   test('the answer holds no email address, no handle, no DID and nothing a Library holds', async () => {
@@ -438,10 +449,11 @@ describe('the Accounts part', () => {
     accounts.link(carol, 'did', 'did:plc:carol');
     auth.openBrowserSession({ account: carol, handle: 'carol.test' });
     library.put(carol, 'app.atomes.copy', 'one', { $type: 'app.atomes.copy', title: 'A secret title' });
+    createProfiles(db).save(carol, { name: 'Carol Reader', audience: 'public', parts: allPartsOff, indexing: false, giftCheck: false });
 
     const text = await (await call(cookie, 'GET', '/api/admin/accounts')).text();
 
-    for (const secret of ['carol@', 'example.org', 'carol.test', 'test.reader', 'did:', 'secret title']) expect(text).not.toContain(secret);
+    for (const secret of ['carol@', 'example.org', 'carol.test', 'test.reader', 'did:', 'secret title', 'Carol Reader']) expect(text).not.toContain(secret);
   });
 
   test('flagged Accounts come first, and "flagged only" leaves the others out', async () => {
@@ -813,8 +825,7 @@ describe('delete an Account', () => {
     accounts.link(account, 'email', email);
     library.put(account, 'app.atomes.copy', 'one', { $type: 'app.atomes.copy' });
     library.put(carol, 'app.atomes.copy', 'hers', { $type: 'app.atomes.copy' });
-    await sharing.setShared(account, 'labels', false);
-    await sharing.setPrivate(account, 'wd:Q1', true);
+    markPending(account);
     await auth.sessions<{ token: string }>().set(bob, { token: 'sealed' });
     const corrections = new DatabaseSync(join(dir, 'catalog.sqlite'));
     corrections.prepare("insert into series_correction (isbn, anchor, volume, account, created_at) values ('9780000000001', '9782723478991', 1, ?, '2026-11-16T10:00:00.000Z')").run(account);
@@ -888,13 +899,13 @@ describe('delete an Account', () => {
     expect(logLines()).toHaveLength(before);
   });
 
-  test('the Shared records go from the PDS; when it cannot be reached, the Account is deleted and the answer says they stay', async () => {
+  test('the records waiting for a delete go from the PDS; when it cannot be reached, the Account is deleted and the answer says they stay', async () => {
     const cookie = asAdmin(alice);
     const pds = fakePublicRepo(bob);
-    repoOf = () => Promise.resolve(publicRepo(pds.handler, bob));
+    repoOf = () => Promise.resolve(publicRepo(pds.handler, bob, retiredSharedCollections));
     const { account } = await bobEverywhere();
-    library.put(account, 'app.atomes.readingStatus', 'wd:Q2', { $type: 'app.atomes.readingStatus', work: 'wd:Q2', isbn: '9782723478991', status: 'read', updatedAt: '2026-11-16T10:00:00.000Z' });
-    await sharing.setShared(account, 'readingStatuses', true);
+    markPending(account);
+    pds.records.set('app.atomes.readingStatus/wd:Q2', {});
     expect(pds.records.size).toBe(1);
     pds.network.online = false;
 
@@ -906,13 +917,13 @@ describe('delete an Account', () => {
     expect(pds.records.size).toBe(1);
   });
 
-  test('with the PDS in reach, the Shared records are removed from it', async () => {
+  test('with the PDS in reach, the records waiting for a delete are removed from it', async () => {
     const cookie = asAdmin(alice);
     const pds = fakePublicRepo(bob);
-    repoOf = () => Promise.resolve(publicRepo(pds.handler, bob));
+    repoOf = () => Promise.resolve(publicRepo(pds.handler, bob, retiredSharedCollections));
     const account = accounts.ofDid(bob);
-    library.put(account, 'app.atomes.readingStatus', 'wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: '9782723478991', status: 'read', updatedAt: '2026-11-16T10:00:00.000Z' });
-    await sharing.setShared(account, 'readingStatuses', true);
+    markPending(account);
+    pds.records.set('app.atomes.readingStatus/wd:Q1', {});
     expect(pds.records.size).toBe(1);
 
     expect(await json(await remove(cookie, account, accountReference(account)))).toEqual({ sharedLeft: false });
