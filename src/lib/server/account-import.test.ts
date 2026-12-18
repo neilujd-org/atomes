@@ -228,6 +228,23 @@ test('a file over the size limit is refused', async () => {
   expect((await send(' '.repeat(largestImport + 1))).status).toBe(413);
 });
 
+test('a streamed file with no length stops being read once it passes the size limit', async () => {
+  const chunk = new Uint8Array(64 * 1024).fill(32);
+  let read = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      read += chunk.byteLength;
+      controller.enqueue(chunk);
+    },
+  });
+  const request = new Request('https://atomes.test/api/account/import', { method: 'POST', body: endless, duplex: 'half' } as RequestInit);
+
+  const response = await importRequest(request, { account, library, profiles, hidden });
+
+  expect(response.status).toBe(413);
+  expect(read).toBeLessThan(largestImport + 4 * chunk.byteLength);
+});
+
 test('the export of an Account with no Profile brings no Profile and skips nothing', async () => {
   const { body } = await send(exportOf({}, { profile: { name: '', audience: 'private', parts: allPartsOff, indexing: false } }));
 

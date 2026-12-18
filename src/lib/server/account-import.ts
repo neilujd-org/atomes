@@ -231,11 +231,37 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
 const noStore = { 'cache-control': 'no-store' };
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: noStore });
 
+// Reads the body up to `limit` bytes, and stops reading as soon as it passes:
+// a body with no `content-length` (chunked) is never held whole.
+async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return bytes;
+}
+
 export async function importRequest(request: Request, deps: ImportDeps): Promise<Response> {
-  const declared = Number(request.headers.get('content-length') ?? 0);
-  if (declared > largestImport) return reply(413, { error: 'TooLarge', message: 'This file is too large to import.' });
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > largestImport) return reply(413, { error: 'TooLarge', message: 'This file is too large to import.' });
+  const tooLarge = () => reply(413, { error: 'TooLarge', message: 'This file is too large to import.' });
+  if (Number(request.headers.get('content-length') ?? 0) > largestImport) return tooLarge();
+  const bytes = await bodyUpTo(request, largestImport);
+  if (!bytes) return tooLarge();
   let file: unknown;
   try {
     file = JSON.parse(new TextDecoder().decode(bytes));
