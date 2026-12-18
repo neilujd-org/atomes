@@ -13,6 +13,8 @@ export interface Guests {
   asked(owner: AccountId, visitor: AccountId): boolean;
   // A request of the visitor. Nothing for a Guest, a blocked reader or a reader who already asked.
   ask(owner: AccountId, visitor: AccountId): void;
+  // The owner blocked the visitor: no request, no Gift Check.
+  blocked(owner: AccountId, visitor: AccountId): boolean;
   // The visitors whose request waits for the owner, oldest first.
   requests(owner: AccountId): AccountId[];
   guests(owner: AccountId): AccountId[];
@@ -39,6 +41,7 @@ export function createGuests(db: DatabaseSync): Guests {
       if (has('guest', owner, visitor) || has('guest_block', owner, visitor)) return;
       db.prepare('insert or ignore into guest_request (owner, visitor, ignored) values (?, ?, 0)').run(owner, visitor);
     },
+    blocked: (owner, visitor) => has('guest_block', owner, visitor),
     requests: (owner) => visitors('select visitor from guest_request where owner = ? and ignored = 0 order by rowid', owner),
     guests: (owner) => visitors('select visitor from guest where owner = ? order by rowid', owner),
     accept(owner, visitor) {

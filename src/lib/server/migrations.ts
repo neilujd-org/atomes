@@ -313,6 +313,18 @@ const libraryV16: Step = (db) =>
     create index guest_block_visitor on guest_block (visitor);
   `);
 
+// Gift Check (ADR 0022, gift-checks.ts). `profile.gift_check`: the switch, off
+// by default. `gift_check_use`: the checks of one visitor on one Profile in one
+// day, the visitor only as a hash and only until the day ends. `gift_check_day`:
+// the checks answered on a Profile each day, for the daily total and the
+// count of the last 30 days: no ISBN and no visitor.
+const libraryV17: Step = (db) =>
+  db.exec(`
+    alter table profile add column gift_check integer not null default 0;
+    create table gift_check_use (profile text not null, day text not null, visitor text not null, count integer not null, primary key (profile, day, visitor));
+    create table gift_check_day (profile text not null, day text not null, count integer not null, primary key (profile, day));
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -331,5 +343,6 @@ export const librarySteps: readonly Step[] = [
   libraryV14,
   libraryV15,
   libraryV16,
+  libraryV17,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

@@ -26,6 +26,8 @@ export interface ProfileSettings {
   parts: Parts;
   // A Public Profile page tells search engines not to list it until this is on.
   indexing: boolean;
+  // Gift Check (ADR 0022): visitors with the link may ask whether an Edition is owned. Off by default.
+  giftCheck: boolean;
 }
 
 export interface Profiles {
@@ -50,6 +52,7 @@ interface Row {
   audience: Audience;
   parts: string;
   indexing: number;
+  gift_check: number;
 }
 
 const newLink = () => randomBytes(24).toString('base64url');
@@ -63,17 +66,18 @@ export function createProfiles(db: DatabaseSync): Profiles {
     audience: row.audience,
     parts: { ...allPartsOff, ...(JSON.parse(row.parts) as Partial<Parts>) },
     indexing: row.indexing === 1,
+    giftCheck: row.gift_check === 1,
   });
   return {
     settings(account) {
       const row = db.prepare('select * from profile where account = ?').get(account) as Row | undefined;
-      return row ? { ...settingsOf(row), link: row.link } : { name: '', audience: 'private', parts: allPartsOff, indexing: false, link: null };
+      return row ? { ...settingsOf(row), link: row.link } : { name: '', audience: 'private', parts: allPartsOff, indexing: false, giftCheck: false, link: null };
     },
-    save(account, { name, audience, parts, indexing }) {
+    save(account, { name, audience, parts, indexing, giftCheck }) {
       db.prepare(
-        `insert into profile (account, name, link, audience, parts, indexing) values (?, ?, ?, ?, ?, ?)
-         on conflict (account) do update set name = excluded.name, audience = excluded.audience, parts = excluded.parts, indexing = excluded.indexing`,
-      ).run(account, name, newLink(), audience, JSON.stringify(parts), indexing ? 1 : 0);
+        `insert into profile (account, name, link, audience, parts, indexing, gift_check) values (?, ?, ?, ?, ?, ?, ?)
+         on conflict (account) do update set name = excluded.name, audience = excluded.audience, parts = excluded.parts, indexing = excluded.indexing, gift_check = excluded.gift_check`,
+      ).run(account, name, newLink(), audience, JSON.stringify(parts), indexing ? 1 : 0, giftCheck ? 1 : 0);
     },
     newLink(account) {
       const link = newLink();
@@ -144,14 +148,14 @@ const invalid = (message: string) => reply(400, { error: 'InvalidProfile', messa
 
 // Settings the reader sent, or the reason they are not settings.
 function parse(body: unknown): ProfileSettings | string {
-  const { name, audience, parts, indexing } = (body ?? {}) as Record<string, unknown>;
+  const { name, audience, parts, indexing, giftCheck } = (body ?? {}) as Record<string, unknown>;
   if (typeof name !== 'string') return 'Send a display name.';
   const trimmed = name.trim();
   if (trimmed.length === 0 || [...trimmed].length > 40) return 'The display name has 1 to 40 characters.';
   if (!audiences.includes(audience as Audience)) return 'The Audience is Private, Shared or Public.';
   const sent = (parts ?? {}) as Record<string, unknown>;
-  if (typeof indexing !== 'boolean' || partNames.some((part) => typeof sent[part] !== 'boolean')) return 'Send each part and indexing as true or false.';
-  return { name: trimmed, audience: audience as Audience, parts: Object.fromEntries(partNames.map((part) => [part, sent[part]])) as Parts, indexing };
+  if (typeof indexing !== 'boolean' || typeof giftCheck !== 'boolean' || partNames.some((part) => typeof sent[part] !== 'boolean')) return 'Send each part, indexing and giftCheck as true or false.';
+  return { name: trimmed, audience: audience as Audience, parts: Object.fromEntries(partNames.map((part) => [part, sent[part]])) as Parts, indexing, giftCheck };
 }
 
 export async function handleProfileRequest(request: Request, { account, profiles }: ProfileDeps): Promise<Response> {

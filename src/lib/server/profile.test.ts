@@ -13,7 +13,7 @@ let profiles: Profiles;
 let guests: Guests;
 const open = (link: string, visitor: AccountId | undefined) => openProfile(profiles, guests, link, visitor);
 
-const settings = { name: 'Julie', audience: 'private' as const, parts: allPartsOff, indexing: false };
+const settings = { name: 'Julie', audience: 'private' as const, parts: allPartsOff, indexing: false, giftCheck: false };
 const linkOf = (account: AccountId) => profiles.settings(account).link!;
 
 beforeEach(() => {
@@ -182,6 +182,15 @@ describe('the settings API', () => {
     expect((await put({ ...settings, parts: { owned: 'yes' } })).status).toBe(400);
     expect(profiles.settings(julie).link).toBeNull();
     expect((await put({ ...settings, name: 'x'.repeat(40) })).status).toBe(200);
+  });
+
+  test('Gift Check is off by default, and a reader turns it on with any Audience', async () => {
+    expect(profiles.settings(julie).giftCheck).toBe(false);
+    for (const audience of ['private', 'shared', 'public']) {
+      expect(await (await put({ ...settings, audience, giftCheck: true })).json()).toMatchObject({ audience, giftCheck: true });
+    }
+    expect((await put({ ...settings, giftCheck: 'yes' })).status).toBe(400);
+    expect((await put({ ...settings, giftCheck: undefined })).status).toBe(400);
   });
 
   test('never answers an email address or an Account', async () => {

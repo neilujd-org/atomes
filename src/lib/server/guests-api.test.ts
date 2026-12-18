@@ -23,7 +23,7 @@ beforeEach(() => {
   const db = openDatabase(':memory:', librarySteps);
   guests = createGuests(db);
   profiles = createProfiles(db);
-  profiles.save(paul, { name: 'Paul', audience: 'private', parts: allPartsOff, indexing: false });
+  profiles.save(paul, { name: 'Paul', audience: 'private', parts: allPartsOff, indexing: false, giftCheck: false });
 });
 
 describe('the Guests routes of the owner', () => {
