@@ -11,6 +11,8 @@ A personal library tracker built on AT Protocol: what you own, what you have rea
 
 **Use it: [atomes.app](https://atomes.app)**, the project's production instance. A new Account needs an Invite.
 
+To sign in with an AT Protocol Account on a PDS of your own, and to know what a Space will do: [docs/self-host-pds.md](docs/self-host-pds.md).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="public/landing/en/library-desktop-dark.webp">
