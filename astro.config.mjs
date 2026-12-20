@@ -69,6 +69,10 @@ export default defineConfig({
   // leaves the page, log page errors that the specs count as failures.
   // https://docs.astro.build/en/reference/configuration-reference/#devtoolbarenabled
   devToolbar: { enabled: process.env.DEV_TOOLBAR !== 'off' },
+  // The guides (src/guides/*.md) show code blocks with no colours: Shiki puts a
+  // `style` attribute on each token, which the Content-Security-Policy below refuses.
+  // https://docs.astro.build/en/reference/configuration-reference/#markdownsyntaxhighlight
+  markdown: { syntaxHighlight: false },
   // Content-Security-Policy of the pages (ADR 0013), with a hash for each inline
   // script and style. Astro sends it as a response header on pages rendered on
   // demand, and not in `astro dev`. The middleware (src/lib/server/security.ts)

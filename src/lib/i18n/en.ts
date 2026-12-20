@@ -1323,4 +1323,6 @@ What this instance keeps: ${privacy}`,
   'changelog.unavailable': 'The versions could not load. They are on GitHub too.',
   'changelog.empty': 'No version yet.',
   'settings.changelog-hint': 'The changes in each version of Atomes.',
+  'self-host-pds.title': 'Host your own PDS',
+  'settings.self-host-pds-hint': 'Keep your AT Protocol account on a server of your own, and use it in Atomes.',
 };

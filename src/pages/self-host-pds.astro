@@ -1,0 +1,112 @@
+---
+// The guide to a PDS of your own: host one, use its AT Protocol Account in
+// Atomes, and what a Space will do (ADR 0024). Linked from Settings. A Flow screen
+// with no gate (openPaths), so a visitor reads it before the sign-in. In the
+// language of the request, from src/guides/self-host-pds.<language>.md.
+import Notice from '../components/Notice.astro';
+import AppShell from '../layouts/AppShell.astro';
+import { requestLanguage, translator, type Language } from '../lib/i18n/i18n';
+import { Content as English } from '../guides/self-host-pds.en.md';
+import { Content as French } from '../guides/self-host-pds.fr.md';
+
+const language = requestLanguage(Astro.request);
+const t = translator(language);
+const guides: Record<Language, typeof English> = { en: English, fr: French };
+const Guide = guides[language];
+---
+
+<AppShell title={t('self-host-pds.title')} flow>
+  <Notice title={t('self-host-pds.title')}>
+    <div class="guide">
+      <Guide />
+    </div>
+  </Notice>
+</AppShell>
+
+<script>
+  // A link to a section of the guide replaces the history entry, so Close
+  // (history.back, src/lib/back.ts) leaves the guide and not only the section.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.guide a[href^="#"]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      location.replace(link.hash);
+    });
+  }
+</script>
+
+<style>
+  /* The Markdown of the guide: Astro renders it, so its elements take no scoped class. */
+  /* `contain: inline-size`: the width of a table or a command never widens the
+     page. The guide takes the width of the notice, and they scroll inside it. */
+  .guide {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    contain: inline-size;
+  }
+
+  .guide :global(h2) {
+    margin-top: var(--space-20);
+    font-size: var(--type-heading);
+  }
+
+  .guide :global(h3) {
+    margin-top: var(--space-8);
+    font-size: var(--type-body);
+    font-weight: 600;
+  }
+
+  .guide :global(:is(p, ul, ol, pre, table)) {
+    margin: 0;
+  }
+
+  .guide :global(:is(ul, ol)) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-left: var(--space-20);
+  }
+
+  /* A table or a command wider than the phone scrolls on its own; the page does not. */
+  .guide :global(:is(table, pre)) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .guide :global(table) {
+    border-collapse: collapse;
+    font-size: var(--type-small);
+  }
+
+  .guide :global(:is(th, td)) {
+    min-width: 8rem;
+    padding: var(--space-8);
+    border-bottom: var(--hairline) solid var(--line-card);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .guide :global(:is(th, td):first-child) {
+    min-width: 6rem;
+  }
+
+  .guide :global(pre) {
+    padding: var(--space-12);
+    border: var(--hairline) solid var(--line-card);
+    border-radius: var(--radius-control);
+    background: var(--fill-chip);
+    font-size: var(--type-small);
+  }
+
+  .guide :global(code) {
+    font-family: var(--font-tech);
+    overflow-wrap: anywhere;
+  }
+
+  .guide :global(:is(pre, td) code) {
+    overflow-wrap: normal;
+    white-space: pre;
+  }
+</style>
