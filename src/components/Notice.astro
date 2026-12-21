@@ -1,6 +1,6 @@
 ---
-// The body of a notice screen: the Privacy notice, the Legal notice and What's
-// new (its own body in the slot, after the intro). A Flow
+// The body of a notice screen: the Privacy notice, the Legal notice, What's
+// new and the guides (their own body in the slot, after the intro). A Flow
 // screen with no gate (openPaths), so it opens with no session. The close icon
 // steps back to the screen that opened it; Home else (src/lib/back.ts).
 import Icon from './Icon.astro';
@@ -9,7 +9,7 @@ import { requestLanguage, translator } from '../lib/i18n/i18n';
 
 interface Props {
   title: string;
-  intro: string;
+  intro?: string;
   sections?: { heading: string; texts: string[] }[];
   updated?: string;
 }
@@ -25,7 +25,7 @@ const close = openerHref(Astro.request.headers.get('referer'), Astro.request.hea
     <!-- The shared round icon button, as the close of Shelf Check. -->
     <a class="icon-button" href={close} aria-label={t('common.close')} data-back><Icon name="x" /></a>
   </div>
-  <p>{intro}</p>
+  {intro && <p>{intro}</p>}
   {
     sections.map(({ heading, texts }) => (
       <section>

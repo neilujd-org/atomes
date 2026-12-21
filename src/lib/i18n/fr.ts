@@ -1429,4 +1429,6 @@ Ce que cette instance garde : ${privacy}`,
   'changelog.unavailable': 'Les versions n’ont pas pu se charger. Elles sont aussi sur GitHub.',
   'changelog.empty': 'Aucune version pour l’instant.',
   'settings.changelog-hint': 'Les changements de chaque version d’Atomes.',
+  'self-host-pds.title': 'Héberger votre propre PDS',
+  'settings.self-host-pds-hint': 'Gardez votre compte AT Protocol sur votre propre serveur, et utilisez-le dans Atomes.',
 };

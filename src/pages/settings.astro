@@ -347,6 +347,14 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
           </div>
           <a class="button" href="/changelog">{t('changelog.title')}</a>
         </div>
+        <!-- The guide to a PDS of your own (src/pages/self-host-pds.astro). -->
+        <div class="row">
+          <div>
+            <p class="row-label">{t('self-host-pds.title')}</p>
+            <p class="row-hint">{t('settings.self-host-pds-hint')}</p>
+          </div>
+          <a class="button" href="/self-host-pds">{t('self-host-pds.title')}</a>
+        </div>
       </div>
     </section>
     <!-- The version of this server (package.json): set by each release (README, "Releasing"). -->

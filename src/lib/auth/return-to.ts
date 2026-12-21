@@ -8,7 +8,7 @@ export const landingPath = '/welcome';
 // Access Requests (ADR 0025): a person with no Account asks for one.
 export const requestAccessPath = '/request-access';
 // Screens a visitor with no session may read (CORE-55).
-export const openPaths: readonly string[] = [signInPath, '/privacy', '/legal', '/changelog', landingPath, requestAccessPath];
+export const openPaths: readonly string[] = [signInPath, '/privacy', '/legal', '/changelog', '/self-host-pds', landingPath, requestAccessPath];
 
 const base = 'http://atomes.invalid';
 
