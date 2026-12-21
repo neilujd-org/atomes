@@ -30,7 +30,7 @@ import { authorPageSize, type WorkResult } from '../src/lib/catalog/search';
 import type { SourceFetch } from '../src/lib/catalog/sources';
 import { bnfCreated, bnfSearch, fetchFacts, politeFetch } from '../src/lib/catalog/sources';
 
-const real = politeFetch('Atomes/record (+https://github.com/NeilujD/atomes)', { timeoutMs: 60_000, maxWaitMs: Infinity });
+const real = politeFetch('Atomes/record (+https://github.com/neilujd-org/atomes)', { timeoutMs: 60_000, maxWaitMs: Infinity });
 const recording: SourceFetch = async (url) => {
   const response = await real(url);
   const body = await response.text();
