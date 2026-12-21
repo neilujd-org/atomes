@@ -18,11 +18,19 @@ import { readerOf, sessionCookie, signInAs } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { createExperimental, type Experimental } from './experimental';
+import { createHidden, type Hidden } from './hidden';
+import { createGuests, type Guests } from './guests';
+import { createGiftChecks, type GiftChecks } from './gift-checks';
+import { createProfiles, type Profiles } from './profile';
+import { allPartsOff } from '../library/visible';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
 import { secretBox } from './secret-box';
+import { createPublishing, type Publishing } from './publishing';
+import { publishedCollections } from '../sharing/published';
 import { createSharing, type RepoAccess, type Sharing } from './sharing';
+import { retiredSharedCollections } from '../sharing/retired';
 
 const alice: Did = 'did:plc:alice';
 const bob: Did = 'did:plc:bob';
@@ -41,9 +49,14 @@ let accounts: Accounts;
 let auth: AuthStore;
 let library: LibraryStore;
 let sharing: Sharing;
+let publishing: Publishing;
 let catalog: Catalog;
 let push: PushSubscriptions;
 let experimental: Experimental;
+let profiles: Profiles;
+let hidden: Hidden;
+let guests: Guests;
+let giftChecks: GiftChecks;
 // The reader's public repo on their PDS: none until a test gives one.
 let repoOf: RepoAccess['repoOf'];
 
@@ -57,7 +70,21 @@ function open() {
   library = createLibraryStore(openDatabase(file, librarySteps));
   push = createPushSubscriptions(openDatabase(file, librarySteps));
   experimental = createExperimental(openDatabase(file, librarySteps));
-  sharing = createSharing({ db: openDatabase(file, librarySteps), library, access, didOf: (account) => accounts.identitiesOf(account).did });
+  hidden = createHidden(openDatabase(file, librarySteps));
+  const libraryDb = openDatabase(file, librarySteps);
+  profiles = createProfiles(libraryDb);
+  guests = createGuests(libraryDb);
+  giftChecks = createGiftChecks({ db: libraryDb });
+  sharing = createSharing({ db: openDatabase(file, librarySteps), access, didOf: (account) => accounts.identitiesOf(account).did });
+  publishing = createPublishing({
+    db: openDatabase(file, librarySteps),
+    library,
+    profiles,
+    hidden,
+    editions: () => new Map(),
+    access,
+    didOf: (account) => accounts.identitiesOf(account).did,
+  });
 }
 
 beforeEach(() => {
@@ -68,6 +95,7 @@ beforeEach(() => {
 afterEach(() => {
   catalog.close();
   sharing.close();
+  publishing.close();
   library.close();
   auth.close();
   accounts.close();
@@ -87,11 +115,16 @@ function request(cookie: string, method: string, path: string): Promise<Response
     accounts,
     library,
     sharing,
+    publishing,
     auth,
     revoke: () => Promise.resolve(),
     catalog,
     push,
     experimental,
+    profiles,
+    hidden,
+    guests,
+    giftChecks,
   });
 }
 
@@ -99,6 +132,27 @@ function request(cookie: string, method: string, path: string): Promise<Response
 function fill(account: AccountId, name: string) {
   for (const collection of collections) library.put(account, collection, `${name}-1`, { $type: collection, owner: name });
 }
+
+test('the export holds the Hidden marks of the Account only', async () => {
+  const a = signedIn(alice);
+  signedIn(bob);
+  hidden.set(accounts.ofDid(alice), 'work', 'wd:Q1', true);
+  hidden.set(accounts.ofDid(alice), 'label', 'rkey1', true);
+  hidden.set(accounts.ofDid(bob), 'series', 'wd:Q9', true);
+
+  const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { hidden: unknown };
+
+  expect(body.hidden).toEqual({ works: ['wd:Q1'], series: [], labels: ['rkey1'] });
+});
+
+test('the export holds the Profile settings, with no link', async () => {
+  const a = signedIn(alice);
+  profiles.save(accounts.ofDid(alice), { name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false, giftCheck: false });
+
+  const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { profile: unknown };
+
+  expect(body.profile).toEqual({ name: 'Alice', audience: 'shared', parts: { ...allPartsOff, owned: true }, indexing: false, giftCheck: false });
+});
 
 test('the export holds every collection of the Account, Loans included, and no record of another Account', async () => {
   const a = signedIn(alice);
@@ -142,6 +196,13 @@ function rowsHolding(values: readonly string[]): string[] {
 // Shared choices, an email address, an OAuth session, a Series Correction,
 // a Release Report, the push subscription of a device with a push sent, and
 // the Experimental switch on.
+// A reader whose Shared categories the migration of ATO-186 ended: their records wait for a delete from the PDS.
+function markPending(account: AccountId) {
+  const db = new DatabaseSync(join(dir, 'library.sqlite'));
+  db.prepare('insert or ignore into sharing_pending (account) values (?)').run(account);
+  db.close();
+}
+
 async function aliceEverywhere() {
   const invites = new DatabaseSync(join(dir, 'library.sqlite'));
   const { token: invite } = makeInvite(invites);
@@ -152,8 +213,7 @@ async function aliceEverywhere() {
   const account = accounts.ofDid(alice);
   fill(account, 'alice');
   fill(accounts.ofDid(bob), 'bob');
-  await sharing.setShared(account, 'labels', false);
-  await sharing.setPrivate(account, 'wd:Q1', true);
+  markPending(account);
   const email = 'alice@example.test';
   const db = new DatabaseSync(join(dir, 'library.sqlite'));
   db.prepare("insert into identity (account, kind, value) values (?, 'email', ?)").run(account, email);
@@ -172,6 +232,18 @@ async function aliceEverywhere() {
   push.save(account, { endpoint: 'https://fcm.googleapis.com/fcm/send/alice', p256dh: 'p', auth: 'a', device: 'Phone', language: 'en' }, '2026-11-30');
   push.markSent(account, ['9782723478991'], '2026-11-30', true);
   experimental.setOthersUnconfirmed(account, true);
+  hidden.set(account, 'work', 'wd:Q1', true);
+  profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false, giftCheck: false });
+  // Alice as owner, as visitor, and as a blocked reader.
+  guests.ask(account, accounts.ofDid(bob));
+  guests.ask(accounts.ofDid(bob), account);
+  guests.accept(accounts.ofDid(bob), account);
+  guests.ask(account, 'account-zed' as AccountId);
+  guests.block(account, 'account-zed' as AccountId);
+  guests.ask('account-zed' as AccountId, account);
+  guests.block('account-zed' as AccountId, account);
+  giftChecks.take(account, 'ip:203.0.113.9');
+  giftChecks.take('account-zed' as AccountId, 'ip:203.0.113.9');
   expect(rowsHolding([account, email, alice]).length).toBeGreaterThan(0);
   return { a, b, account, email, invite };
 }
@@ -194,14 +266,14 @@ test('after a delete, no row of any table holds the Account ID, the email addres
   expect(catalog.correctionAccount('9780000000003')).toBe(accounts.ofDid(bob));
 });
 
-test('a delete removes the Shared records from the PDS of the linked AT Protocol Account', async () => {
+test('a delete removes the records still waiting for a delete from the PDS of the linked AT Protocol Account', async () => {
   const pds = fakePublicRepo(alice);
-  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice));
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, retiredSharedCollections));
   const a = signedIn(alice);
   fill(accounts.ofDid(alice), 'alice');
-  await sharing.setShared(accounts.ofDid(alice), 'readingStatuses', true);
-  await sharing.setShared(accounts.ofDid(alice), 'labels', true);
-  expect(pds.records.size).toBe(2);
+  markPending(accounts.ofDid(alice));
+  pds.records.set('app.atomes.readingStatus/wd:Q1', {});
+  pds.records.set('app.atomes.label/wd:Q2', {});
 
   const response = await request(a, 'POST', '/api/account/delete');
 
@@ -209,11 +281,11 @@ test('a delete removes the Shared records from the PDS of the linked AT Protocol
   expect(pds.records.size).toBe(0);
 });
 
-test('a delete while the PDS is down still removes everything on the instance, and says the Shared records are left', async () => {
+test('a delete while the PDS is down still removes everything on the instance, and says the records are left', async () => {
   const pds = fakePublicRepo(alice);
-  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice));
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, retiredSharedCollections));
   const { a, account, email } = await aliceEverywhere();
-  await sharing.setShared(account, 'readingStatuses', true);
+  pds.records.set('app.atomes.readingStatus/wd:Q1', {});
   pds.network.online = false;
 
   const response = await request(a, 'POST', '/api/account/delete');
@@ -222,4 +294,20 @@ test('a delete while the PDS is down still removes everything on the instance, a
   expect(await response.json()).toEqual({ sharedLeft: true });
   expect(rowsHolding([account, email, alice])).toEqual([]);
   expect(pds.records.size).toBe(1);
+});
+
+test('a delete removes the published Public Profile from the PDS and forgets its row', async () => {
+  const pds = fakePublicRepo(alice);
+  repoOf = () => Promise.resolve(publicRepo(pds.handler, alice, publishedCollections));
+  const a = signedIn(alice);
+  const account = accounts.ofDid(alice);
+  profiles.save(account, { name: 'Alice', audience: 'public', parts: { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true }, indexing: false, giftCheck: false });
+  await publishing.setPublished(account, true);
+  expect(pds.records.has('app.atomes.profile/self')).toBe(true);
+
+  const response = await request(a, 'POST', '/api/account/delete');
+
+  expect(await response.json()).toEqual({ sharedLeft: false });
+  expect(pds.records.size).toBe(0);
+  expect(publishing.active(account)).toBe(false);
 });

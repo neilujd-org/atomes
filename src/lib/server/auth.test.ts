@@ -10,11 +10,11 @@ import { createAuthStore, type AuthStore } from './auth-store';
 import { inviteLifetimeMs, makeInvite } from './invites';
 import { openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
-import { createLibraryStore } from './library-store';
 import { fakePublicRepo } from './public-repo.fake';
 import { publicRepo } from './public-repo';
 import { secretBox } from './secret-box';
 import { createSharing } from './sharing';
+import { retiredSharedCollections } from '../sharing/retired';
 
 const owner: Did = 'did:plc:owner';
 // No Account of these tests is an Admin.
@@ -395,7 +395,7 @@ describe('link an AT Protocol Account from Settings', () => {
   const sessionOf = async (cookie = browser) =>
     (await session(withCookie('/api/session', cookie), { ...deps, roles: noRoles }).json()) as { id: string; handle?: string; email?: string; atproto: boolean };
 
-  test('an email Account links an AT Protocol Account, then turns a category Shared (fake PDS)', async () => {
+  test('an email Account links an AT Protocol Account, which a pending PDS delete then reaches (fake PDS)', async () => {
     const started = await link('reader.test');
     expect(started.status).toBe(303);
     expect(started.headers.get('location')).toMatch(/^https:\/\/pds\.test\//);
@@ -412,27 +412,21 @@ describe('link an AT Protocol Account from Settings', () => {
     // Signing in with the AT Protocol Account now opens the same Account.
     expect(accounts.signIn(reader, undefined)).toBe(account);
 
-    const libraryStore = createLibraryStore(openDatabase(':memory:', librarySteps));
-    libraryStore.put(account, 'app.atomes.readingStatus', 'wd:Q1', {
-      $type: 'app.atomes.readingStatus',
-      work: 'wd:Q1',
-      isbn: '9782723478991',
-      status: 'read',
-      updatedAt: '2026-11-16T10:00:00.000Z',
-    });
+    // The linked DID is the repo a pending delete reaches (fake PDS).
+    const sharingDb = openDatabase(':memory:', librarySteps);
+    sharingDb.prepare('insert into sharing_pending (account) values (?)').run(account);
     const pds = fakePublicRepo(reader);
+    pds.records.set('app.atomes.readingStatus/wd:Q1', {});
     const sharing = createSharing({
-      db: openDatabase(':memory:', librarySteps),
-      library: libraryStore,
-      access: { repoOf: (did) => Promise.resolve(publicRepo(pds.handler, did)) },
+      db: sharingDb,
+      access: { repoOf: (did) => Promise.resolve(publicRepo(pds.handler, did, retiredSharedCollections)) },
       didOf: (owner) => accounts.identitiesOf(owner).did,
     });
-    expect((await sharing.state(account)).atproto).toBe(true);
-    const state = await sharing.setShared(account, 'readingStatuses', true);
-    expect(state.shared.readingStatuses).toBe(true);
-    expect([...pds.records.keys()]).toEqual(['app.atomes.readingStatus/wd:Q1']);
+    expect(sharing.pending(account)).toBe(true);
+    await sharing.sync(account);
+    expect(sharing.pending(account)).toBe(false);
+    expect(pds.records.size).toBe(0);
     sharing.close();
-    libraryStore.close();
   });
 
   test('an empty handle asks again for the AT Protocol Account already linked (permission to share)', async () => {

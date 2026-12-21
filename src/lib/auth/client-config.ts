@@ -1,16 +1,26 @@
 // OAuth client settings of the server (ADR 0013). Plain data: no OAuth library
 // import, so the metadata endpoint and the tests use it as is.
-import { sharedCollections } from '../sharing/categories';
+import { retiredSharedCollections } from '../sharing/retired';
+import { publishedCollections } from '../sharing/published';
 
-// Create, update and delete on the Shared record collections only: no Space
-// scope, no blob scope, no published lexicon needed (spike 0003, section 3).
+// Create, update and delete on the record collections only: no Space scope, no
+// blob scope, no published lexicon needed (spike 0003, section 3). Labels stay
+// in it so that a session signed in before can delete what sharing wrote
+// (sharing.ts); nothing writes Labels to the PDS.
 export const oauthScope =
-  'atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow';
+  'atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow&collection=app.atomes.copy&collection=app.atomes.toBuy&collection=app.atomes.profile';
 
-// Whether a granted scope lets the server share: create, update and delete
-// on every Shared record collection. A session keeps the scope of its sign-in
-// (spike 0003, section 3), so a reader whose session lacks it signs in again.
-export function grantsSharing(scope: string): boolean {
+// Whether a granted scope lets the server delete what sharing by category
+// wrote: create, update and delete on its three collections. A session keeps
+// the scope of its sign-in (spike 0003, section 3): a session from before
+// Profiles has this scope and not the published one, and must not be signed
+// out for it.
+export const grantsRetiredSharing = (scope: string): boolean => grantsCollections(scope, retiredSharedCollections);
+
+// The same for publishing a Public Profile: every published collection.
+export const grantsPublishing = (scope: string): boolean => grantsCollections(scope, publishedCollections);
+
+function grantsCollections(scope: string, collections: readonly string[]): boolean {
   const parts = scope.split(' ');
   if (!parts.includes('atproto')) return false;
   if (parts.includes('transition:generic')) return true;
@@ -23,7 +33,7 @@ export function grantsSharing(scope: string): boolean {
     if (actions.length > 0 && !['create', 'update', 'delete'].every((action) => actions.includes(action))) continue;
     for (const collection of [match[1], ...params.getAll('collection')]) if (collection) allowed.add(collection);
   }
-  return allowed.has('*') || sharedCollections.every((collection) => allowed.has(collection));
+  return allowed.has('*') || collections.every((collection) => allowed.has(collection));
 }
 
 export const callbackPath = '/oauth/callback';

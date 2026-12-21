@@ -7,10 +7,11 @@
 // The Admin role and the admin panel (ADR 0020, CORE-167): `privacy.admins*`,
 // `privacy.stores-activity`, the mail of an added Account in `privacy.processor-mail`
 // and the new date are a draft until the owner approves them in the pull request of M13.
-// `privacy.shared` (copies after unsharing) and the date of 27 November 2026 are a
-// draft until the owner approves them in the pull request of CORE-195.
 // `privacy.push*` (Web Push, ADR 0023) and the date of 1 December 2026 are a
 // draft until the owner approves them in the pull request of M16 (CORE-214).
+// `privacy.profile*` (Profiles, Gift Check, the Guest email, what a Public Profile shows and publishes,
+// ADR 0022) and the date of 18 December 2026 are a draft until the owner approves them in the
+// pull request of ATO-186. `privacy.stores`, `privacy.readers` and `privacy.rights` changed with them.
 // `privacy.access*` (Access Requests, ADR 0025) and the date of 7 December 2026 are a
 // draft until the owner approves them in the pull request of ATO-210.
 import Notice from '../components/Notice.astro';
@@ -53,7 +54,10 @@ const sections = [
   },
   ...(pushes ? [{ heading: t('privacy.push-heading'), texts: [t('privacy.push'), t('privacy.push-services')] }] : []),
   ...(requests ? [{ heading: t('privacy.access-heading'), texts: [t('privacy.access'), t('privacy.access-kept')] }] : []),
-  { heading: t('privacy.shared-heading'), texts: [t('privacy.shared')] },
+  {
+    heading: t('privacy.profile-heading'),
+    texts: [t('privacy.profile'), t('privacy.profile-guests'), t('privacy.profile-gift-check'), t('privacy.profile-published'), t('privacy.profile-ended')],
+  },
   { heading: t('privacy.basis-heading'), texts: [t('privacy.basis')] },
   { heading: t('privacy.rights-heading'), texts: [t('privacy.rights'), ...(backups ? [t('privacy.rights-backups')] : []), t('privacy.requests')] },
 ];

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Edition } from '../catalog/catalog';
-import { addLabelBulk, type Bulk, moveCorrections, moveUndo, ownedBulk, privacyChange, removeLabelBulk, statusBulk, writeAll } from './bulk';
+import { addLabelBulk, type Bulk, moveCorrections, moveUndo, ownedBulk, removeLabelBulk, statusBulk, writeAll } from './bulk';
 import { copyCollection, type Copy } from './copy';
 import { labelCollection, type Label } from './label';
 import { memorySpace } from './memory-space.fake';
@@ -142,13 +142,6 @@ describe('Add or remove a Label on many Works', () => {
 
     expect(bulk.writes).toEqual([{ collection: labelCollection, rkey: '3lshonen', value: { ...shonen.value, works: ['wd:Q9'] } }]);
     expect(bulk.undo).toEqual([{ collection: labelCollection, rkey: '3lshonen', value: shonen.value }]);
-  });
-});
-
-describe('Private on or off for many Works', () => {
-  test('changes only the Works not kept that way yet, so Undo turns back exactly those', () => {
-    expect(privacyChange(['wd:Q1', 'wd:Q2', 'wd:Q3'], true, ['wd:Q2', 'wd:Q7'])).toEqual(['wd:Q1', 'wd:Q3']);
-    expect(privacyChange(['wd:Q1', 'wd:Q2', 'wd:Q3'], false, ['wd:Q2', 'wd:Q7'])).toEqual(['wd:Q2']);
   });
 });
 

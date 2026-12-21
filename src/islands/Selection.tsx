@@ -1,6 +1,6 @@
 // Bulk select (CORE-109), shared by the Library and the Series page: one row
-// of icons at the bottom, Done, the count and Select all, then four actions
-// (Label, Reading Status, Private, Move to Series), and "Owned" on the Series page. Each action ends with one toast
+// of icons at the bottom, Done, the count and Select all, then three actions
+// (Label, Reading Status, Move to Series), and "Owned" on the Series page. Each action ends with one toast
 // with Undo. The rules are in src/lib/library/bulk.ts; Move to Series is the
 // Series Correction sheet (src/islands/SeriesCorrection.tsx).
 import type { ComponentChildren } from 'preact';
@@ -10,29 +10,25 @@ import { correctEdition, findSeries, uncorrectEdition } from '../lib/catalog/cli
 import { refreshCorrected } from '../lib/catalog/device';
 import { reportNetwork, reportWaiting } from '../lib/connection';
 import { pageLanguage, t } from '../lib/i18n/i18n';
-import { addLabelBulk, moveUndo, ownedBulk, privacyChange, removeLabelBulk, statusBulk, writeAll, type Bulk, type Picked } from '../lib/library/bulk';
+import { addLabelBulk, moveUndo, ownedBulk, removeLabelBulk, statusBulk, writeAll, type Bulk, type Picked } from '../lib/library/bulk';
 import { copyCollection } from '../lib/library/copy';
 import { labelsAtoZ, listLabels, type Label } from '../lib/library/label';
 import { savedText, sendWhenOnline } from '../lib/library/library';
 import type { Library } from '../lib/library/model';
 import { statuses, type Status } from '../lib/library/reading-status';
 import type { Saved } from '../lib/library/records';
-import { sharingClient, type SharingAnswer, type SharingClient } from '../lib/sharing/client';
 import { newRecordKey, spaceErrorMessage, type Space, type WriteState } from '../lib/space/queued-store';
 import { toast } from '../lib/toast';
 import { SeriesCorrection, type Sources as CorrectionSources } from './SeriesCorrection';
 
-// What the bar asks besides the reader's records: the sharing API (Private)
-// and the Catalog (Move to Series).
+// What the bar asks besides the reader's records: the Catalog (Move to Series).
 export interface SelectionSources {
-  sharing: Pick<SharingClient, 'load' | 'setPrivateWorks'>;
   correction: CorrectionSources;
   // After a Series Correction: this device asks the Catalog again (refreshCorrected).
   refresh(isbn: string): Promise<void>;
 }
 
 export const liveSelection: SelectionSources = {
-  sharing: sharingClient(),
   correction: { find: findSeries, correct: correctEdition, uncorrect: uncorrectEdition },
   refresh: refreshCorrected,
 };
@@ -54,7 +50,7 @@ export interface SelectionBarProps {
   owned?: boolean;
 }
 
-type Sheet = 'label' | 'status' | 'private';
+type Sheet = 'label' | 'status';
 
 export function SelectionBar({ picked, onAll, onDone, space, library, onSaved, sources, owned = false }: SelectionBarProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,30 +142,6 @@ export function SelectionBar({ picked, onAll, onDone, space, library, onSaved, s
     save(statusBulk(picked, status, library, new Date()), t('select.status-saved', t(`status.${status}`), count));
   }
 
-  // On the server (sharing API): only the Works whose state changes, so Undo turns back exactly those.
-  function setPrivate(kept: boolean) {
-    close();
-    void busyWith(async () => {
-      const loaded = await sources.sharing.load();
-      if (!('state' in loaded)) return sharingProblem(loaded);
-      const changed = privacyChange(works, kept, loaded.state.privateWorks);
-      if (changed.length === 0) return void toast(t('select.unchanged'));
-      const answer = await sources.sharing.setPrivateWorks(changed, kept);
-      if (!('state' in answer)) return sharingProblem(answer);
-      const undo = () =>
-        void busyWith(async () => {
-          const back = await sources.sharing.setPrivateWorks(changed, !kept);
-          if ('state' in back) toast(t('select.undone'));
-          else sharingProblem(back);
-        });
-      toast(t(kept ? 'select.private-saved' : 'select.private-freed', changed.length), { action: { label: t('common.undo'), run: undo } });
-    });
-  }
-
-  function sharingProblem(answer: Exclude<SharingAnswer, { state: unknown }>) {
-    toast(t('signedOut' in answer ? 'auth.session-ended' : 'unreachable' in answer ? 'sharing.unreachable' : 'sharing.failed'), { error: true });
-  }
-
   // The Catalog took these Corrections (all, or those before a refusal): Undo
   // sends back to the sources the ones that had none before (moveUndo).
   function moved(found: Edition[], editions: Edition[]) {
@@ -225,7 +197,6 @@ export function SelectionBar({ picked, onAll, onDone, space, library, onSaved, s
         {owned && action(t('select.owned'), icons.owned, markOwned, { sheetOpens: false })}
         {action(t('select.label'), icons.label, () => open('label'))}
         {action(t('select.status'), icons.status, () => open('status'))}
-        {action(t('select.private'), icons.private, () => open('private'))}
         {editions.length > 0 && !busy ? (
           // A new set of books starts the sheet again.
           <SeriesCorrection
@@ -252,7 +223,7 @@ export function SelectionBar({ picked, onAll, onDone, space, library, onSaved, s
         <div class="correction-body">
           <div class="correction-head">
             <h2 class="correction-title" id="selection-sheet-title">
-              {sheet === 'label' ? t('select.label-title', count) : sheet === 'status' ? t('select.status-title', count) : t('select.private-title', count)}
+              {sheet === 'label' ? t('select.label-title', count) : t('select.status-title', count)}
             </h2>
             <button class="button button-quiet" type="button" onClick={close}>
               {t('common.close')}
@@ -323,20 +294,6 @@ export function SelectionBar({ picked, onAll, onDone, space, library, onSaved, s
               ))}
             </div>
           )}
-
-          {sheet === 'private' && (
-            <>
-              <p class="hint">{t('sharing.keep-private-hint')}</p>
-              <div class="correction-actions selection-choices">
-                <button class="button" type="button" onClick={() => setPrivate(false)}>
-                  {t('select.private-off')}
-                </button>
-                <button class="button" type="button" onClick={() => setPrivate(true)}>
-                  {t('select.private-on')}
-                </button>
-              </div>
-            </>
-          )}
         </div>
       </dialog>
     </div>
@@ -374,12 +331,6 @@ const icons = {
     <>
       <path d="M12 5v16" />
       <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
-    </>
-  ),
-  private: (
-    <>
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </>
   ),
   move: (

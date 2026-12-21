@@ -5,22 +5,34 @@ import { join } from 'node:path';
 import type { NodeOAuthClient } from '@atproto/oauth-client-node';
 import { createTransport } from 'nodemailer';
 import { createAccessRequests, type AccessRequests } from './access-requests';
+import type { Language } from '../i18n/i18n';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
 import type { AuthDeps } from './auth';
 import { createAuthStore } from './auth-store';
 import type { EmailSignInDeps } from './email-sign-in';
 import { createExperimental, type Experimental } from './experimental';
+import { createSharingNotice, type SharingNotice } from './sharing-notice';
 import type { LinkEmailDeps } from './link-email';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
+import { createHidden, type Hidden } from './hidden';
+import { createGuestMailSwitch, mailNewGuest, type GuestMailSwitch } from './guest-mail';
+import { createGuests, type Guests } from './guests';
+import { createGiftChecks, type GiftChecks } from './gift-checks';
+import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
 import { createOAuthClient, oauthPort, repoAccess } from './oauth';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { createRoles, type Roles } from './roles';
 import { secretBox } from './secret-box';
 import { settings } from './settings';
+import type { Edition } from '../catalog/catalog';
+import { publishedCollections } from '../sharing/published';
+import { createPublishing, type Publishing } from './publishing';
 import { createSharing, logFailure, type Sharing } from './sharing';
+import { retiredSharedCollections } from '../sharing/retired';
+import { grantsPublishing, grantsRetiredSharing } from '../auth/client-config';
 import { createSignInCodes } from './sign-in-codes';
 
 let library: LibraryStore | undefined;
@@ -29,7 +41,14 @@ let roles: Roles | undefined;
 let accessRequests: AccessRequests | undefined;
 let push: PushSubscriptions | undefined;
 let experimental: Experimental | undefined;
+let sharingNoticeStore: SharingNotice | undefined;
+let profiles: Profiles | undefined;
+let hidden: Hidden | undefined;
+let guests: Guests | undefined;
+let guestMailSwitch: GuestMailSwitch | undefined;
+let giftChecks: GiftChecks | undefined;
 let sharing: Promise<Sharing> | undefined;
+let publishing: Promise<Publishing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
 let emailSignIn: Promise<EmailSignInDeps> | undefined;
@@ -58,6 +77,12 @@ function dataDir() {
 }
 
 const open = (name: string) => openFile(join(dataDir(), name));
+
+// A service cached as a promise must not keep a rejection for ever: the next call starts it again.
+function retryable<T>(promise: Promise<T>, forget: () => void): Promise<T> {
+  promise.catch(forget);
+  return promise;
+}
 
 export function libraryStore(): LibraryStore {
   library ??= createLibraryStore(open('library.sqlite'));
@@ -94,11 +119,53 @@ export function experimentalSettings(): Experimental {
   return experimental;
 }
 
+// The one-time notice after sharing by category ended (ATO-186), in `library.sqlite`.
+export function sharingNotice(): SharingNotice {
+  sharingNoticeStore ??= createSharingNotice(open('library.sqlite'));
+  return sharingNoticeStore;
+}
+
+// The Profiles (ADR 0022), in `library.sqlite`.
+export function profileStore(): Profiles {
+  profiles ??= createProfiles(open('library.sqlite'));
+  return profiles;
+}
+
+// The Hidden marks (ADR 0022), in `library.sqlite`.
+export function hiddenStore(): Hidden {
+  hidden ??= createHidden(open('library.sqlite'));
+  return hidden;
+}
+
+// The Guests of Private Profiles (ADR 0022), in `library.sqlite`.
+export function guestStore(): Guests {
+  guests ??= createGuests(open('library.sqlite'));
+  return guests;
+}
+
+// The switch "Email me when a reader accepts my request" of each Account, in `library.sqlite`.
+export function guestMailSetting(): GuestMailSwitch {
+  guestMailSwitch ??= createGuestMailSwitch(open('library.sqlite'));
+  return guestMailSwitch;
+}
+
+// The mail to a new Guest (guest-mail.ts), after the owner accepted: the same sender as the Sign-in Code mail.
+export async function mailNewGuestOf(owner: AccountId, visitor: AccountId, language: Language | null): Promise<void> {
+  const { sendMail, site } = await emailSignInDeps();
+  await mailNewGuest({ accounts: accountStore(), profiles: profileStore(), setting: guestMailSetting(), sendMail, site }, owner, visitor, language);
+}
+
+// The limits and the count of Gift Check (ADR 0022), in `library.sqlite`.
+export function giftCheckStore(): GiftChecks {
+  giftChecks ??= createGiftChecks({ db: open('library.sqlite') });
+  return giftChecks;
+}
+
 // A new connection to `library.sqlite`, for a store of another module (admin-instance.ts).
 export const libraryDatabase = () => open('library.sqlite');
 
 export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
-  auth ??= (async () => {
+  auth ??= retryable((async () => {
     const { appOrigin, sessionKey } = settings();
     const store = createAuthStore({ db: open('auth.sqlite'), box: secretBox(sessionKey), seen: (account) => accountStore().seen(account) });
     const client = await createOAuthClient(settings(), store);
@@ -108,21 +175,49 @@ export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
         .then((sharing) => sharing.signedIn(account))
         .catch((error: unknown) => logFailure('after sign-in', error));
     return { oauth: oauthPort(client), store, accounts: accountStore(), appOrigin, client, onSignedIn };
-  })();
+  })(), () => (auth = undefined));
   return auth;
 }
 
-// Shared categories and Private Works live in `library.sqlite` too.
+// What waits to be deleted from the PDS after sharing by category (sharing.ts).
 export function sharingService(): Promise<Sharing> {
-  sharing ??= authDeps().then(({ client }) =>
+  sharing ??= retryable(Promise.all([authDeps(), publishingService()]).then(([{ client }, publishing]) =>
     createSharing({
       db: open('library.sqlite'),
-      library: libraryStore(),
-      access: repoAccess(client),
+      access: repoAccess(client, grantsRetiredSharing, retiredSharedCollections),
       didOf: (account) => accountStore().identitiesOf(account).did,
+      deferTo: (account) => publishing.active(account),
     }),
-  );
+  ), () => (sharing = undefined));
   return sharing;
+}
+
+// The Public Profile published on the AT Protocol Account (ADR 0022, publishing.ts).
+// Its session needs the scope of the published collections, so a reader signed in
+// before signs in again once.
+export function publishingService(): Promise<Publishing> {
+  // The Catalog module imports this one: load it when the service starts, not at import.
+  publishing ??= retryable(Promise.all([authDeps(), import('../catalog/instance')]).then(([{ client }, { catalog }]) =>
+    createPublishing({
+      db: open('library.sqlite'),
+      library: libraryStore(),
+      profiles: profileStore(),
+      hidden: hiddenStore(),
+      editions: (isbns) => {
+        const found = new Map<string, Edition>();
+        for (const isbn of isbns) {
+          const edition = catalog().stored(isbn);
+          if (edition) found.set(isbn, edition);
+        }
+        return found;
+      },
+      access: repoAccess(client, grantsPublishing, publishedCollections),
+      didOf: (account) => accountStore().identitiesOf(account).did,
+      // What sharing by category left, and waited for the Profile to end, is deleted now.
+      afterUnpublish: (account) => sharingService().then((sharing) => void sharing.sync(account)),
+    }),
+  ), () => (publishing = undefined));
+  return publishing;
 }
 
 // The Sign-in Codes in `auth.sqlite`, and the mail that sends them: SMTP in a

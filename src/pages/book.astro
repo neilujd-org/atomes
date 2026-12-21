@@ -4,9 +4,10 @@
 // `&isbn=`, a Work not in the Library shows from that Catalog Edition (New Volumes).
 import Icon from '../components/Icon.astro';
 import BookLabels from '../islands/BookLabels';
-import WorkPrivacy from '../islands/WorkPrivacy';
+import Hidden from '../islands/Hidden';
 import AppShell from '../layouts/AppShell.astro';
 import '../styles/correction.css';
+import '../styles/hidden.css';
 // The glow, halo and rings (ADR 0018, Q9): the parts of the Shelf Check result, in this page's tone.
 import '../styles/glow.css';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
@@ -125,8 +126,8 @@ const choices = [
           <BookLabels client:only="preact" />
         </section>
 
-        <!-- Keep this Work Private inside a Shared category (src/islands/WorkPrivacy.tsx). -->
-        <WorkPrivacy client:only="preact" />
+        <!-- Keep this Work off the Profile (src/islands/Hidden.tsx). -->
+        <Hidden client:only="preact" />
 
         <section class="group card" aria-labelledby="copies-title">
           <h2 class="small-heading" id="copies-title">{t('book.copies')}</h2>
@@ -1163,30 +1164,9 @@ const choices = [
     cursor: pointer;
   }
 
-  /* A section of the page: a card under its small heading. */
-  .work-privacy {
+  /* The Hidden switch of the Work (src/islands/Hidden.tsx): a card at full width, like the sections. */
+  .book .hidden-switch {
     grid-column: 1 / -1;
-    align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
-  }
-
-  .work-privacy-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-16);
-  }
-
-  .work-privacy-label {
-    font-size: var(--type-body);
-    font-weight: 600;
-  }
-
-  .work-privacy-hint {
-    color: var(--text-quiet);
-    font-size: var(--type-small);
   }
 
   .labels {

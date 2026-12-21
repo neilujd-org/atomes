@@ -2,8 +2,8 @@
 // this Work carries, the ones it gets from its Series (removed on the Series
 // page only, src/islands/SeriesLabels.tsx), the reader's others to add in one tap, a "+ Label" chip
 // that opens the field for a new one, and where every Label is renamed or deleted. Labels are saved in the
-// reader's Library store, Private unless the reader shares them in Settings
-// (src/islands/Sharing.tsx). The rules are in src/lib/library/label.ts; this
+// reader's Library store and never leave it: Label names never show on a Profile.
+// The rules are in src/lib/library/label.ts; this
 // file only renders and saves.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';

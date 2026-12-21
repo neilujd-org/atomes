@@ -1,5 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
+import { grantsRetiredSharing } from '../auth/client-config';
+import { retiredSharedCollections } from '../sharing/retired';
 import { createAccounts } from './accounts';
 import { createAuthStore } from './auth-store';
 import { openDatabase } from './migrate';
@@ -46,9 +48,9 @@ test('the confidential client signs its assertions with private_key_jwt', async 
 });
 
 // A browser signed in with /dev/sign-in-as, or whose OAuth session ended, has
-// no session to write with: the reader signs in again to share. No PDS is called.
-test('a reader with no OAuth session may not share yet', async () => {
+// no session to write with: the reader signs in again for Atomes to write. No PDS is called.
+test('a reader with no OAuth session has no repo to write to', async () => {
   const { client } = await confidentialClient();
 
-  expect(await repoAccess(client).repoOf('did:plc:abcdefghijklmnopqrstuvwx')).toBeUndefined();
+  expect(await repoAccess(client, grantsRetiredSharing, retiredSharedCollections).repoOf('did:plc:abcdefghijklmnopqrstuvwx')).toBeUndefined();
 });

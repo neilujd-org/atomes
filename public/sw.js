@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  if (url.origin !== self.location.origin || isAdmin(url.pathname) || isSearch(url.pathname)) {
+  if (url.origin !== self.location.origin || isAdmin(url.pathname) || isProfile(url.pathname) || isSearch(url.pathname)) {
     return;
   } else if (request.mode === 'navigate') {
     // Kept by path, never with its query (`/book?work=…`, `/check?isbn=…`): the
@@ -91,6 +91,12 @@ self.addEventListener('fetch', (event) => {
 // them stays on a shared device after a sign-out or a revoke.
 function isAdmin(pathname) {
   return pathname === '/admin' || pathname.startsWith('/admin/') || pathname.startsWith('/api/admin/');
+}
+
+// A Profile page and the Profile API (ADR 0022) show what another reader let
+// this one see: network only, so none of it stays on the device.
+function isProfile(pathname) {
+  return pathname.startsWith('/profile/') || pathname.startsWith('/api/profile/') || pathname === '/api/profile';
 }
 
 function isSearch(pathname) {
