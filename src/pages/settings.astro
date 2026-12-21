@@ -876,6 +876,44 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     background: var(--fill-chip);
   }
 
+  /* The Profile forms: one item per line, a label close to its field, a new label or the button further away. */
+  .group :global(:is(.profile-settings, .profile-link)) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-8);
+  }
+
+  .group :global(.profile-settings > :is(.row-label, .sharing, .button)) {
+    margin-top: var(--space-8);
+  }
+
+  .group :global(.profile-settings > .row-label:first-of-type) {
+    margin-top: 0;
+  }
+
+  .group :global(.profile-settings > .field) {
+    align-self: stretch;
+    max-width: var(--confirm-width);
+  }
+
+  /* The search: its label on one line, then the field and its button as one inline form. */
+  .group :global(.profile-find) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    max-width: var(--confirm-width);
+  }
+
+  .group :global(.profile-find > :not(.field, .button)) {
+    flex-basis: 100%;
+  }
+
+  .group :global(.profile-find > .field) {
+    flex: 1;
+    min-height: var(--button-height);
+  }
+
   /* The Profile link has no space: it breaks anywhere, or the page grows wider than the phone. */
   .group :global([data-profile-link]) {
     overflow-wrap: anywhere;
