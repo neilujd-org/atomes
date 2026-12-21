@@ -321,7 +321,7 @@ function publishNotes(repo: string, sha: string, path: string): void {
 }
 
 function main(args: string[]): number {
-  const repo = process.env.GITHUB_REPOSITORY ?? 'NeilujD/atomes';
+  const repo = process.env.GITHUB_REPOSITORY ?? 'neilujd-org/atomes';
   const [command] = args;
   if (command === 'check-pr') {
     const { PR_TITLE = '', PR_BODY = '', PR_HEAD = '', PR_FORK } = process.env;

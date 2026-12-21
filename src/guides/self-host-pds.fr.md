@@ -2,17 +2,17 @@ Ce guide est pour un lecteur qui veut son compte AT Protocol sur un serveur qu�
 
 Un PDS (Personal Data Server) est le serveur qui garde les enregistrements d’un compte AT Protocol. Bluesky gère le plus grand PDS (`bsky.social`). Vous pouvez gérer votre propre PDS : les enregistrements de votre compte AT Protocol sont alors sur votre serveur.
 
-Vous n’hébergez pas un Espace. Un Espace fait partie d’un compte AT Protocol, donc votre PDS l’héberge ([GLOSSARY](https://github.com/NeilujD/atomes/blob/main/GLOSSARY.md), « Space »). Quand votre PDS est à jour, il peut contenir un Espace.
+Vous n’hébergez pas un Espace. Un Espace fait partie d’un compte AT Protocol, donc votre PDS l’héberge ([GLOSSARY](https://github.com/neilujd-org/atomes/blob/main/GLOSSARY.md), « Space »). Quand votre PDS est à jour, il peut contenir un Espace.
 
 ## Ce que fait un PDS dans Atomes
 
-| | Aujourd’hui | Avec « M17 · Spaces » ([ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposée) |
+| | Aujourd’hui | Avec « M17 · Spaces » ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposée) |
 |---|---|---|
 | Connexion | Vous vous connectez avec votre identifiant, sur la page de votre PDS. Atomes ne voit jamais votre mot de passe. | Pareil. |
 | Profil public | Quand votre Audience est Public, Atomes peut publier ce que montre votre Profil sur votre compte AT Protocol (Réglages, « Publier aussi sur mon compte AT Protocol »). | Pareil. |
 | Bibliothèque | L’instance Atomes garde toute votre Bibliothèque. Rien ne va sur votre PDS sans l’interrupteur de publication. | Vous pouvez appuyer sur « Copier dans mon Espace ». Votre Espace devient alors la maison de votre Bibliothèque, et l’instance garde une copie de travail. |
 
-L’instance Atomes garde toujours toute votre Bibliothèque, aussi avec un Espace : la veille de nuit, la Vérification cadeau, les Lecteurs autorisés et l’Audience Partagé tournent sur le serveur ([ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), « Where the Library lives »). Un PDS à vous vous donne le contrôle de votre compte AT Protocol et de ce qu’Atomes publie. Il ne cache pas votre Bibliothèque à l’instance Atomes.
+L’instance Atomes garde toujours toute votre Bibliothèque, aussi avec un Espace : la veille de nuit, la Vérification cadeau, les Lecteurs autorisés et l’Audience Partagé tournent sur le serveur ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), « Where the Library lives »). Un PDS à vous vous donne le contrôle de votre compte AT Protocol et de ce qu’Atomes publie. Il ne cache pas votre Bibliothèque à l’instance Atomes.
 
 ## Choisir : un PDS hébergé ou le vôtre
 
@@ -125,11 +125,11 @@ Atomes écrit alors ce que montre votre Profil dans ces collections de votre com
 
 Quand vous quittez Public ou arrêtez de publier, Atomes éteint l’interrupteur et demande à votre PDS de supprimer chaque enregistrement qu’il a publié. Une suppression n’est qu’une demande : d’autres apps ont pu garder une copie. Si vous vous êtes connecté avant que la publication existe, Atomes vous demande de vous reconnecter : la nouvelle autorisation vient avec une nouvelle connexion.
 
-Votre PDS n’a pas besoin des lexiques Atomes : il garde des enregistrements d’un type qu’il ne connaît pas. Le propriétaire les publie pour que d’autres apps puissent lire les enregistrements ([ADR 0010](https://github.com/NeilujD/atomes/blob/main/docs/adr/0010-library-records-and-catalog-identifiers.md)).
+Votre PDS n’a pas besoin des lexiques Atomes : il garde des enregistrements d’un type qu’il ne connaît pas. Le propriétaire les publie pour que d’autres apps puissent lire les enregistrements ([ADR 0010](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0010-library-records-and-catalog-identifiers.md)).
 
 ## L’Espace (M17)
 
-État au 20 décembre 2026 : pas construit. L’[ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md) est proposée et attend le spike 0008 (ATO-209). Ce qui suit est le plan, pas l’app.
+État au 20 décembre 2026 : pas construit. L’[ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md) est proposée et attend le spike 0008 (ATO-209). Ce qui suit est le plan, pas l’app.
 
 - Votre PDS doit avoir les Espaces : une version du PDS de référence du 1er décembre 2026 ou plus récente. Il n’a besoin d’aucun nouveau réglage ([article](https://atproto.com/blog/getting-ready-for-the-spaces-public-beta)). Watchtower l’installe si vous gardez l’installation par défaut.
 - Dans les Réglages, groupe « Vos données », vous verrez « Copier dans mon Espace ». Un lecteur dont le PDS n’a pas les Espaces ne voit rien.
@@ -150,6 +150,6 @@ Un Espace donne un contrôle d’accès, pas un chiffrement : « Space data is n
 - **Coolify.** Coolify a un [service Bluesky PDS](https://coolify.io/docs/services/bluesky-pds). Donnez-lui un domaine HTTPS, et faites correspondre les réglages du PDS à ce domaine. La page ne dit rien du domaine générique : nous n’avons pas testé les identifiants sous votre PDS (`*.pds.example.com`) derrière le proxy de Coolify. Utilisez un identifiant de domaine (section 5), ou un serveur séparé avec l’installateur officiel.
 - **Un serveur, un proxy.** L’installateur officiel et Coolify ont tous deux besoin des ports 80 et 443. Ne mettez pas les deux sur un même serveur.
 - **L’identifiant doit se résoudre.** Atomes trouve votre PDS à partir de votre identifiant. Un mauvais enregistrement générique, un mauvais enregistrement `_atproto` ou un PDS arrêté donne « Impossible de joindre votre PDS. Réessayez plus tard. » à la connexion.
-- **Session.** La session Atomes sur votre PDS dure 2 ans au plus, et finit après 3 mois sans usage ([spike 0003](https://github.com/NeilujD/atomes/blob/main/docs/spikes/0003-confidential-oauth-client.md)). Reconnectez-vous alors avec votre identifiant. La publication attend que vous le fassiez.
+- **Session.** La session Atomes sur votre PDS dure 2 ans au plus, et finit après 3 mois sans usage ([spike 0003](https://github.com/neilujd-org/atomes/blob/main/docs/spikes/0003-confidential-oauth-client.md)). Reconnectez-vous alors avec votre identifiant. La publication attend que vous le fassiez.
 - **Suppression.** Quand vous supprimez votre Compte Atomes, Atomes demande à votre PDS de supprimer ce qu’il a publié. Si Atomes ne peut pas joindre votre PDS, l’écran de connexion vous dit que des enregistrements y restent : supprimez vous-même les enregistrements `app.atomes.*`, ou supprimez le compte sur votre PDS.
 - **Pas chiffré.** Votre PDS, un PDS hébergé et un Espace donnent un contrôle d’accès, pas un chiffrement. Les enregistrements publics sont publics sur chaque PDS.

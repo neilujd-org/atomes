@@ -65,12 +65,12 @@ The GitHub App gives Coolify read access to the repository and sets the push web
 1. **Sources > New source > GitHub App**. Give it a name. Leave **Organization** empty (the repository is on a personal account). Select **Continue**.
 2. Under **Webhook endpoint**, choose **Use an instance endpoint** (`https://coolify.<domain>`). Set **Preview deployment access** to **Read and update pull requests**, then **Register with GitHub**. For an app made without it: on GitHub, give the app **Pull requests: Read and write** and subscribe it to the **Pull request** event ([preview deployments](https://coolify.io/docs/applications/sources/github/preview-deploy)).
 3. On GitHub, select **Create GitHub App**.
-4. Back in Coolify, select **Install repositories**, choose **Only select repositories**, pick `NeilujD/atomes` and select **Install**.
+4. Back in Coolify, select **Install repositories**, choose **Only select repositories**, pick `neilujd-org/atomes` and select **Install**.
 
 ## 6. Create the app
 
 1. **+ New > Private Repository (with GitHub App)**. This source also works for a public repository, and it is the one that deploys on push without a hand-made webhook.
-2. Choose the server (`localhost`, the Coolify host), the GitHub App, then **Load Repository** and pick `NeilujD/atomes`, branch `main`.
+2. Choose the server (`localhost`, the Coolify host), the GitHub App, then **Load Repository** and pick `neilujd-org/atomes`, branch `main`.
 3. Set **Build pack** to **Dockerfile** ([Dockerfile build pack](https://coolify.io/docs/applications/builds/dockerfile)):
 
    | Field | Value |
