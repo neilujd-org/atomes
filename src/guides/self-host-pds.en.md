@@ -2,17 +2,17 @@ This guide is for a reader who wants their AT Protocol Account on a server that 
 
 A PDS (Personal Data Server) is the server that keeps the records of an AT Protocol Account. Bluesky runs the largest PDS (`bsky.social`). You can run your own PDS: the records of your AT Protocol Account are then on your server.
 
-You do not host a Space. A Space is a part of an AT Protocol Account, so your PDS hosts it ([GLOSSARY](https://github.com/NeilujD/atomes/blob/main/GLOSSARY.md), "Space"). When your PDS is up to date, it can hold a Space.
+You do not host a Space. A Space is a part of an AT Protocol Account, so your PDS hosts it ([GLOSSARY](https://github.com/neilujd-org/atomes/blob/main/GLOSSARY.md), "Space"). When your PDS is up to date, it can hold a Space.
 
 ## What a PDS does in Atomes
 
-| | Today | With "M17 · Spaces" ([ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposed) |
+| | Today | With "M17 · Spaces" ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposed) |
 |---|---|---|
 | Sign in | You sign in with your handle, on the page of your PDS. Atomes never sees your password. | Same. |
 | Public Profile | When your Audience is Public, Atomes can publish what your Profile shows on your AT Protocol Account (Settings, "Also publish on my AT Protocol Account"). | Same. |
 | Library | The Atomes instance keeps your whole Library. Nothing goes to your PDS without the publish switch. | You can press "Copy to my Space". Your Space is then the home of your Library, and the instance keeps a working copy. |
 
-The Atomes instance always keeps your full Library, also with a Space: the nightly watch, Gift Check, Guests and the Shared Audience run on the server ([ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), "Where the Library lives"). A PDS of your own gives you control of your AT Protocol Account and of what Atomes publishes. It does not hide your Library from the Atomes instance.
+The Atomes instance always keeps your full Library, also with a Space: the nightly watch, Gift Check, Guests and the Shared Audience run on the server ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), "Where the Library lives"). A PDS of your own gives you control of your AT Protocol Account and of what Atomes publishes. It does not hide your Library from the Atomes instance.
 
 ## Choose: a hosted PDS or your own
 
@@ -125,11 +125,11 @@ Atomes then writes what your Profile shows to these collections of your AT Proto
 
 When you leave Public or stop publishing, Atomes turns the switch off and asks your PDS to delete every record that it published. A delete is only a request: other apps may have kept a copy. If you signed in before publishing existed, Atomes asks you to sign in again: the new permission comes with a new sign-in.
 
-Your PDS does not need the Atomes lexicons: it keeps records of a type it does not know. The owner publishes them so that other apps can read the records ([ADR 0010](https://github.com/NeilujD/atomes/blob/main/docs/adr/0010-library-records-and-catalog-identifiers.md)).
+Your PDS does not need the Atomes lexicons: it keeps records of a type it does not know. The owner publishes them so that other apps can read the records ([ADR 0010](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0010-library-records-and-catalog-identifiers.md)).
 
 ## The Space (M17)
 
-Status on 20 December 2026: not built. [ADR 0024](https://github.com/NeilujD/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md) is proposed and waits for spike 0008 (ATO-209). What follows is the plan, not the app.
+Status on 20 December 2026: not built. [ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md) is proposed and waits for spike 0008 (ATO-209). What follows is the plan, not the app.
 
 - Your PDS needs Spaces: a reference PDS release of 1 December 2026 or later. It needs no new setting ([post](https://atproto.com/blog/getting-ready-for-the-spaces-public-beta)). Watchtower installs it if you keep the default install.
 - In Settings, group "Your data", you will see "Copy to my Space". A reader whose PDS has no Spaces sees nothing.
@@ -150,6 +150,6 @@ A Space gives access control, not encryption: "Space data is not end-to-end encr
 - **Coolify.** Coolify has a [Bluesky PDS service](https://coolify.io/docs/services/bluesky-pds). Give it an HTTPS domain, and make the PDS settings match that domain. The page says nothing about the wildcard domain: we did not test handles under your PDS (`*.pds.example.com`) behind the Coolify proxy. Use a domain handle (section 5), or a separate host with the official installer.
 - **One host, one proxy.** The official installer and Coolify both need ports 80 and 443. Do not put both on one host.
 - **The handle must resolve.** Atomes finds your PDS from your handle. A wrong wildcard record, a wrong `_atproto` record or a PDS that is down gives "Could not reach your PDS. Try again later." on sign-in.
-- **Session.** The Atomes session on your PDS lasts 2 years at most, and ends after 3 months with no use ([spike 0003](https://github.com/NeilujD/atomes/blob/main/docs/spikes/0003-confidential-oauth-client.md)). Then sign in again with your handle. Publishing waits until you do.
+- **Session.** The Atomes session on your PDS lasts 2 years at most, and ends after 3 months with no use ([spike 0003](https://github.com/neilujd-org/atomes/blob/main/docs/spikes/0003-confidential-oauth-client.md)). Then sign in again with your handle. Publishing waits until you do.
 - **Delete.** When you delete your Atomes Account, Atomes asks your PDS to delete what it published. If Atomes cannot reach your PDS, the sign-in screen tells you that records stay there: delete the `app.atomes.*` records yourself, or delete the account on your PDS.
 - **Not encrypted.** Your PDS, a hosted PDS and a Space give access control, not encryption. Public records are public on every PDS.

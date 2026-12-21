@@ -201,7 +201,7 @@ finish() {
 run_wizard() {
 
 TOTAL_STAGES=4
-REPO="NeilujD/atomes"
+REPO="neilujd-org/atomes"
 
 banner "atomes: RELEASE_TOKEN setup"
 
@@ -219,14 +219,19 @@ if [[ "$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" != "$
   exit 1
 fi
 say "gh user: $(gh api user -q .login)  ·  repo: $REPO"
-note "The token must belong to the repo owner (NeilujD)."
+note "The token's resource owner must be the org that owns the repo (${REPO%%/*})."
+note "A token owned by your personal account can read the repo but cannot push to it."
+step "The org must allow fine-grained tokens. Check it on the page that opens:"
+open_url "https://github.com/organizations/${REPO%%/*}/settings/personal-access-tokens"
+say "      Fine-grained tokens: Allow access via fine-grained personal access tokens"
+note "    If the org asks for approval, approve the new token there after stage 2."
 pause
 
 # ── 2. Create the token ───────────────────────────────────────────────────
 stage "Create a fine-grained token on GitHub"
 open_url "https://github.com/settings/personal-access-tokens/new"
 step "Token name: atomes RELEASE_TOKEN"
-step "Resource owner: NeilujD"
+step "Resource owner: ${REPO%%/*} (the org, not your personal account)"
 step "Expiration: Custom → about 1 year from today (note the date for stage 4)"
 step "Repository access: Only select repositories → atomes"
 step "Permissions → Repository permissions:"
