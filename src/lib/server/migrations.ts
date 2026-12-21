@@ -270,6 +270,93 @@ const libraryV13: Step = (db) =>
     alter table account add column added_from_request integer not null default 0;
   `);
 
+// Profiles (ADR 0022, profile.ts): one row for each Account that set a display
+// name. `link` is random and unique; `parts` is the JSON of the six switches.
+// Not a reader record: it stays out of the export for now.
+const libraryV14: Step = (db) =>
+  db.exec(`
+    create table profile (
+      account text primary key,
+      name text not null,
+      link text not null unique,
+      audience text not null default 'private',
+      parts text not null,
+      indexing integer not null default 0
+    );
+  `);
+
+// Hidden (ADR 0022, hidden.ts): the Works, Series and Labels a reader keeps off
+// their Profile, by Catalog identifier (Label: record key), with the name the
+// reader saw, for their own list. Kept here only: no PDS record, but part of
+// the export.
+const libraryV15: Step = (db) =>
+  db.exec(`
+    create table hidden (
+      account text not null,
+      kind text not null,
+      id text not null,
+      name text not null default '',
+      primary key (account, kind, id)
+    );
+  `);
+
+// Guests of a Private Profile (ADR 0022, guests.ts): pairs of Account ids.
+// `ignored` keeps an ignored request, so the visitor still sees Asked.
+// Not reader records: out of the export.
+const libraryV16: Step = (db) =>
+  db.exec(`
+    create table guest_request (owner text not null, visitor text not null, ignored integer not null default 0, primary key (owner, visitor));
+    create table guest (owner text not null, visitor text not null, primary key (owner, visitor));
+    create table guest_block (owner text not null, visitor text not null, primary key (owner, visitor));
+    create index guest_request_visitor on guest_request (visitor);
+    create index guest_visitor on guest (visitor);
+    create index guest_block_visitor on guest_block (visitor);
+  `);
+
+// Gift Check (ADR 0022, gift-checks.ts). `profile.gift_check`: the switch, off
+// by default. `gift_check_use`: the checks of one visitor on one Profile in one
+// day, the visitor only as a hash and only until the day ends. `gift_check_day`:
+// the checks answered on a Profile each day, for the daily total and the
+// count of the last 30 days: no ISBN and no visitor.
+const libraryV17: Step = (db) =>
+  db.exec(`
+    alter table profile add column gift_check integer not null default 0;
+    create table gift_check_use (profile text not null, day text not null, visitor text not null, count integer not null, primary key (profile, day, visitor));
+    create table gift_check_day (profile text not null, day text not null, count integer not null, primary key (profile, day));
+  `);
+
+// Publishing a Public Profile on the AT Protocol Account (ADR 0022, "Hosting",
+// publishing.ts): one row for each Account that turned it on, or that still has
+// to delete what it published. `enabled`: the switch; `pending`: the PDS does
+// not match yet. Not a reader record: out of the export.
+const libraryV18: Step = (db) =>
+  db.exec(`
+    create table pds_publish (
+      account text primary key,
+      enabled integer not null default 0,
+      pending integer not null default 0
+    );
+  `);
+
+// Profiles replace sharing by category (ADR 0022, "At the deploy"; ADR 0003,
+// amendment 2026-11-28). Every reader starts Private: each reader with a
+// Shared category waits to be deleted from the PDS (`sharing_pending`, which
+// sharing.ts empties as the OAuth session allows, now or at the next sign-in)
+// and gets the one-time notice (`account_setting`, sharing-notice.ts). Then the
+// sharing tables go: a Private Work does not become a Hidden mark. No reverse:
+// back up first.
+const libraryV19: Step = (db) =>
+  db.exec(`
+    insert or ignore into sharing_pending (account) select distinct account from shared_category;
+    insert or ignore into account_setting (account, name) select distinct account, 'sharing-ended-notice' from shared_category;
+    drop table shared_category;
+    drop table private_work;
+  `);
+
+// The language of the visitor's app when they asked (guests.ts), for the one
+// mail to a new Guest (ADR 0022, guest-mail.ts): no Account language is stored.
+const libraryV20: Step = (db) => db.exec('alter table guest_request add column language text');
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -285,5 +372,12 @@ export const librarySteps: readonly Step[] = [
   libraryV11,
   libraryV12,
   libraryV13,
+  libraryV14,
+  libraryV15,
+  libraryV16,
+  libraryV17,
+  libraryV18,
+  libraryV19,
+  libraryV20,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

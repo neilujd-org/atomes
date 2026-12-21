@@ -134,6 +134,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
               <a class="nav-item" href="/settings" aria-current={ariaCurrent('settings')}>
                 <Icon name="settings" />
                 <span>{t('nav.settings')}</span>
+                <span class="nav-badge" data-guest-badge hidden></span>
               </a>
               <button class="nav-item" type="button" data-nav-sign-out>
                 <Icon name="log-out" />
@@ -180,6 +181,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                       <Icon name={item.icon} size={22} />
                     </span>
                     <span class:list={{ 'visually-hidden': item.key === 'check' }}>{item.label}</span>
+                    {item.key === 'settings' && <span class="nav-badge tab-badge" data-guest-badge hidden />}
                   </a>
                 ))
               }
@@ -224,6 +226,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   import { gateScreen, signOutHere } from '../lib/auth/server-client';
   import { startBackArrow } from '../lib/back';
   import { startConnectionStatus } from '../lib/connection';
+  import { startGuestBadge } from '../lib/guest-badge';
   import { stopGlowsAway } from '../lib/glow';
   import { toast } from '../lib/toast';
 
@@ -245,6 +248,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   });
 
   startConnectionStatus();
+  if (!openPaths.includes(location.pathname)) void startGuestBadge();
   startBackArrow();
   stopGlowsAway();
 
@@ -439,6 +443,36 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
     font-size: 11px;
     font-weight: 500;
     text-decoration: none;
+  }
+
+  .tab {
+    position: relative;
+  }
+
+  /* Readers waiting to see the Profile, on the Settings link (guest-badge.ts). */
+  .nav-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--badge-height);
+    height: var(--badge-height);
+    padding: 0 var(--space-6);
+    margin-left: auto;
+    border-radius: var(--radius-pill);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: var(--type-badge);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nav-badge[hidden] {
+    display: none;
+  }
+
+  .tab-badge {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 6px);
+    margin: 0;
   }
 
   .tab[aria-current] {

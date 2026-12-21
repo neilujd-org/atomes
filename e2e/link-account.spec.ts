@@ -59,7 +59,7 @@ test('An Account made with an AT Protocol Account adds an address, signs out and
   expect(await accountId(page)).toBe(before);
 });
 
-test('An email Account sees why it cannot share, and the action to link a Bluesky account', async ({ page, browserName, baseURL }) => {
+test('An email Account sees the action to link a Bluesky account, and no Sharing group', async ({ page, browserName, baseURL }) => {
   if (browserName === 'webkit') await keepCookiesWithoutSecure(page, baseURL!);
   const address = `e2e-${browserName}-unlinked@example.org`;
   const token = await invite(page.request);
@@ -74,8 +74,6 @@ test('An email Account sees why it cannot share, and the action to link a Bluesk
   await page.getByRole('button', { name: 'Link a Bluesky account' }).click();
   await expect(page.getByLabel('Your handle')).toBeVisible();
 
-  const sharing = page.getByRole('region', { name: 'Sharing' });
-  await expect(sharing.getByText('To share, link a Bluesky account in Account, above.')).toBeVisible();
-  for (const name of ['Reading Statuses', 'Followed Series', 'Labels']) await expect(sharing.getByRole('switch', { name })).toBeDisabled();
-  await expect(sharing.getByRole('button', { name: 'Sign in again' })).toHaveCount(0);
+  // Sharing by category is gone from Settings (ATO-186): Profile is where the reader chooses.
+  await expect(page.getByRole('region', { name: 'Sharing' })).toHaveCount(0);
 });

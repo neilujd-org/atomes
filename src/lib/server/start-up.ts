@@ -4,11 +4,14 @@
 // migration steps run before readers need them: without it, the Catalog ran
 // its steps only at the first Catalog request. Then it repairs the reader
 // records that name a Work the Catalog dropped (ADR 0010, amendment
-// 2026-11-21): a repair with nothing left to change writes nothing.
+// 2026-11-21): a repair with nothing left to change writes nothing. Last, it
+// starts the PDS deletes that Profiles left pending (ATO-186, ADR 0022 "At the
+// deploy"), in the background; a reader whose session ended waits for their next sign-in.
 import { catalog } from '../catalog/instance';
 import { errorLogText } from './accounts';
-import { accountStore } from './instance';
+import { accountStore, sharingService } from './instance';
 import { repairSharedWorks, type Repair } from './repair-shared-works';
+import { logFailure } from './sharing';
 import { settings } from './settings';
 
 let started = false;
@@ -27,12 +30,15 @@ export function startUp(): void {
     // The data files work: the server serves readers, and the repair runs again at the next start.
     console.warn(`Repair of shared Works failed: ${errorLogText(error)}`);
   }
+  // The health check does not wait for the PDSs; a failure is logged and the next start tries again.
+  void sharingService()
+    .then((sharing) => sharing.syncPending())
+    .catch((error: unknown) => logFailure('start-up delete', error));
 }
 
 // Counts and record keys only: no Label name, no reader text in the log.
-function repairLine({ account, counts, labels, privateWorks }: Repair): string {
+function repairLine({ account, counts, labels }: Repair): string {
   const parts = [`${counts.readingStatuses} Reading Statuses moved`, `${counts.copies} Copies changed`];
   if (labels.length > 0) parts.push(`Labels to check: ${labels.map((label) => label.rkey).join(', ')}`);
-  if (privateWorks.listed.length > 0) parts.push(`${privateWorks.listed.length} Private Works listed`);
   return `Repair of shared Works, Account ${account}: ${parts.join('; ')}`;
 }

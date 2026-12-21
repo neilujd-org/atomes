@@ -22,6 +22,7 @@ import { librarySeries, seriesCards, type LibrarySeries } from '../lib/library/s
 import { Chunks, useBookWindow, type WindowKeep } from './book-window';
 import { Cover } from './Cover';
 import { EmptyState } from './EmptyState';
+import { HiddenSwitch } from './Hidden';
 import { LibraryCoverFlow } from './LibraryCoverFlow';
 import { useLibraryListing, type ListingSources } from './library-listing';
 import { LetterIndex, LibraryList } from './LibraryList';
@@ -387,6 +388,7 @@ function Controls({ query, found, change }: ControlsProps) {
           ))}
         </div>
       )}
+      {query.label && <HiddenSwitch kind="label" id={query.label} name={() => found.labels.find(({ label }) => label === query.label)?.name ?? ''} />}
     </div>
   );
 }

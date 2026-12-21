@@ -49,7 +49,6 @@ const shelf = [...'BEFGIJKMNOPQRSTVZ'].map((letter, at) => edition(isbn(`9782070
 // Bulk select calls no server unless a test says what it answers.
 const refuse = () => Promise.reject(new Error('Not called in this test'));
 const noSelectionCalls: SelectionSources = {
-  sharing: { load: refuse, setPrivateWorks: refuse },
   correction: { find: refuse, correct: refuse, uncorrect: refuse },
   refresh: () => Promise.resolve(),
 };
@@ -642,31 +641,5 @@ describe('Bulk select', () => {
 
     expect(await screen.findByText('Undone.')).toBeTruthy();
     expect(uncorrected).toEqual([books[0].isbn]);
-  });
-
-  test('keeps the picked Works Private in one request; Undo lets go only the ones it changed', async () => {
-    const calls: [string[], boolean][] = [];
-    const state = { shared: { readingStatuses: true, follows: false, labels: false }, privateWorks: [books[1].work.id], pending: false, canShare: true, atproto: true };
-    const sharing = {
-      load: () => Promise.resolve({ state }),
-      setPrivateWorks: (works: string[], kept: boolean) => {
-        calls.push([works, kept]);
-        return Promise.resolve({ state });
-      },
-    };
-    await libraryScreen(books, [], 'sent', { sharing });
-    select('Astérix', 'Dune', 'La Horde');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Private' }));
-    fireEvent.click(sheet().getByRole('button', { name: 'Keep Private' }));
-
-    expect(await screen.findByText('2 books kept Private.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-
-    await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls).toEqual([
-      [[books[0].work.id, books[2].work.id], true],
-      [[books[0].work.id, books[2].work.id], false],
-    ]);
   });
 });

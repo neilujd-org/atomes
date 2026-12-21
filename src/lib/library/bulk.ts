@@ -100,12 +100,6 @@ function labelChange({ rkey, value }: Saved<Label>, changed: Label): Bulk {
   return { writes: [{ collection: labelCollection, rkey, value: changed }], undo: [{ collection: labelCollection, rkey, value }] };
 }
 
-// The Works whose Private state changes when the reader keeps them Private
-// (`kept`) or lets them go: Undo turns back exactly these.
-export function privacyChange(works: string[], kept: boolean, privateWorks: readonly string[]): string[] {
-  return works.filter((work) => privateWorks.includes(work) !== kept);
-}
-
 // Where "Move to Series" puts the Editions (ADR 0017): an Edition Line of the
 // Catalog, or a New Series.
 export type MoveTarget = { anchor: string } | { newSeries: NewSeries };
