@@ -139,10 +139,20 @@ export function checkedAccount(): Promise<Account | undefined> {
 // The gate of every app screen: a visitor with no session goes to the sign-in
 // screen, which sends them back here after the sign-in. A screen that stays
 // shows if gateBootScript hid it.
+// A reader who leaves the screen during the check goes where they asked, not
+// to the sign-in screen (ATO-66): WebKit cuts the check with the TypeError of
+// offline, so with no saved account the gate gives the sign-in screen. WebKit
+// sends beforeunload before it cuts the check (pagehide comes too late).
 export async function gateScreen(): Promise<void> {
+  let leaving = false;
+  const leave = () => (leaving = true);
+  addEventListener('beforeunload', leave);
   // AppShell marks the page when the instance has the Landing page (LANDING_PAGE).
   const landing = document.documentElement.dataset.landing === 'on';
-  const href = await gate({ init: checkedAccount }, location.pathname + location.search + location.hash, { landing });
+  const href = await gate({ init: checkedAccount }, location.pathname + location.search + location.hash, { landing }).finally(() =>
+    removeEventListener('beforeunload', leave),
+  );
+  if (href && leaving) return;
   if (href) location.replace(href);
   else delete document.documentElement.dataset.gate;
 }
