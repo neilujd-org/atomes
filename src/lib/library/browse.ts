@@ -23,6 +23,11 @@ export interface LibraryBook {
   labels: string[];
   // Its first Copy, else its Reading Status for a Work the reader does not own.
   addedAt: string;
+  // What has no day (ATO-144): 'read' when it is read with no finish day, else
+  // 'copy' when a Copy of it has no "Got on" day; null when nothing is missing.
+  // One book counts once: the "No date" filter and the foot line of
+  // Statistics (stats.ts) both count these books.
+  undated: 'read' | 'copy' | null;
 }
 
 // The Volume of a book as every mode writes it, "Volume 9"; empty for a book with no Volume.
@@ -36,8 +41,10 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
   return [...works].flatMap((work) => {
     const page = bookPage(work, library, editions);
     if (!page) return [];
-    const copies = copiesOf(work, library).map(({ value }) => value.createdAt);
-    const statusAt = readingStatusOf(work, library)?.updatedAt ?? '';
+    const owned = copiesOf(work, library);
+    const copies = owned.map(({ value }) => value.createdAt);
+    const reading = readingStatusOf(work, library);
+    const statusAt = reading?.updatedAt ?? '';
     // Unknown until the Catalog answers for its Edition: no Series Label until then.
     const series = workEdition(work, library, editions)?.series;
     return {
@@ -52,6 +59,8 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
       owned: ownsWork(work, library),
       labels: labels.filter(({ value }) => value.works.includes(work) || onSeries(value, series)).map(({ rkey }) => rkey),
       addedAt: copies.length > 0 ? copies.reduce((first, each) => (each < first ? each : first)) : statusAt,
+      undated:
+        page.status === 'read' && reading?.finishedAt === undefined ? 'read' : owned.some(({ value }) => value.acquiredAt === undefined) ? 'copy' : null,
     };
   });
 }
@@ -72,9 +81,11 @@ export interface LibraryQuery {
   label: string | null;
   // true: owned only; false: not owned only (read with no Copy).
   owned: boolean | null;
+  // "No date": only the books with a read or a Copy with no day.
+  undated: boolean;
 }
 
-export const allBooks: LibraryQuery = { text: '', searchIn: 'all', sort: 'title', author: null, series: null, status: null, label: null, owned: null };
+export const allBooks: LibraryQuery = { text: '', searchIn: 'all', sort: 'title', author: null, series: null, status: null, label: null, owned: null, undated: false };
 
 // Clear all keeps the order the reader picked: it is not a filter.
 export function clearAll(query: LibraryQuery): LibraryQuery {
@@ -101,6 +112,8 @@ export interface Browsed {
   statuses: { status: Status | null; count: number }[];
   owned: { owned: boolean | null; count: number }[];
   labels: { label: string | null; name: string; count: number }[];
+  // The books with no date the other filters leave.
+  undated: number;
 }
 
 export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: LibraryQuery, language: Language): Browsed {
@@ -116,7 +129,7 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
   );
   const searched = (book: LibraryBook) => found.has(book);
   // Every filter but `skip`, so a chip can count what choosing it would give.
-  const kept = (skip?: 'status' | 'owned' | 'label') =>
+  const kept = (skip?: 'status' | 'owned' | 'label' | 'undated') =>
     books.filter(
       (book) =>
         searched(book) &&
@@ -124,17 +137,18 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
         (query.series === null || book.series === query.series) &&
         (skip === 'status' || query.status === null || book.status === query.status) &&
         (skip === 'owned' || query.owned === null || book.owned === query.owned) &&
-        (skip === 'label' || query.label === null || book.labels.includes(query.label)),
+        (skip === 'label' || query.label === null || book.labels.includes(query.label)) &&
+        (skip === 'undated' || !query.undated || book.undated !== null),
     );
 
   const forStatus = kept('status');
   const forOwned = kept('owned');
   const forLabel = kept('label');
-  const { text, author, series, status, label, owned } = query;
+  const { text, author, series, status, label, owned, undated } = query;
   return {
     books: kept().sort(order(query.sort, compare)),
     total: books.length,
-    filtered: text.trim() !== '' || [author, series, status, label, owned].some((each) => each !== null),
+    filtered: text.trim() !== '' || undated || [author, series, status, label, owned].some((each) => each !== null),
     authors: [...new Set(books.flatMap((book) => book.authors))].sort(compare),
     series: [...new Set(books.flatMap((book) => book.series ?? []))].sort(compare),
     statuses: [null, ...statuses].map((each) => ({
@@ -149,6 +163,7 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
       { label: null, name: '', count: forLabel.length },
       ...labelsAtoZ(labels, language).map(({ rkey, value }) => ({ label: rkey, name: value.name, count: forLabel.filter((book) => book.labels.includes(rkey)).length })),
     ],
+    undated: kept('undated').filter((book) => book.undated !== null).length,
   };
 }
 

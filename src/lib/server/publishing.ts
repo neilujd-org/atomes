@@ -14,9 +14,10 @@
 // As in the old sharing by category (sharing.ts, now delete-only), the PDS follows the instance: `sync` puts every wanted
 // record and deletes every other record of the published collections (Atomes
 // owns `app.atomes.*`, ADR 0004), so it is safe to run again; `pending` says it
-// must. A change tries at once; a failure leaves the reader pending, and the
-// next change, the next look at Settings (`state`) and the next sign-in
-// (`signedIn`) try again. Unpublishing is the same sync with nothing wanted: it
+// must. A change tries at once; a failure, or the PDS write limit (public-repo.ts),
+// leaves the reader pending, and the next change, the next look at Settings
+// (`state`), the next sign-in (`signedIn`) and the next run every few minutes
+// (`syncPending`, retry-pending.ts) try again. Unpublishing is the same sync with nothing wanted: it
 // runs when the switch goes off and when the Audience leaves Public.
 //
 // A reader whose old Shared categories still wait for a delete (sharing.ts) is
@@ -73,6 +74,8 @@ export interface Publishing {
   // A record of the instance changed (Library API). Never rejects.
   recordChanged(account: AccountId, collection: string, rkey: string): Promise<void>;
   signedIn(account: AccountId): Promise<void>;
+  // Tries the PDS again for every pending Account. Never rejects.
+  syncPending(): Promise<void>;
   // The row exists: the switch is on, or the PDS still holds what must go.
   active(account: AccountId): boolean;
   // The Account is deleted: deletes the published records, then the row.
@@ -87,11 +90,14 @@ interface Row {
 
 type Wanted = Map<string, Map<string, object>>;
 
-// The PDS may give the keys back in another order (DAG-CBOR).
+// The PDS may give the keys back in another order (DAG-CBOR), and drops a key
+// whose value is undefined (JSON).
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const entries = Object.entries(value)
+      .filter(([, each]) => each !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
   }
   return JSON.stringify(value);
@@ -326,6 +332,10 @@ export function createPublishing({
       serial(account, async () => {
         if (rowOf(account)?.pending) await trySync(account);
       }),
+    async syncPending() {
+      const rows = db.prepare('select account from pds_publish where pending = 1').all() as { account: AccountId }[];
+      await Promise.all(rows.map(({ account }) => serial(account, () => trySync(account))));
+    },
     active: (account) => rowOf(account) !== undefined,
     forget: (account) =>
       serial(account, async () => {

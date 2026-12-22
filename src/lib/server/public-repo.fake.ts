@@ -9,8 +9,11 @@ export interface FakePublicRepo {
   records: Map<string, unknown>;
   calls: string[];
   // Offline: every call fails as fetch does. `failAfter`: that many writes
-  // succeed, then every call answers 500.
-  network: { online: boolean; failAfter?: number };
+  // succeed, then every call answers 500. `refuse`: the next that many writes
+  // answer 429 (Infinity: all), with `RateLimit-Reset` `resetIn` seconds from
+  // now (default 1). `limit`: each write that succeeds counts against it and
+  // answers the `RateLimit-*` headers, as a PDS does (1 point a write here).
+  network: { online: boolean; failAfter?: number; refuse?: number; resetIn?: number; limit?: { points: number; used: number } };
 }
 
 export function fakePublicRepo(did: string): FakePublicRepo {
@@ -64,8 +67,23 @@ export function fakePublicRepo(did: string): FakePublicRepo {
       calls.push(`failed ${pathname}`);
       return Promise.resolve(fail(500, 'InternalServerError'));
     }
+    const reset = String(Math.ceil(Date.now() / 1000 + (network.resetIn ?? 1)));
+    if (write && network.refuse) {
+      network.refuse -= 1;
+      calls.push(`refused ${pathname}`);
+      const refused = fail(429, 'RateLimitExceeded');
+      refused.headers.set('ratelimit-reset', reset);
+      return Promise.resolve(refused);
+    }
     if (write) writes += 1;
-    return Promise.resolve(answer(pathname, init));
+    const response = answer(pathname, init);
+    if (write && network.limit) {
+      network.limit.used += 1;
+      response.headers.set('ratelimit-limit', String(network.limit.points));
+      response.headers.set('ratelimit-remaining', String(Math.max(0, network.limit.points - network.limit.used)));
+      response.headers.set('ratelimit-reset', reset);
+    }
+    return Promise.resolve(response);
   };
   return { handler, records, calls, network };
 }
