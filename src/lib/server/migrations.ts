@@ -405,6 +405,10 @@ const libraryV23: Step = (db) =>
     );
   `);
 
+// The day the warning mail before the delete of an inactive Account was sent
+// (inactive-accounts.ts, ATO-78): null with no warning, cleared by activity.
+const libraryV24: Step = (db) => db.exec('alter table account add column inactive_warning_day text');
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -430,5 +434,6 @@ export const librarySteps: readonly Step[] = [
   libraryV21,
   libraryV22,
   libraryV23,
+  libraryV24,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

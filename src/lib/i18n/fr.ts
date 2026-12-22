@@ -177,6 +177,16 @@ Ce que cette instance garde : ${privacy}`,
   'mail.guest.off': (setting: string) => `Vous ne voulez pas de cet e-mail ? Désactivez « ${setting} » dans les Réglages.`,
   'mail.guest.reason': 'parce qu’un lecteur a accepté votre demande sur',
   'mail.guest.text': (name: string, link: string, off: string) => `${name} a accepté votre demande pour voir son profil. Vous faites maintenant partie de ses lecteurs autorisés.\n\nOuvrir le profil :\n${link}\n\n${off}\n`,
+  'mail.inactive.subject': (date: string) => `Votre compte Atomes sera supprimé le ${date}`,
+  'mail.inactive.text': (date: string, site: string, privacy: string) =>
+    `Votre compte Atomes sur ${site} n’a pas été utilisé depuis longtemps. Atomes supprime un compte qui n’a pas été utilisé depuis 2 ans : cette instance supprimera donc le vôtre le ${date}, avec votre bibliothèque et votre profil.
+
+Pour garder votre compte, ouvrez Atomes avant ce jour, et connectez-vous s’il le demande :
+${site}
+
+Avant la suppression, vous pouvez aussi exporter votre bibliothèque dans Réglages.
+
+Ce que cette instance garde : ${privacy}`,
   'settings.guest-mail': 'M’envoyer un e-mail quand un lecteur accepte ma demande',
   'settings.guest-mail-hint': 'Un e-mail avec le nom affiché du profil et son lien, rien d’autre. Pour les comptes qui ont une adresse e-mail.',
   'settings.guest-mail-failed': 'Ce choix n’a pas pu être enregistré. Réessayez.',
@@ -219,6 +229,7 @@ Ce que cette instance garde : ${privacy}`,
   'settings.email': 'Adresse e-mail',
   'settings.add-email': 'Ajouter une adresse e-mail',
   'settings.add-email-hint': 'Atomes y envoie un Code de connexion. Vous pourrez ensuite vous connecter aussi avec cette adresse.',
+  'settings.add-email-inactive': 'Sans adresse e-mail, votre compte est supprimé après 2 ans sans activité, sans avertissement. Avec une adresse, Atomes vous envoie un e-mail 30 jours avant.',
   'settings.add-email-sent': (email: string) => `Un Code de connexion arrive à ${email}. Il sert pendant 10 minutes, sur cet écran seulement.`,
   'settings.add': 'Ajouter',
   'settings.link-atproto': 'Lier un compte Bluesky',
@@ -1100,7 +1111,7 @@ Ce que cette instance garde : ${privacy}`,
     'Le journal d’administration garde ce que chaque administrateur a fait, quand, et sur quel compte ou quelle invitation : une référence, jamais une copie de vos données, et aucune adresse e-mail. Chaque administrateur peut le lire. Une ligne reste 12 mois, même après la suppression du compte : elle ne nomme alors qu’un nombre aléatoire.',
   'privacy.processors-heading': 'Qui aide',
   'privacy.processor-mail': (processor) =>
-    `${processor} envoie vos codes de connexion, et l’e-mail à une personne qu’un administrateur ajoute : il reçoit l’adresse e-mail et l’e-mail, pour cela seulement.`,
+    `${processor} envoie vos codes de connexion, l’e-mail à une personne qu’un administrateur ajoute, et l’avertissement avant la suppression d’un compte inutilisé : il reçoit l’adresse e-mail et l’e-mail, pour cela seulement.`,
   'privacy.processor-backups': (processor) => `Chaque heure, une copie chiffrée de la bibliothèque part vers ${processor}, et y reste 30 jours.`,
   'privacy.no-backups': 'Aucune copie de la bibliothèque ne quitte le serveur de cette instance.',
   'privacy.bookhive': 'Pour importer depuis BookHive, ce serveur lit les enregistrements BookHive publics du compte AT Protocol que vous nommez, chez son hébergeur.',
@@ -1133,7 +1144,9 @@ Ce que cette instance garde : ${privacy}`,
     'L’instance garde ces données pour vous rendre le service que vous avez demandé : votre bibliothèque sur tous vos appareils. Elle ne les vend jamais et ne s’en sert jamais pour de la publicité.',
   'privacy.rights-heading': 'L’emporter, ou l’effacer',
   'privacy.rights':
-    'Dans Réglages, « Exporter ma bibliothèque » donne un fichier JSON avec chaque enregistrement de votre bibliothèque, lisible par toute app AT Protocol. « Supprimer mon compte » efface de l’instance votre bibliothèque, votre profil, votre compte et vos sessions, et de votre compte AT Protocol les enregistrements de votre profil public.',
+    'Dans Réglages, « Exporter ma bibliothèque » donne un fichier JSON avec chaque enregistrement de votre bibliothèque, lisible par toute app AT Protocol. « Supprimer mon compte » efface de l’instance votre bibliothèque, votre profil, votre compte et vos sessions, et de votre compte AT Protocol les enregistrements de votre profil public. Si l’instance ne peut pas joindre votre compte AT Protocol à ce moment, ces enregistrements y restent.',
+  'privacy.inactive':
+    'Si vous n’utilisez pas votre compte pendant 2 ans, l’instance le supprime, comme le fait « Supprimer mon compte ». Les 2 ans partent de votre dernier jour d’activité, ou du jour de votre inscription. Si votre compte a une adresse e-mail, vous recevez un e-mail 30 jours avant ; utiliser l’instance pendant ce temps garde votre compte. Sans adresse e-mail, rien ne peut vous prévenir : le compte est supprimé après 2 ans, sans avertissement. Le compte d’un administrateur n’est pas supprimé ainsi.',
   'privacy.rights-backups': 'Les sauvegardes chiffrées la gardent encore 30 jours au plus.',
   'privacy.requests': 'Pour toute autre demande, écrivez au contact ci-dessus.',
   'privacy.updated': 'Dernière modification : 22 décembre 2026.',

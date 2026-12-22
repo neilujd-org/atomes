@@ -67,7 +67,7 @@ export interface Accounts {
 
 export const newAccountId = () => randomUUID() as AccountId;
 
-const ids = [/did:[a-z0-9]+:[A-Za-z0-9._:%-]+/g, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi];
+const ids = [/did:[a-z0-9]+:[A-Za-z0-9._:%-]+/g, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, /[^\s<>"'@]+@[^\s<>"'@]+/g];
 
 // The DID has no Account, and no open Invite came with it. The message names
 // no DID and no Invite: it is logged.
@@ -78,8 +78,9 @@ export class NoInviteError extends Error {
   }
 }
 
-// An error as a log line may hold it: its name and message, with any DID or
-// Account ID left out. Errors of other libraries (OAuth, identity) may name them.
+// An error as a log line may hold it: its name and message, with any DID,
+// Account ID or email address left out. Errors of other libraries (OAuth,
+// identity, SMTP) may name them.
 export function errorLogText(error: unknown): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
   return ids.reduce((line, id) => line.replace(id, '[id]'), text);
@@ -133,7 +134,8 @@ export function createAccounts(db: DatabaseSync): Accounts {
     seen(account, now = Date.now()) {
       const day = new Date(now).toISOString().slice(0, 10);
       if (seenOn.get(account) === day) return;
-      db.prepare('update account set last_active_day = ? where id = ? and (last_active_day is null or last_active_day < ?)').run(day, account, day);
+      // Activity ends a warning before the delete of an inactive Account (inactive-accounts.ts).
+      db.prepare('update account set last_active_day = ?, inactive_warning_day = null where id = ? and (last_active_day is null or last_active_day < ?)').run(day, account, day);
       seenOn.set(account, day);
     },
     identitiesOf(account) {
