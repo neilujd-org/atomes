@@ -88,7 +88,7 @@ test('lists every page', async () => {
   expect(pds.calls.filter((call) => call.endsWith('listRecords'))).toHaveLength(3);
 });
 
-test.each(['app.atomes.copy', 'app.atomes.loan', 'app.atomes.toBuy', 'app.bsky.feed.post'])(
+test.each(['app.atomes.copy', 'app.atomes.goal', 'app.atomes.loan', 'app.atomes.toBuy', 'app.bsky.feed.post'])(
   'never writes %s, which is outside what the caller allows, and calls no PDS',
   async (other) => {
     const pds = fakePublicRepo(did);

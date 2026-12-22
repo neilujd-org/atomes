@@ -55,9 +55,10 @@ describe('grantsRetiredSharing', () => {
 });
 
 describe('grantsPublishing', () => {
-  test('the scope Atomes asks for allows publishing, and never names Loans', () => {
+  test('the scope Atomes asks for allows publishing, and never names Loans nor Reading Goals', () => {
     expect(grantsPublishing(oauthScope)).toBe(true);
     expect(oauthScope).not.toContain('loan');
+    expect(oauthScope).not.toContain('goal');
   });
 
   test('a session signed in before Profiles must sign in again to publish', () => {
