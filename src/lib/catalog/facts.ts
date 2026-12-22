@@ -14,7 +14,8 @@ export interface Facts {
   cover?: string;
   // `id` is a shared Catalog identifier (`wd:`, `inv:`, `ol:`) when the source has one.
   work?: { id: string; title?: string };
-  series?: { id?: string; title?: string; bnfId?: string };
+  // `logo`: a Wikimedia Commons file name (Inventaire, Wikidata P154; sources.ts).
+  series?: { id?: string; title?: string; bnfId?: string; logo?: string };
   // The Volumes of the Edition, in order: several for an omnibus.
   volumes?: number[];
   // The year of publication of this printing.
