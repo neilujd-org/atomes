@@ -845,6 +845,8 @@ What this instance keeps: ${privacy}`,
   'library.all-owned': 'All',
   'library.owned': 'Owned',
   'library.not-owned': 'Not owned',
+  'library.dates': 'Dates',
+  'library.undated': 'No date',
   'library.label': 'Label',
   'library.all-labels': 'All Labels',
   'library.count': (shown: number, total: number, filtered: boolean) =>
@@ -944,8 +946,9 @@ What this instance keeps: ${privacy}`,
   'stats.no-average': '–',
   'stats.undated': (reads: number, copies: number) => {
     const read = `${number(reads)} ${reads === 1 ? 'book read' : 'books read'}`;
-    const got = `${number(copies)} ${copies === 1 ? 'Copy' : 'Copies'}`;
     const both = reads > 0 && copies > 0;
+    // Books with a Copy with no day; "other" when some books read are named first (stats.ts counts each book once).
+    const got = `${number(copies)} ${both ? 'other ' : ''}${copies === 1 ? 'book owned' : 'books owned'}`;
     const named = both ? `${read} and ${got}` : reads > 0 ? read : got;
     return `${named} ${both || reads + copies > 1 ? 'have' : 'has'} no date. ${both || reads + copies > 1 ? 'They count' : 'It counts'} in the totals, not by month.`;
   },

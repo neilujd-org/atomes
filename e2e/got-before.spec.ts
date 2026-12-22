@@ -25,6 +25,6 @@ test('Already mine, then Add and mark as read: the book counts in All time, not 
 
   await page.goto('/statistics');
   await expect(page.getByRole('group', { name: 'Period' }).getByRole('button')).toHaveText(['All time']);
-  await expect(page.getByText('1 book read and 1 Copy have no date. They count in the totals, not by month.')).toBeVisible();
+  await expect(page.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeVisible();
   await islandsLoaded(page);
 });
