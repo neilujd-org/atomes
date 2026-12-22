@@ -199,6 +199,15 @@ describe('notes', () => {
     expect(releaseBody('1.2.0', '', 'x', [])).toContain('## Before you deploy\n\nNothing to do.');
   });
 
+  test('the release PR body gives the Gaffer Gates their lines, out of the GitHub Release', () => {
+    const body = releaseBody('1.2.0', 'Big release.', '## New\n\n### N', []);
+    expect(body).toMatch(/^no-test-needed: \S.*$/m);
+    const scenario = section(body, 'Hand test scenario');
+    expect(scenario).toMatch(/^1\. /);
+    expect(scenario).toContain('"Version 1.2.0"');
+    expect(releaseNotes(body)).toBe('Big release.\n\n## New\n\n### N\n');
+  });
+
   test('a body without markers fails', () => {
     expect(() => releaseNotes('plain body')).toThrow();
   });
