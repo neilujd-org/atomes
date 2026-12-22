@@ -448,6 +448,48 @@ describe('the years offered and the default period', () => {
   });
 });
 
+describe('earlier reads: each read counts in the period of its finish day (ATO-235)', () => {
+  const dune = edition('Dune', { pages: 600, authors: ['Frank Herbert'] });
+  const twice = (chosen: Status, finishedAt?: string) =>
+    status(dune, chosen, { ...(finishedAt && { finishedAt: day(finishedAt) }), earlierReads: [{ finishedAt: day('2025-06-01') }, { finishedAt: day('2026-02-01') }] });
+
+  test('a Work read three times counts three reads, each in its own year and month, with its pages each time', () => {
+    const found = stats({ readingStatuses: [twice('read', '2026-11-02')] }, [dune]);
+
+    expect(found.read).toBe(2);
+    expect(found.columns.groups.filter((group) => group.read > 0)).toEqual([
+      { at: '2026-02', read: 1, added: 0 },
+      { at: '2026-11', read: 1, added: 0 },
+    ]);
+    expect(found.pagesRead).toEqual({ pages: 1200, atLeast: false });
+    expect(found.mostRead.authors.rows).toEqual([{ name: 'Frank Herbert', value: 2 }]);
+    expect(found.years).toEqual([2026, 2025]);
+    expect(stats({ readingStatuses: [twice('read', '2026-11-02')] }, [dune], { query: { period: 'all', label: null, ownedOnly: false } }).read).toBe(3);
+  });
+
+  test('the earlier reads keep their place while the reader reads the Work again', () => {
+    const found = stats({ readingStatuses: [twice('reading')] }, [dune]);
+
+    expect([found.read, found.reading]).toEqual([1, 1]);
+  });
+
+  test('an earlier read with no day counts in All time and in no year, and its pages do not count', () => {
+    const library = { readingStatuses: [status(dune, 'read', { finishedAt: day('2026-03-01'), earlierReads: [{}] })] };
+    const allTime = stats(library, [dune], { query: { period: 'all', label: null, ownedOnly: false } });
+
+    expect([stats(library, [dune]).read, allTime.read]).toEqual([1, 2]);
+    expect(allTime.pagesRead).toEqual({ pages: 600, atLeast: false });
+  });
+
+  test('a book whose earlier read has no finish day is with no date, once, as the "No date" filter counts it', () => {
+    const library = { readingStatuses: [status(dune, 'reading', { earlierReads: [{ startedAt: day('2025-01-01') }, {}] })] };
+    const editions = new Map([[dune.isbn, dune]]);
+
+    expect(stats(library, [dune]).undated).toEqual({ reads: 1, copies: 0 });
+    expect(browse(libraryBooks({ copies: [], follows: [], loans: [], toBuy: [], ...library }, editions, []), [], { ...allBooks, undated: true }, 'fr').books).toHaveLength(1);
+  });
+});
+
 describe('Pages read (CORE-152)', () => {
   const dune = edition('Dune', { pages: 600 });
   const fondation = edition('Fondation', { pages: 250 });
@@ -605,6 +647,12 @@ describe('Reading Goal (ATO-200)', () => {
 
     expect(stats(reads, books, { goal: 24, labels, query: { period: 2026, label: 'lb1', ownedOnly: false } }).goal).toMatchObject({ books: 24, read: 1 });
     expect(stats(reads, books, { goal: 24, query: { period: 2026, label: null, ownedOnly: true } }).goal).toMatchObject({ books: 24, read: 1 });
+  });
+
+  test('a book read again in the year counts again against the goal (ATO-235)', () => {
+    const again = status(dune, 'read', { finishedAt: day('2026-11-02'), earlierReads: [{ finishedAt: day('2026-02-01') }, { finishedAt: day('2025-06-01') }] });
+
+    expect(stats({ readingStatuses: [again] }, [dune], { goal: 24 }).goal).toMatchObject({ books: 24, read: 2 });
   });
 
   test('All time shows no goal, nor does a year with none', () => {

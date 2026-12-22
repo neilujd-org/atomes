@@ -54,6 +54,15 @@ A reader who forgot to tap "Already mine" before the toast went away had no way 
 - **A clear button next to each day of the Book page** (Got on, Started on, Finished on). It empties the field and saves the record with no day.
 - **Statistics lists the Copies added in the picked month**, under the columns by month, each with a link to its Book page, so the reader finds a wrong day and corrects it there. No list by year (All time): it can hold hundreds of Copies.
 
+## Amendment 2026-12-22: Earlier Reads (ATO-235)
+
+A reader who reads a book again lost the days of the read before. Decision of the owner, 2026-12-22: **re-reads come into scope**. "A record per read-through" stays rejected: a Work keeps one Reading Status, keyed by its Work (ADR 0010).
+
+- **Earlier Reads in the Reading Status.** An optional list, `earlierReads`, holds the finished reads before the current one, each with its start and finish days when known. The current read keeps `startedAt` and `finishedAt`. No new collection, no new permission.
+- **Read again.** The Book page shows "Read again" when the status is *read*. It moves the current read to the list and starts a new one: status *reading*, start day today. Its toast has Undo. Only a finished read becomes an Earlier Read.
+- **The status control keeps its rules** and never touches the list, *unread* included. Only the reader's remove takes an Earlier Read out. The reader corrects its days on the Book page; a finish day before the start day is refused, as on the current read.
+- **Statistics.** Each Earlier Read counts as one book read, and its pages count again, in the period of its finish day, whatever the current status is. An Earlier Read with no day counts in All time and in no year, and its pages do not count. The "No date" filter of the Library includes a book with an Earlier Read with no finish day, so the reader can add it.
+
 ## Amendment 2026-12-22: a Reading Goal for the year (ATO-200)
 
 A reader wants to set how many books they will read in a year, and see where they stand. Decisions of the owner (ATO-200 triage) and of the build:
@@ -65,4 +74,3 @@ A reader wants to set how many books they will read in a year, and see where the
 - **Reached:** read ≥ goal says "Goal reached" with no plan line, and the bar stops at full. A past year says "Goal reached: 30 of 24" or "12 of 24".
 - **No goal:** one quiet "Set a Reading Goal" button, not an empty block.
 - Rejected: rounding the difference instead of the books due, which puts a reader one book behind for a fraction of a book.
-

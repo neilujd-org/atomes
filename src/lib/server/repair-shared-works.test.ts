@@ -66,6 +66,21 @@ describe('the repair of one reader', () => {
     expect(repair.deletes).toEqual([{ collection: readingStatusCollection, rkey: dropped }]);
   });
 
+  // ATO-235, ADR 0022 amendment 2026-12-22: the older record's reads are not lost.
+  test('when two Reading Statuses meet, the newer stays and the reads of the older join it', () => {
+    const there = `isbn:${volume2}`;
+    const older = { ...status(dropped, volume2), finishedAt: '2026-05-01T00:00:00.000Z', earlierReads: [{ finishedAt: '2024-01-01T00:00:00.000Z' }] };
+    const newer = { ...status(there, volume2, '2026-11-14T10:00:00.000Z'), status: 'reading' };
+
+    const kept = planRepair(reader({ readingStatuses: [{ rkey: there, value: newer }, { rkey: dropped, value: older }] }), droppedWorks, workOf);
+    const moved = planRepair(reader({ readingStatuses: [{ rkey: dropped, value: { ...newer, work: dropped } }, { rkey: there, value: { ...older, work: there, updatedAt: '2026-11-01T10:00:00.000Z' } }] }), droppedWorks, workOf);
+
+    const joined = [{ finishedAt: '2024-01-01T00:00:00.000Z' }, { finishedAt: '2026-05-01T00:00:00.000Z' }];
+    expect(kept.puts).toEqual([{ collection: readingStatusCollection, rkey: there, value: { ...newer, earlierReads: joined } }]);
+    expect(moved.puts).toEqual([{ collection: readingStatusCollection, rkey: there, value: { ...newer, work: there, earlierReads: joined } }]);
+    expect(kept.deletes).toEqual([{ collection: readingStatusCollection, rkey: dropped }]);
+  });
+
   test("a Copy's dropped Work becomes the Work of the Copy's Edition; its other Works stay", () => {
     const repair = planRepair(
       reader({ copies: [{ rkey: '3l2copy', value: copy(volume3, [dropped]) }, { rkey: '3l2other', value: copy(volume1, [kept]) }] }),

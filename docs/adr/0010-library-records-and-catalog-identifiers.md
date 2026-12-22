@@ -268,6 +268,10 @@ Decisions of the owner, 2026-12-02:
 - Rejected: one Work per Series, Volume number and book size in the Catalog. It has the same problem, and it would change the data of every reader for the choice of one.
 - Rejected: a flag on the Copy record. A Copy does not know its Series or the line the reader follows; the follow record does.
 
+## Amendment 2026-12-22: `earlierReads` on the Reading Status (ATO-235)
+
+`app.atomes.readingStatus` gets one optional field, `earlierReads`: a list of at most 100 `#read` objects, each with an optional `startedAt` and `finishedAt` (datetime, a calendar day as for the current read). It holds the Earlier Reads of the Work (ADR 0019, amendment 2026-12-22). The change is backward compatible: a record with no list is valid, and an older app that does not know the field keeps the record as it is. The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).
+
 ## Amendment 2026-12-22: the Reading Goal of a year (ATO-200)
 
 Statistics (ADR 0019) show a reader's count of books read in a year against a goal they set. Decisions of the owner (ATO-200 triage):
@@ -277,4 +281,3 @@ Statistics (ADR 0019) show a reader's count of books read in a year against a go
 - **Import (ADR 0022):** the same year in both keeps the newer record, by `updatedAt`, as for every record keyed by its meaning.
 - **A goal in books only.** A goal in pages is out of scope.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
-

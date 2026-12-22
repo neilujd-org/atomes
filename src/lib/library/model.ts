@@ -10,6 +10,7 @@ import { dayOf, storedDay } from './day.ts';
 import type { Follow } from './follow';
 import type { Loan } from './loan';
 import type { ReadingStatus } from './reading-status';
+import { earlierReadsOf, latestFirst, withEarlierReads, type Read } from './reads.ts';
 import { knownStatus, type Status } from './statuses.ts';
 import type { Saved } from './records';
 import type { ToBuy } from './to-buy';
@@ -44,6 +45,9 @@ export interface BookPage {
   // Calendar days (day.ts); undefined on a record saved with none.
   startedAt: string | undefined;
   finishedAt: string | undefined;
+  // The earlier reads of a reader who read the Work again (ATO-235), the
+  // latest first; `at` is the place of the read in the record.
+  earlierReads: { at: number; startedAt: string | undefined; finishedAt: string | undefined }[];
   copies: BookCopy[];
 }
 
@@ -136,6 +140,7 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
     status: readingStatus?.status ?? 'unread',
     startedAt: readingStatus?.startedAt,
     finishedAt: readingStatus?.finishedAt,
+    earlierReads: latestFirst(readingStatus ? earlierReadsOf(readingStatus) : []).map(({ at, startedAt, finishedAt }) => ({ at, startedAt, finishedAt })),
     copies: copies.map(({ rkey, value }) => {
       const loans = loansOf(rkey, library);
       const open = loans.find(({ value: loan }) => loan.returnedAt === undefined);
@@ -224,14 +229,26 @@ export function statusChange(
   const current = currentReadingStatus(work, library);
   if ((current?.status ?? 'unread') === chosen) return undefined;
   const { startedAt, finishedAt } = dated ? datedDays(chosen, current?.startedAt, dayOf(now)) : { ...current };
-  return {
-    work,
-    isbn: current?.isbn ?? isbn,
-    status: chosen,
-    ...(startedAt && { startedAt }),
-    ...(finishedAt && { finishedAt }),
-    updatedAt: now.toISOString(),
-  };
+  // The earlier reads stay through every change (ATO-235): only the reader's remove takes one out.
+  return withEarlierReads(
+    {
+      work,
+      isbn: current?.isbn ?? isbn,
+      status: chosen,
+      ...(startedAt && { startedAt }),
+      ...(finishedAt && { finishedAt }),
+      updatedAt: now.toISOString(),
+    },
+    current ? earlierReadsOf(current) : [],
+  );
+}
+
+// "Read again" on the Book page, for a Work read (ATO-235): a new read starts
+// today, and the read before joins the earlier reads with its days.
+export function readAgain(current: ReadingStatus, now: Date): ReadingStatus {
+  const { startedAt, finishedAt, ...rest } = current;
+  const before: Read = { ...(startedAt && { startedAt }), ...(finishedAt && { finishedAt }) };
+  return withEarlierReads({ ...rest, status: 'reading', startedAt: dayOf(now), updatedAt: now.toISOString() }, [...earlierReadsOf(current), before]);
 }
 
 function datedDays(chosen: Status, startedAt: string | undefined, today: string): Pick<ReadingStatus, 'startedAt' | 'finishedAt'> {
@@ -257,12 +274,34 @@ export function dayCorrection(
   typed: string,
   now: Date,
 ): ReadingStatus | { problem: 'finished-before-started' } {
-  const next: ReadingStatus = { ...current, updatedAt: now.toISOString() };
+  return correctedDays({ ...current, updatedAt: now.toISOString() }, field, typed);
+}
+
+function correctedDays<T extends Read>(read: T, field: keyof Read, typed: string): T | { problem: 'finished-before-started' } {
+  const next = { ...read };
   const stored = storedDay(typed);
   if (stored) next[field] = stored;
   else delete next[field];
   if (next.startedAt && next.finishedAt && next.finishedAt < next.startedAt) return { problem: 'finished-before-started' };
   return next;
+}
+
+// The Reading Status with one earlier read corrected or removed by the reader
+// on the Book page (ATO-235). `at`: the place of the read in the record.
+export function earlierReadChange(
+  current: ReadingStatus,
+  at: number,
+  change: { field: keyof Read; typed: string } | 'remove',
+  now: Date,
+): ReadingStatus | { problem: 'finished-before-started' } {
+  const reads = earlierReadsOf(current);
+  if (change === 'remove') reads.splice(at, 1);
+  else {
+    const read = correctedDays(reads[at] ?? {}, change.field, change.typed);
+    if ('problem' in read) return read;
+    reads[at] = read;
+  }
+  return withEarlierReads({ ...current, updatedAt: now.toISOString() }, reads);
 }
 
 export function currentStatus(work: string, library: Library): Status {
