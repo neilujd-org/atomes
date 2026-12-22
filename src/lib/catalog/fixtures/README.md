@@ -106,6 +106,7 @@ bun scripts/record-catalog-answers.ts 9782505009566
 | 9782505009566 | Naruto 50, publisher "Kana", 2010: BnF Series record 38914962, as Volume 1 |
 | `bnf-search-fe6c8f77dbc7-*.xml` (4 pages) | BnF search `bib.title all "Naruto" and bib.publisher any "dargaud benelux kana"`: 187 records. Volumes 1 to 22 as "Dargaud Bénélux-Kana", 23 to 72 as "Kana" (no Volume 20), the 22 cm Hokage edition, Boruto, Konoha shinden, novels |
 | `inventaire-batch-02b8557b771b.json`, `inventaire-batch-4644dffc1872.json` | Inventaire, the Works of the listed Volumes |
+| `wikimedia-314807d06d25.png` | The Series logo (ATO-60): `Naruto logo.svg` (Wikidata P154 of `wd:Q26971382`) as the 330 px PNG of `upload.wikimedia.org`, downloaded by hand on 2026-12-22 (the record script does not fetch pictures). The file is `wikimedia-` and the first 12 hex digits of the SHA-256 of the URL path (`recorded.fake.ts`) |
 
 Dragon Ball, Glénat, 18 cm, 1993 edition (BnF Series record 34338439), for one Work per Volume number (ADR 0010 amendment 2026-11-14, CORE-92), recorded on 2026-11-14:
 

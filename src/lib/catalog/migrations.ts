@@ -351,6 +351,16 @@ const watchReports: Step = (db) => {
   for (const name of ['confirmed', 'expired']) if (!columns.has(name)) db.exec(`alter table watch_run add column ${name} integer`);
 };
 
+// Series logos (ATO-60): the Wikimedia file name of a Series logo, and each
+// logo PNG fetched, by its URL. A Series stored before gets its logo when one
+// of its Editions is fetched again (`editionTtlMs`, catalog.ts): no row
+// expires here (CORE-281).
+const seriesLogos: Step = (db) => {
+  const columns = db.prepare('pragma table_info(series)').all() as { name: string }[];
+  if (!columns.some(({ name }) => name === 'logo')) db.exec('alter table series add column logo text');
+  db.exec('create table if not exists series_logo (url text primary key, bytes blob not null)');
+};
+
 // Joint imprints, one record per ISBN, and Editions with no BnF Series record
 // that are another edition (ADR 0010, amendment 2026-12-02): the Editions of a
 // Series of several Edition Lines are fetched again on their next lookup
@@ -390,4 +400,5 @@ export const catalogSteps = (accounts: DidAccounts): readonly Step[] => [
   releaseReports,
   watchPushes,
   watchReports,
+  seriesLogos,
 ];
