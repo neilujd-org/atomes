@@ -3,7 +3,7 @@ import { allBooks } from './browse';
 import { savedLibraryState, undatedLibraryHref, type LibraryState } from './library-state';
 
 const kept: LibraryState = {
-  query: { text: 'one', searchIn: 'title', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: 'sci-fi', owned: false, undated: true, catalogKnows: true },
+  query: { text: 'one', searchIn: 'title', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: 'sci-fi', owned: false, undated: true, catalogKnows: true, rating: 4 },
   flow: { to: 11, works: 'wd:Q1 wd:Q2' },
   scroll: { page: 640, panel: 0 },
   window: { key: 'grid 3 24,24,5', width: 358, columns: 3, heights: [1880.5, 1880.5, 470] },
@@ -22,18 +22,28 @@ describe('savedLibraryState', () => {
 
   test('a part of the wrong type falls back to its default, the others stay', () => {
     const saved = {
-      query: { ...kept.query, searchIn: 'isbn', status: 'lost', author: 12, sort: null, owned: 'no', undated: 'yes', catalogKnows: 1, extra: 'x' },
+      query: { ...kept.query, searchIn: 'isbn', status: 'lost', author: 12, sort: null, owned: 'no', undated: 'yes', catalogKnows: 1, rating: 6, extra: 'x' },
       flow: { to: -1, works: 'wd:Q1' },
       scroll: { page: Number.NaN, panel: 'top' },
       window: { ...kept.window, heights: [1880.5, -1] },
     };
 
     expect(savedLibraryState(saved)).toEqual({
-      query: { ...kept.query, searchIn: 'all', status: null, author: null, sort: 'title', owned: null, undated: false, catalogKnows: false },
+      query: { ...kept.query, searchIn: 'all', status: null, author: null, sort: 'title', owned: null, undated: false, catalogKnows: false, rating: null },
       flow: undefined,
       scroll: { page: 0, panel: 0 },
       window: undefined,
     });
+  });
+
+  test('the rating filter: a minimum or "No rating"; anything else, or a state saved before it (ATO-239), is none', () => {
+    const rating = (value: unknown) => savedLibraryState({ ...kept, query: { ...kept.query, rating: value } }).query.rating;
+    const before: Record<string, unknown> = { ...kept.query };
+    delete before.rating;
+
+    expect([rating(5), rating(1), rating('none')]).toEqual([5, 1, 'none']);
+    expect([rating(0), rating(4.5), rating('5'), rating(null)]).toEqual([null, null, null, null]);
+    expect(savedLibraryState({ ...kept, query: before }).query).toEqual({ ...kept.query, rating: null });
   });
 
   test('chunk heights with a part of the wrong type: none, so the Library guesses them', () => {

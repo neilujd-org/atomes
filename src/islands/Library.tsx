@@ -388,6 +388,20 @@ function Controls({ query, found, change }: ControlsProps) {
           ))}
         </div>
       )}
+      {/* My rating (ATO-239): a minimum of whole stars, or the books read with no rating. With no rated book the other filters leave, no row, as "No date". */}
+      {(found.ratings.some(({ rating, count }) => rating === 1 && count > 0) || query.rating !== null) && (
+        <div class="library-chips" role="group" aria-label={t('library.rating')}>
+          {found.ratings.map(({ rating, count }) => (
+            <Chip
+              key={String(rating)}
+              name={rating === null ? t('library.any-rating') : rating === 'none' ? t('library.no-rating') : t('library.rating-at-least', rating)}
+              count={shown(count)}
+              pressed={query.rating === rating}
+              onClick={() => change({ rating })}
+            />
+          ))}
+        </div>
+      )}
       {/* "No date" (ATO-144): its count shows even with no filter on, as it is not the Library itself; with none to date, no row. */}
       {(found.undated > 0 || query.undated) && (
         <div class="library-chips" role="group" aria-label={t('library.dates')}>
@@ -409,7 +423,7 @@ function Controls({ query, found, change }: ControlsProps) {
 // `show`: its button, which says how many books or Series show.
 function Sheet({ query, found, change, show }: ControlsProps & { show: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated, query.catalogKnows].filter(Boolean).length;
+  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated, query.catalogKnows, query.rating !== null].filter(Boolean).length;
   return (
     <>
       {/* An icon, as the other buttons of the row; the badge counts the filters on. */}

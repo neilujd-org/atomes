@@ -6,6 +6,7 @@ import type { en } from './en.ts';
 
 // A count in a sentence, as the language writes it (Intl).
 const number = (value: number) => new Intl.NumberFormat('fr').format(value);
+const tenths = (value: number) => new Intl.NumberFormat('fr', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
 
 export const fr: typeof en = {
   // Frame (AppShell, ConnectionStatus, toasts)
@@ -880,6 +881,10 @@ Ce que cette instance garde : ${privacy}`,
   'library.undated': 'Sans date',
   'library.catalog': 'Catalogue',
   'library.catalog-knows': 'Connus du catalogue',
+  'library.rating': 'Ma note',
+  'library.any-rating': 'Toutes les notes',
+  'library.rating-at-least': (stars) => (stars === 5 ? '5 étoiles' : `${number(stars)}+ ${stars === 1 ? 'étoile' : 'étoiles'}`),
+  'library.no-rating': 'Sans note',
   'library.label': 'Étiquette',
   'library.all-labels': 'Toutes les étiquettes',
   'library.count': (shown, total, filtered) =>
@@ -983,6 +988,11 @@ Ce que cette instance garde : ${privacy}`,
     return `${named} ${many ? 'n’ont' : 'n’a'} pas de date. ${many ? 'Ils comptent' : 'Il compte'} dans les totaux, pas par mois.`;
   },
   'stats.add-dates': 'Ajouter des dates',
+  'stats.ratings': 'Mes notes',
+  'stats.rating': 'Note',
+  'stats.rating-stars': (stars) => `${number(stars)} ${stars < 2 ? 'étoile' : 'étoiles'}`,
+  'stats.ratings-average': (average) => `${tenths(average)} sur 5 en moyenne`,
+  'stats.unrated': (count) => `${number(count)} ${count > 1 ? 'livres lus n’ont' : 'livre lu n’a'} pas de note.`,
   'stats.goal.set': 'Fixer un objectif de lecture',
   'stats.goal.title': (books: number) => `Objectif : ${number(books)} ${books > 1 ? 'livres' : 'livre'}`,
   'stats.goal.change': 'Modifier',

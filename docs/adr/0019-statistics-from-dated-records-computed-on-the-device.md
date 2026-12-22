@@ -74,3 +74,13 @@ A reader wants to set how many books they will read in a year, and see where the
 - **Reached:** read ≥ goal says "Goal reached" with no plan line, and the bar stops at full. A past year says "Goal reached: 30 of 24" or "12 of 24".
 - **No goal:** one quiet "Set a Reading Goal" button, not an empty block.
 - Rejected: rounding the difference instead of the books due, which puts a reader one book behind for a fraction of a book.
+
+## Amendment 2026-12-22: Ratings in the Library and in Statistics (ATO-239)
+
+A reader rates a Work (ATO-234) and wants to find the books they rated high, the books they still have to rate, and how they rate. Decisions of the owner, 2026-12-22, and of the build:
+
+- **Whole stars.** A Rating is in half stars (1 to 10). Both places below group it by whole star, rounded down: 4 and 4.5 stars are in "4". A half star alone is in "1".
+- **Library filter: a minimum.** A chip row "My rating": Any rating, 5 stars, 4+, 3+, 2+, 1+ star, No rating, with their counts while a search or filter is on, as the other chip rows. "1+ star" is every rated book. "No rating" is a book read (now, or in an Earlier Read) with no Rating: a book to rate. A book not yet read with no Rating is in neither. The row shows when a rated book is in what the other filters leave, or when the filter is on. Clear all removes it. The device keeps it with the rest of the Library state; a state saved before has none. The URL never holds it.
+- **Statistics: a "My ratings" part.** The average Rating, in stars with one decimal in the language format ("4.3 out of 5", "4,3 sur 5"), one bar per whole star from 5 to 1 (all five, even at 0), and the number of books read with no Rating. The books are the Works finished in the period: a Work read twice in a year counts once in that year, a Work read in 2025 and in 2026 counts once in each, and once in All time. A read with no finish day counts in All time only. The Label filter and "Owned only" apply. With no rated Work, no average and no bars: only the line of books with no Rating, or nothing when no book was read. The Ratings need no Catalog fact.
+- **Only on the reader's own Statistics screen.** A Profile keeps its six numbers; the share picture and the Home card do not change. The Ratings never leave the device in a new place.
+- Rejected: an exact rating filter and a range (the owner's choice: a minimum answers "my best books"); counting a Work once per read in the bars (a book read again is not rated again).

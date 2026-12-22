@@ -6,6 +6,7 @@ type TileState = 'read' | 'owned' | 'missing' | 'read-not-owned';
 
 // A count in a sentence, as the language writes it (Intl).
 const number = (value: number) => new Intl.NumberFormat('en').format(value);
+const tenths = (value: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
 
 export const en = {
   // Frame (AppShell, ConnectionStatus, toasts)
@@ -894,6 +895,11 @@ What this instance keeps: ${privacy}`,
   'library.undated': 'No date',
   'library.catalog': 'Catalog',
   'library.catalog-knows': 'Catalog knows',
+  // The rating filter (ATO-239): a minimum of whole stars, or the books read with no rating.
+  'library.rating': 'My rating',
+  'library.any-rating': 'Any rating',
+  'library.rating-at-least': (stars: number) => (stars === 5 ? '5 stars' : `${number(stars)}+ ${stars === 1 ? 'star' : 'stars'}`),
+  'library.no-rating': 'No rating',
   'library.label': 'Label',
   'library.all-labels': 'All Labels',
   'library.count': (shown: number, total: number, filtered: boolean) =>
@@ -1000,6 +1006,12 @@ What this instance keeps: ${privacy}`,
     return `${named} ${both || reads + copies > 1 ? 'have' : 'has'} no date. ${both || reads + copies > 1 ? 'They count' : 'It counts'} in the totals, not by month.`;
   },
   'stats.add-dates': 'Add dates',
+  // The ratings of the books read in the period (ATO-239).
+  'stats.ratings': 'My ratings',
+  'stats.rating': 'Rating',
+  'stats.rating-stars': (stars: number) => `${number(stars)} ${stars === 1 ? 'star' : 'stars'}`,
+  'stats.ratings-average': (average: number) => `${tenths(average)} out of 5 on average`,
+  'stats.unrated': (count: number) => `${number(count)} ${count === 1 ? 'book read has' : 'books read have'} no rating.`,
   'stats.goal.set': 'Set a Reading Goal',
   'stats.goal.title': (books: number) => `Goal: ${number(books)} ${books === 1 ? 'book' : 'books'}`,
   'stats.goal.change': 'Change',

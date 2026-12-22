@@ -86,6 +86,14 @@ describe('the Profile page content', () => {
     expect(Object.keys(alone)).toEqual(['statistics']);
   });
 
+  // ATO-239: the average and the bars of the ratings show only on the reader's own Statistics.
+  test('Statistics keep their six numbers: no rating, even with the ratings part on', () => {
+    const rated: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, rating: 7 } }] };
+    const shown = profileView(rated, partsOn('statistics', 'statuses'), editions, 'en', new Date('2026-12-01T12:00:00Z'));
+
+    expect(Object.keys(shown.statistics ?? {}).sort()).toEqual(['added', 'followed', 'lentNow', 'ownedCopies', 'read', 'reading']);
+  });
+
   test('a Hidden Work is in no number', () => {
     const hidden = withoutHidden(library, { works: ['wd:Q1'], series: [], labels: [] }, [], editions);
 
