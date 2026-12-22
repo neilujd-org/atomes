@@ -18,10 +18,11 @@ const repairs = repairSharedWorks(dir, { dryRun });
 
 console.log(dryRun ? 'Dry run: nothing is written.' : 'Repaired.');
 if (repairs.length === 0) console.log('No reader record names a dropped Work.');
-for (const { account, counts, labels } of repairs) {
+for (const { account, counts, labels, notesLeft } of repairs) {
   console.log(
     `Account ${account}: ${counts.readingStatuses} Reading Statuses moved, ${counts.copies} Copies changed, ` +
-      `${counts.labels} Labels listed`,
+      `${counts.labels} Labels listed, ${counts.notes} Private Notes moved`,
   );
   for (const label of labels) console.log(`  Label ${label.rkey} "${label.name}": ${label.works.join(', ')}`);
+  for (const rkey of notesLeft) console.log(`  Private Note on ${rkey}: too long to join the note of its new Work, left in place`);
 }

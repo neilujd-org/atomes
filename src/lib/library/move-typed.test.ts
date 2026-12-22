@@ -6,6 +6,7 @@ import { labelCollection, type Label } from './label';
 import { libraryBooks } from './browse';
 import { bookPage, type Library } from './model';
 import { memorySpace } from './memory-space.fake';
+import { noteCollection, type Note } from './note';
 import { catalogWorkOf, planMove, saveMove } from './move-typed';
 import { readingStatusCollection, type ReadingStatus } from './reading-status';
 import type { Saved } from './records';
@@ -151,6 +152,40 @@ describe('the move of a typed book to its Catalog Work', () => {
     const halfway = library({ copies: [copy('3m2a', { works: [catalogWork] })], readingStatuses: [status(typedWork), { rkey: catalogWork, value: moved }] });
 
     expect(planMove(typedWork, catalogWork, halfway, [])).toEqual({ readingStatus: undefined, copies: [], labels: [], deleteStatus: true });
+  });
+});
+
+// ATO-238: the Private Note follows the typed book, and no text is lost.
+describe('the Private Note of a typed book', () => {
+  const note = (work: string, text: string, updatedAt = '2026-11-06T10:00:00.000Z'): Saved<Note> => ({
+    rkey: work,
+    value: { work, isbn, text, createdAt: '2026-11-05T10:00:00.000Z', updatedAt },
+  });
+
+  test('moves to the Catalog Work, and the one on `isbn:` is deleted last', async () => {
+    const plan = planMove(typedWork, catalogWork, library(), [], [note(typedWork, 'Mine')]);
+    expect(plan.note).toEqual({ put: note(catalogWork, 'Mine').value });
+
+    const { space, stored } = memorySpace();
+    await space.put(noteCollection, typedWork, { $type: noteCollection, ...note(typedWork, 'Mine').value });
+    await saveMove(space, typedWork, plan);
+    expect(stored(noteCollection)).toEqual([{ rkey: catalogWork, value: { $type: noteCollection, ...note(catalogWork, 'Mine').value } }]);
+  });
+
+  test('joins a note already on the Catalog Work, with the newer date; a second run changes nothing', () => {
+    const there = note(catalogWork, 'There', '2026-11-04T10:00:00.000Z');
+    const plan = planMove(typedWork, catalogWork, library(), [], [note(typedWork, 'Typed'), there]);
+    expect(plan.note).toEqual({ put: { ...there.value, text: 'There\n\nTyped', updatedAt: '2026-11-06T10:00:00.000Z' } });
+
+    // Stopped before the delete: the next tap deletes only.
+    const halfway = [note(typedWork, 'Typed'), note(catalogWork, 'There\n\nTyped')];
+    expect(planMove(typedWork, catalogWork, library(), [], halfway).note).toEqual({});
+    expect(planMove(typedWork, catalogWork, library(), [], [note(catalogWork, 'There\n\nTyped')]).note).toBeUndefined();
+  });
+
+  test('two notes over 10,000 characters together stay apart: the typed one is not deleted', () => {
+    const plan = planMove(typedWork, catalogWork, library(), [], [note(typedWork, 'x'.repeat(6000)), note(catalogWork, 'y'.repeat(6000))]);
+    expect(plan.note).toBeUndefined();
   });
 });
 

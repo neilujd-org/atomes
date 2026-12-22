@@ -64,8 +64,10 @@ function inactiveAccounts(): void {
 }
 
 // Counts and record keys only: no Label name, no reader text in the log.
-function repairLine({ account, counts, labels }: Repair): string {
-  const parts = [`${counts.readingStatuses} Reading Statuses moved`, `${counts.copies} Copies changed`];
+function repairLine({ account, counts, labels, notesLeft }: Repair): string {
+  const parts = [`${counts.readingStatuses} Reading Statuses moved`, `${counts.copies} Copies changed`, `${counts.notes} Private Notes moved`];
   if (labels.length > 0) parts.push(`Labels to check: ${labels.map((label) => label.rkey).join(', ')}`);
+  // Record keys only, never a note text.
+  if (notesLeft.length > 0) parts.push(`Private Notes too long to join, left on: ${notesLeft.join(', ')}`);
   return `Repair of shared Works, Account ${account}: ${parts.join('; ')}`;
 }

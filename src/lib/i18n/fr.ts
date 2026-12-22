@@ -433,6 +433,7 @@ Ce que cette instance garde : ${privacy}`,
   'import.kind.follow': 'Série suivie',
   'import.kind.toBuy': 'À acheter',
   'import.kind.goal': 'Objectif de lecture',
+  'import.kind.note': 'Commentaire privé',
   'import.kind.hidden': 'Masqué',
   'import.kind.profile': 'Profil',
   'import.kind.other': 'Autre',
@@ -683,6 +684,13 @@ Ce que cette instance garde : ${privacy}`,
   'labels.series-title': 'Étiquettes de la série',
   'labels.series-remove': (name) => `Retirer l’étiquette ${name} de cette série`,
   'labels.series-new': 'Nouvelle étiquette pour la série',
+  'note.title': 'Mon commentaire',
+  'note.private': 'Commentaire privé : vous seul pouvez le lire.',
+  'note.write': 'Écrire un commentaire',
+  'note.change': 'Modifier',
+  'note.remove': 'Supprimer',
+  'note.save': 'Enregistrer',
+  'note.too-long': (over) => `10 000 caractères au plus : retirez-en ${over}.`,
   'labels.series-applies': 'Une étiquette sur la série va sur chaque tome, aussi ceux que vous ajouterez.',
 
   // Series Onboarding
@@ -1086,7 +1094,7 @@ Ce que cette instance garde : ${privacy}`,
     `Cette instance est gérée par ${operator}. L’opérateur est responsable du traitement des données que l’instance garde. Contact : ${contact}.`,
   'privacy.stores-heading': 'Ce que l’instance garde',
   'privacy.stores':
-    'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, étiquettes, séries suivies et liste À acheter. Votre profil : son nom affiché, son audience, ses lecteurs autorisés, ses éléments masqués et le réglage de la vérification cadeau. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
+    'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, commentaires privés, étiquettes, séries suivies et liste À acheter. Votre profil : son nom affiché, son audience, ses lecteurs autorisés, ses éléments masqués et le réglage de la vérification cadeau. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
   // ATO-34.
   'privacy.stores-photos':
     'Vos photos de couverture : une photo que vous ajoutez comme couverture d’un livre pour lequel le catalogue n’en a pas. Elle reste sur cette instance avec votre bibliothèque, et vous seul la voyez : jamais sur votre profil, jamais sur votre PDS. Elle est dans votre export, et elle est supprimée avec son dernier exemplaire et avec votre compte.',
@@ -1097,7 +1105,7 @@ Ce que cette instance garde : ${privacy}`,
     'Aucun mot de passe : vous vous connectez avec un code de connexion ou votre compte AT Protocol. L’instance n’écrit jamais vos enregistrements dans ses journaux. Le catalogue n’apprend que les ISBN que vous cherchez, jamais qui les cherche.',
   'privacy.readers-heading': 'Qui peut le lire',
   'privacy.readers':
-    'Vous, et l’opérateur de cette instance, qui peut lire toutes les bibliothèques qu’elle garde. Un administrateur voit ce que dit la partie suivante, et aucune bibliothèque. Personne d’autre, sauf ce que montre votre profil. Pour garder votre bibliothèque hors de portée de tout opérateur, hébergez votre propre instance.',
+    'Vous, et l’opérateur de cette instance, qui peut lire toutes les bibliothèques qu’elle garde, commentaires privés compris. Un administrateur voit ce que dit la partie suivante, et aucune bibliothèque. Personne d’autre, sauf ce que montre votre profil. Pour garder votre bibliothèque hors de portée de tout opérateur, hébergez votre propre instance.',
   'privacy.admins-heading': 'Ce qu’un administrateur voit et fait',
   'privacy.admins':
     'Un administrateur est un compte qui a le rôle qui ouvre l’administration de cette instance. L’opérateur donne le rôle au premier administrateur ; un administrateur peut le donner à un autre compte. Un administrateur crée des invitations, ajoute un compte pour une adresse e-mail, et supprime un compte : la même suppression que « Supprimer mon compte ». Une personne qu’un administrateur ajoute reçoit un e-mail qui le dit, et peut demander la suppression à l’opérateur.',
@@ -1130,7 +1138,7 @@ Ce que cette instance garde : ${privacy}`,
   // ATO-186 (ADR 0022) : profils, vérification cadeau, e-mail au lecteur autorisé et profil public sur le PDS. Brouillon, à approuver par le propriétaire avant la fusion.
   'privacy.profile-heading': 'Votre profil',
   'privacy.profile':
-    'Votre profil est ce que les autres voient de vous : un nom affiché (1 à 40 caractères), un lien aléatoire, et les parties de votre bibliothèque que vous lui laissez montrer : possédés, statuts de lecture, À acheter, prêts, séries suivies et statistiques, avec leurs dates. Un prêt n’indique jamais qui a le livre. Les noms de vos étiquettes et les œuvres que vous masquez ne s’affichent jamais. Votre adresse e-mail ne s’affiche jamais. Il commence privé : seuls vous et vos lecteurs autorisés le voient. Partagé laisse tout lecteur de cette instance le voir, et Public laisse toute personne qui a le lien le voir, sans compte. Ce qu’il montre est identique pour toutes les audiences. Quand votre profil est public, d’autres peuvent le copier : le repasser en privé ne supprime pas ces copies.',
+    'Votre profil est ce que les autres voient de vous : un nom affiché (1 à 40 caractères), un lien aléatoire, et les parties de votre bibliothèque que vous lui laissez montrer : possédés, statuts de lecture, À acheter, prêts, séries suivies et statistiques, avec leurs dates. Un prêt n’indique jamais qui a le livre. Les noms de vos étiquettes, vos commentaires privés et les œuvres que vous masquez ne s’affichent jamais. Votre adresse e-mail ne s’affiche jamais. Il commence privé : seuls vous et vos lecteurs autorisés le voient. Partagé laisse tout lecteur de cette instance le voir, et Public laisse toute personne qui a le lien le voir, sans compte. Ce qu’il montre est identique pour toutes les audiences. Quand votre profil est public, d’autres peuvent le copier : le repasser en privé ne supprime pas ces copies.',
   'privacy.profile-guests':
     'Un lecteur de cette instance peut demander à devenir lecteur autorisé de votre profil privé. Vous l’acceptez, l’ignorez ou le bloquez, et vous pouvez retirer un lecteur autorisé à tout moment. Quand vous l’acceptez, il reçoit un e-mail, si son compte a une adresse e-mail, et peut le désactiver dans Réglages.',
   'privacy.profile-gift-check':

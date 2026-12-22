@@ -6,6 +6,7 @@ import { followCollection } from './follow';
 import { goalCollection } from './goal';
 import { labelCollection } from './label';
 import { loanCollection } from './loan';
+import { noteCollection } from './note';
 import { lexicons } from './records';
 import { profileCollection, profileLexicons, publishedProfile } from './profile-record';
 import { allPartsOff } from './visible';
@@ -28,7 +29,7 @@ test('every lexicon file is a valid lexicon whose id matches its path', async ()
 });
 
 // The server accepts these types only.
-const libraryTypes = [copyCollection, followCollection, goalCollection, labelCollection, loanCollection, readingStatusCollection, toBuyCollection].sort();
+const libraryTypes = [copyCollection, followCollection, goalCollection, labelCollection, loanCollection, noteCollection, readingStatusCollection, toBuyCollection].sort();
 
 test('the loaded lexicons are exactly the Library record types', async () => {
   const docs = (await lexiconFiles()).map(({ doc }) => doc).filter((doc) => doc.id !== profileCollection);

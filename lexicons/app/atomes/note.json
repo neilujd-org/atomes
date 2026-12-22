@@ -1,0 +1,37 @@
+{
+  "lexicon": 1,
+  "id": "app.atomes.note",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "The Private Note of a Work: a plain text that only the reader can read. One per Work: the record key is the Work's Catalog identifier. Exists with or without a Copy or a Reading Status. Never Shared.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["work", "isbn", "text", "createdAt", "updatedAt"],
+        "properties": {
+          "work": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Catalog identifier of the Work; equals the record key. 'isbn:<isbn13>' when the Catalog does not know the Work."
+          },
+          "isbn": {
+            "type": "string",
+            "minLength": 13,
+            "maxLength": 13,
+            "description": "ISBN-13 of an Edition of the Work, so the note can follow the Work when the Catalog gives the Edition another one."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400000,
+            "maxGraphemes": 10000,
+            "description": "The note: plain text with line breaks, no formatting. At most 10,000 characters as the reader sees them."
+          },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

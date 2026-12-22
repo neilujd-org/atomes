@@ -14,26 +14,31 @@
 //   the one that stays (src/lib/library/reads.ts, ATO-235);
 // - a Copy's dropped Work becomes the Work of the Copy's Edition, the same way;
 // - a Label is listed, not changed: a dropped Work stands for many Editions;
+// - a Private Note moves as a Reading Status does (ATO-238); when a note is
+//   already there, the two texts join (note-join.ts). Two texts over the
+//   limit together do not join: the moving note stays where it is, listed;
 //
 // Writes go through the Library store, so devices learn them at their next
 // sync. A published Public Profile follows at the next record change
 // (publishing.ts). Runs again with no change. Node runs it in the Docker image with type
-// stripping alone: no import outside `node:`, `./library-store.ts` and `../library/reads.ts` (type imports are erased).
+// stripping alone: no import outside `node:`, `./library-store.ts`, `../library/reads.ts` and `../library/note-join.ts` (type imports are erased).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AccountId } from './accounts.ts';
+import { joinNoteTexts } from '../library/note-join.ts';
 import { joinReadingStatuses } from '../library/reads.ts';
 import { createLibraryStore, type StoredRecord } from './library-store.ts';
 
 // The collections of src/lib/library, whose modules Node cannot load here.
-export const collections = { readingStatus: 'app.atomes.readingStatus', copy: 'app.atomes.copy', label: 'app.atomes.label' } as const;
+export const collections = { readingStatus: 'app.atomes.readingStatus', copy: 'app.atomes.copy', label: 'app.atomes.label', note: 'app.atomes.note' } as const;
 
 export interface ReaderRecords {
   account: AccountId;
   readingStatuses: StoredRecord[];
   copies: StoredRecord[];
   labels: StoredRecord[];
+  notes: StoredRecord[];
 }
 
 export interface Repair {
@@ -42,8 +47,10 @@ export interface Repair {
   deletes: { collection: string; rkey: string }[];
   // Listed, not changed.
   labels: { rkey: string; name: string; works: string[] }[];
+  // The Private Notes left on their dropped Work: too long to join the note there.
+  notesLeft: string[];
   // Records per type that the repair moves, changes or lists.
-  counts: { readingStatuses: number; copies: number; labels: number };
+  counts: { readingStatuses: number; copies: number; labels: number; notes: number };
 }
 
 type Fields = Record<string, unknown>;
@@ -90,6 +97,29 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
     changedCopies++;
   }
 
+  const notes = new Map(reader.notes.map(({ rkey, value }) => [rkey, fields(value)]));
+  const notesLeft: string[] = [];
+  let movedNotes = 0;
+  for (const { rkey, value } of reader.notes) {
+    const note = fields(value);
+    if (!stale(rkey, note.isbn)) continue;
+    movedNotes++;
+    const target = workNow(note.isbn);
+    const there = notes.get(target);
+    const joined = there ? joinNoteTexts(text(there.text), text(note.text)) : text(note.text);
+    if (joined === undefined) {
+      notesLeft.push(rkey);
+      continue;
+    }
+    const updatedAt = there && text(there.updatedAt) > text(note.updatedAt) ? there.updatedAt : note.updatedAt;
+    const next = there ? { ...there, text: joined, updatedAt } : { ...note, work: target };
+    notes.set(target, next);
+    const planned = puts.findIndex((put) => put.collection === collections.note && put.rkey === target);
+    if (planned !== -1) puts.splice(planned, 1);
+    puts.push({ collection: collections.note, rkey: target, value: next });
+    deletes.push({ collection: collections.note, rkey });
+  }
+
   const labels = reader.labels.flatMap(({ rkey, value }) => {
     const label = fields(value);
     const works = (Array.isArray(label.works) ? label.works.map(String) : []).filter((work) => dropped.has(work));
@@ -101,7 +131,8 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
     puts,
     deletes,
     labels,
-    counts: { readingStatuses: movedStatuses, copies: changedCopies, labels: labels.length },
+    notesLeft,
+    counts: { readingStatuses: movedStatuses, copies: changedCopies, labels: labels.length, notes: movedNotes },
   };
 }
 
@@ -136,8 +167,8 @@ export function repairSharedWorks(dataDir: string, options: { dryRun: boolean })
     db.exec('pragma busy_timeout = 5000');
     const owners = (
       db
-        .prepare(`select distinct account from record where deleted = 0 and collection in (?, ?, ?) order by account`)
-        .all(collections.readingStatus, collections.copy, collections.label) as { account: AccountId }[]
+        .prepare(`select distinct account from record where deleted = 0 and collection in (?, ?, ?, ?) order by account`)
+        .all(collections.readingStatus, collections.copy, collections.label, collections.note) as { account: AccountId }[]
     ).map((row) => row.account);
 
     const repairs = owners
@@ -148,6 +179,7 @@ export function repairSharedWorks(dataDir: string, options: { dryRun: boolean })
             readingStatuses: store.list(account, collections.readingStatus),
             copies: store.list(account, collections.copy),
             labels: store.list(account, collections.label),
+            notes: store.list(account, collections.note),
           },
           dropped,
           workOf,
