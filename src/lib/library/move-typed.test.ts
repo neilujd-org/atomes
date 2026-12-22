@@ -104,6 +104,20 @@ describe('the move of a typed book to its Catalog Work', () => {
     expect(plan.readingStatus).toEqual({ ...status(typedWork).value, work: catalogWork, earlierReads: [{ finishedAt: '2026-01-10T00:00:00.000Z' }] });
   });
 
+  // The Rating is one per Work, and the Reading Status on `isbn:` is deleted: a Rating the plan drops is lost (ATO-234).
+  test.each([
+    ['of the moved one, the newer, goes with it', 8, undefined, false, 8],
+    ['of the moved one stays when the newer one there has none', 8, undefined, true, 8],
+    ['of the newer one there wins', 8, 3, true, 3],
+    ['of the older one there stays when the moved one has none', undefined, 3, false, 3],
+  ])('the Rating %s', (_, moved, there, thereIsNewer, kept) => {
+    const onCatalog = status(catalogWork, { ...(there && { rating: there }), updatedAt: thereIsNewer ? '2026-12-01T10:00:00.000Z' : '2026-01-10T10:00:00.000Z' });
+    const before = library({ readingStatuses: [status(typedWork, moved ? { rating: moved } : {}), onCatalog] });
+    const after = applied(before, [], planMove(typedWork, catalogWork, before, [])).library;
+
+    expect(after.readingStatuses.map(({ rkey, value }) => [rkey, value.rating])).toEqual([[catalogWork, kept]]);
+  });
+
   test('each Label of the `isbn:` Work names the Catalog Work once', () => {
     const labels = [label('manga', [typedWork, 'wd:Q1']), label('twice', [catalogWork, typedWork]), label('other', ['wd:Q1'])];
 

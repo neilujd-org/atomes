@@ -282,6 +282,10 @@ Statistics (ADR 0019) show a reader's count of books read in a year against a go
 - **A goal in books only.** A goal in pages is out of scope.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
 
+## Amendment 2026-12-22: `rating` on the Reading Status (ATO-234)
+
+`app.atomes.readingStatus` gets one optional field, `rating`: an integer from 1 to 10, the Rating of the Work as 5 stars with halves (1 is half a star, 10 is 5 stars). Absent means no Rating; there is no 0. There is no new collection: one Rating per Work, kept through every read, as the Earlier Reads are. Rating a Work with no Reading Status makes an *unread* one. The server checks the value against the lexicon, and code that reads a record ignores a value out of range. The change is backward compatible: an older app that does not know the field keeps the record as it is, and its own writes of the Reading Status drop the Rating (it rebuilds the record field by field). The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).
+
 ## Amendment 2026-12-22 (3): the reader moves a typed book to its Catalog Work (ATO-35)
 
 A typed book has the Work `isbn:<isbn>`. When the Catalog later knows its ISBN with another Work, the reader records still name `isbn:<isbn>`, so the book shows apart from its Series, and Shelf Check and the Profile see two Works.
@@ -289,7 +293,7 @@ A typed book has the Work `isbn:<isbn>`. When the Catalog later knows its ISBN w
 Decisions of the owner, 2026-12-22:
 
 - **The reader starts the move, for one book.** The Book page of an `isbn:` Work whose ISBN the Catalog now answers with another Work shows "The Catalog knows this book now" and the button "Use the Catalog details". The app never moves a book on its own. This is the second exception to "reader records are never rewritten" (the first is the one-off repair of 2026-11-14), and the only one a reader starts. The Library has a chip that lists these books; Home shows nothing. An ISBN the Catalog itself gives the Work `isbn:<isbn>` (amendment 2026-11-14) shows no notice.
-- **What changes:** in each Copy, the entry `isbn:<isbn>` of `works` becomes the Catalog Work (no duplicate); the Copy keeps its rkey, so its Loans do not change. In each Label, the same. The Reading Status moves to the record of the Catalog Work: when both exist, the newer status stays and the reads join (Earlier Reads, ATO-235 amendment above). The old Reading Status is deleted last.
+- **What changes:** in each Copy, the entry `isbn:<isbn>` of `works` becomes the Catalog Work (no duplicate); the Copy keeps its rkey, so its Loans do not change. In each Label, the same. The Reading Status moves to the record of the Catalog Work: when both exist, the newer status stays, the reads join (Earlier Reads, ATO-235 amendment above), and the older one's Rating stays when the newer has none (ATO-234 amendment above). The old Reading Status is deleted last.
 - **Order:** the Labels first (a Hidden Label hides the Works it names, so it names the Catalog Work before a record there can show; a Label write not yet on the server moves nothing), then the Catalog Work gets its data, and the delete comes last. A refused write (a stale record) stops the move before the delete; the next tap plans the move again and finishes it.
 - **The typed details stay in the Copy.** After the move the Catalog gives the title, authors, Series and Volume; the typed details show only where the Catalog has no answer. On an `isbn:` Work the typed title wins; on a Catalog Work the Catalog title wins.
 - **Hidden stays Hidden.** The Hidden mark of `isbn:<isbn>` moves to the Catalog Work before any record moves. When the device cannot reach the server for that, no record moves: the reader tries again online.

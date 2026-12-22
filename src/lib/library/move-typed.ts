@@ -10,7 +10,7 @@ import { labelCollection, type Label } from './label';
 import { worstState } from './library';
 import { readingStatusOf, type Editions, type Library } from './model';
 import { readingStatusCollection, type ReadingStatus } from './reading-status';
-import { joinReads } from './reads';
+import { joinReadingStatuses } from './reads';
 import { putRecord, type Saved } from './records';
 
 // The Catalog Work of a typed book, or undefined when there is nothing to
@@ -44,9 +44,8 @@ export function planMove(from: string, to: string, library: Library, labels: Sav
   let readingStatus: ReadingStatus | undefined;
   if (old) {
     const arriving = { ...old, work: to };
-    // The newer stays, and the reads of the older join it (as the import and the repair of shared Works do).
-    // ATO-234 replaces joinReads: the join must keep its rating.
-    const next = !there ? arriving : there.updatedAt < old.updatedAt ? joinReads(arriving, there) : joinReads(there, arriving);
+    // The newer stays, and the reads and the rating of the older join it (as the import and the repair of shared Works do).
+    const next = !there ? arriving : there.updatedAt < old.updatedAt ? joinReadingStatuses(arriving, there) : joinReadingStatuses(there, arriving);
     readingStatus = next === there ? undefined : next;
   }
   return { readingStatus, copies: moving(library.copies), labels: moving(labels), deleteStatus: old !== undefined };

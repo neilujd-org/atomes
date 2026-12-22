@@ -196,6 +196,16 @@ describe('Sort', () => {
     ]);
   });
 
+  // ATO-234: the highest first, the books with no rating at the end; the same rating by title.
+  test('my rating: the highest first, then by title; no rating last, by title', () => {
+    const rated = (each: Edition, rating: number) => ({ ...status(each, 'read'), value: { ...status(each, 'read').value, rating } });
+    const ratings = library({ ...reader, readingStatuses: [rated(dune, 6), rated(onePiece9, 9), rated(fondation, 6), status(horde, 'abandoned')] });
+    const found = browse(libraryBooks(ratings, editions, []), [], { ...allBooks, sort: 'rating' }, 'fr').books;
+
+    expect(names(found)).toEqual(['One Piece 9', 'Dune', 'Fondation 1', 'Astérix 40', 'La Horde du Contrevent', 'One Piece 105']);
+    expect(found[0].rating).toBe(9);
+  });
+
   test('recently added: latest first', () => {
     expect(names(find({ sort: 'added' }).books)).toEqual(['One Piece 105', 'Astérix 40', 'One Piece 9', 'Dune', 'La Horde du Contrevent', 'Fondation 1']);
   });

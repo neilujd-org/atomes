@@ -21,6 +21,8 @@ const choices = [
   { value: 'read', label: t('status.read') },
   { value: 'abandoned', label: t('status.abandoned') },
 ];
+// A Rating is 1 (half a star) to 10 (5 stars).
+const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 ---
 
 <AppShell title={t('book.title')} current="library" detail>
@@ -140,6 +142,18 @@ const choices = [
             <h3 class="label">{t('book.earlier-reads')}</h3>
             <ul class="earlier-reads" data-earlier-reads></ul>
           </div>
+          <!-- The Rating (ATO-234): 10 radios, two per star, so a half star is one tap. -->
+          <fieldset class="rating" data-rating>
+            <legend class="label">{t('book.rating')}</legend>
+            <div class="stars">
+              {ratings.map((value) => (
+                <label class="star-half" data-star-half={value}>
+                  <input class="visually-hidden" type="radio" name="rating" value={value} aria-label={t('rating.stars', value / 2)} />
+                </label>
+              ))}
+            </div>
+            <button class="button button-quiet" type="button" data-rating-remove hidden>{t('book.rating-remove')}</button>
+          </fieldset>
         </section>
 
         <!-- Labels of this Work (src/islands/BookLabels.tsx). -->
@@ -277,7 +291,7 @@ const choices = [
   import { pageLanguage, t } from '../lib/i18n/i18n';
   import { loadLibrary, savedText, sendWhenOnline, waitingCount, worstState } from '../lib/library/library';
   import { saveLoan } from '../lib/library/loan';
-  import { bookHref, bookIsbns, bookPage, dayCorrection, earlierReadChange, lend, readAgain, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
+  import { bookHref, bookIsbns, bookPage, dayCorrection, earlierReadChange, lend, ratingChange, readAgain, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
   import { followOnRead } from '../lib/library/onboarding';
   import { catalogWorkOf, planMove, saveMove } from '../lib/library/move-typed';
   import { listLabels } from '../lib/library/label';
@@ -320,6 +334,8 @@ const choices = [
   const readAgainButton = article.querySelector<HTMLButtonElement>('[data-read-again]')!;
   const earlier = article.querySelector<HTMLElement>('[data-earlier]')!;
   const earlierList = article.querySelector<HTMLUListElement>('[data-earlier-reads]')!;
+  const ratingInputs = [...article.querySelectorAll<HTMLInputElement>('[data-rating] input')];
+  const ratingRemove = article.querySelector<HTMLButtonElement>('[data-rating-remove]')!;
   const earlierTemplate = document.querySelector<HTMLTemplateElement>('[data-earlier-template]')!;
   let renderedReads = '';
   let sending = false;
@@ -446,6 +462,12 @@ const choices = [
     startedClear.hidden = !startedAt.value;
     finishedClear.hidden = !finishedAt.value;
     readAgainButton.hidden = page.status !== 'read';
+    // Every half star up to the Rating is filled.
+    for (const input of ratingInputs) {
+      input.checked = Number(input.value) === page.rating;
+      input.parentElement!.toggleAttribute('data-on', page.rating !== undefined && Number(input.value) <= page.rating);
+    }
+    ratingRemove.hidden = page.rating === undefined;
 
     // Earlier Reads, latest first: rebuilt when the list changes, days set in place (as the Copies).
     earlier.hidden = page.earlierReads.length === 0;
@@ -771,6 +793,19 @@ const choices = [
     });
   });
 
+  // A Rating needs no Copy: a Work with no Reading Status gets an unread one (ATO-234).
+  function rate(rating: number | undefined, then: { sent?: string; action?: ToastAction } = {}) {
+    if (!page) return;
+    const change = ratingChange(work, page.isbn, rating, library, new Date());
+    if (change) void save(() => saveReadingStatus(space, change), undefined, then);
+  }
+  for (const input of ratingInputs) input.addEventListener('change', () => rate(Number(input.value)));
+  // Remove keeps the Reading Status; Undo gives the Rating back.
+  ratingRemove.addEventListener('click', () => {
+    const before = page?.rating;
+    rate(undefined, { sent: t('book.rating-removed'), action: { label: t('common.undo'), run: () => rate(before) } });
+  });
+
   // The reader corrects a day. A finish day before the start day is not
   // saved: the toast says why and the field shows the saved day again.
   function correctDay(field: 'startedAt' | 'finishedAt', input: HTMLInputElement) {
@@ -867,6 +902,49 @@ const choices = [
 </script>
 
 <style>
+  /* The Rating: 5 stars, each two half-star labels of the smallest tap width. */
+  .rating {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .rating legend {
+    padding: 0;
+  }
+  .stars {
+    display: flex;
+  }
+  .star-half {
+    position: relative;
+    width: var(--target-min);
+    height: var(--row);
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .star-half::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(2 * var(--target-min));
+    background: var(--line-control);
+    clip-path: polygon(50% 22%, 57% 40%, 76% 40%, 61% 52%, 66% 71%, 50% 60%, 34% 71%, 39% 52%, 24% 40%, 43% 40%);
+  }
+  .star-half:nth-child(even)::before {
+    left: calc(-1 * var(--target-min));
+  }
+  .star-half[data-on]::before {
+    background: var(--ink);
+  }
+  .star-half:has(input:focus-visible) {
+    outline: var(--stroke) solid var(--accent);
+    outline-offset: calc(-1 * var(--stroke));
+  }
+
   /*
    * The one look (ADR 0018): tokens of theme.css only. The sizes of this page
    * only are set once here. The tone is the ownership answer for this Work

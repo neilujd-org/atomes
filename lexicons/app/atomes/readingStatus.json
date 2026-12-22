@@ -41,6 +41,12 @@
             "description": "The reads before the current one, of a reader who read the Work again. Absent when there is none. startedAt and finishedAt hold the current read.",
             "items": { "type": "ref", "ref": "#read" }
           },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "The reader's rating of the Work: 5 stars with halves, as a whole number from 1 (half a star) to 10 (5 stars). One per Work, kept through every read. Absent when the reader gave none."
+          },
           "updatedAt": { "type": "string", "format": "datetime" }
         }
       }

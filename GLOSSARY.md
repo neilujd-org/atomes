@@ -48,6 +48,11 @@ A finished read of a Work before the current one, kept in its Reading Status wit
 _Avoid_: Re-read record, read-through
 _French_: Lecture précédente
 
+**Rating**:
+The reader's mark for a Work: 5 stars, with halves. It belongs to the Work, as the Reading Status does, and stays through every read; a new Rating replaces the old one. A Work has at most one, and a Series has none. Rating a Work needs no Copy and no other Reading Status than *unread*. It shows on the Profile with the Reading Statuses.
+_Avoid_: Score, grade, review
+_French_: Note
+
 **Label**:
 A word the reader attaches to Works or to a Series to group and filter them by theme or category (e.g. Sci-fi, Manga, To re-read). A Label on a Series applies to every Work of that Series, including Volumes added later. Labels are personal: a Profile never shows their names. The Catalog may suggest some from a Work's subjects.
 _Avoid_: Tag, genre, category, shelf
