@@ -46,9 +46,11 @@ export async function shrinkPhoto(file: Blob): Promise<Blob> {
 // 'TooLarge', 'NotJpeg', 'TooManyPhotos' or 'NotFound' from the server;
 // 'Unreadable' for a file the browser cannot draw; 'Offline' with no network.
 export async function uploadPhoto(isbn: string, file: Blob): Promise<{ version: string } | { error: string }> {
-  let photo: Blob;
+  let photo: ArrayBuffer;
   try {
-    photo = await shrinkPhoto(file);
+    // The bytes, not the Blob: WebKit sometimes sends a Blob body with
+    // Content-Length: 0, and the server refuses the empty photo (ATO-249).
+    photo = await (await shrinkPhoto(file)).arrayBuffer();
   } catch {
     return { error: 'Unreadable' };
   }
