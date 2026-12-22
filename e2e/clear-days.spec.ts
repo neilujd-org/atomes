@@ -51,6 +51,6 @@ test('Remove the day of the Copy and of the read on the Book page: the book coun
 
   await page.goto('/statistics');
   await expect(page.getByRole('heading', { name: /^Added in / })).toHaveCount(0);
-  await expect(page.getByText('1 book read and 1 Copy have no date. They count in the totals, not by month.')).toBeVisible();
+  await expect(page.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeVisible();
   await islandsLoaded(page);
 });

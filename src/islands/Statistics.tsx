@@ -13,6 +13,7 @@ import { monthNames, pageFormat, pageLanguage, t } from '../lib/i18n/i18n';
 import { dayOf } from '../lib/library/day';
 import { labelsAtoZ, type Label } from '../lib/library/label';
 import type { Saved } from '../lib/library/records';
+import { undatedLibraryHref } from '../lib/library/library-state';
 import { askedPeriod, readStatisticsQuery, statisticsSearch, type AskedStatistics } from '../lib/library/statistics-state';
 import { volumeLine } from '../lib/library/browse';
 import { bookHref } from '../lib/library/model';
@@ -188,7 +189,7 @@ export function Statistics({ sources }: { sources: Sources }) {
       {numbers.undated.reads + numbers.undated.copies > 0 && (
         <p class="stats-undated">
           <span>{t('stats.undated', numbers.undated.reads, numbers.undated.copies)}</span>
-          <a href="/library">{t('stats.add-dates')}</a>
+          <a href={undatedLibraryHref(query)}>{t('stats.add-dates')}</a>
         </p>
       )}
 

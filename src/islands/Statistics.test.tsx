@@ -95,7 +95,7 @@ describe('Statistics screen', () => {
 
     await lead('1 read in 2026');
     expect(screen.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Add dates' }).getAttribute('href')).toBe('/library');
+    expect(screen.getByRole('link', { name: 'Add dates' }).getAttribute('href')).toBe('/library?filter=undated');
 
     fireEvent.click(within(periods()).getByRole('button', { name: 'All time' }));
     await lead('2 read in all');

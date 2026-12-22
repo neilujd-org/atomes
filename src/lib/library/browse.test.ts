@@ -88,6 +88,8 @@ describe('Library books', () => {
         owned: true,
         labels: [],
         addedAt: '2026-11-04T00:00:00.000Z',
+        // Its Copy has no day.
+        undated: 'copy',
       },
     ]);
   });
@@ -260,6 +262,66 @@ describe('Filters', () => {
   });
 });
 
+describe('No date (ATO-144)', () => {
+  const dated = (each: Edition, acquiredAt: string | undefined, rkey = each.isbn): Saved<Copy> => ({
+    rkey,
+    value: { isbn: each.isbn, works: [work(each)], createdAt: '2026-11-01T00:00:00.000Z', ...(acquiredAt && { acquiredAt }) },
+  });
+  const finished = (each: Edition, value: Status, finishedAt?: string): Saved<ReadingStatus> => ({
+    rkey: work(each),
+    value: { work: work(each), isbn: each.isbn, status: value, updatedAt: '2026-11-01T00:00:00.000Z', ...(finishedAt && { finishedAt }) },
+  });
+  const undatedReader = library({
+    copies: [
+      dated(dune, '2026-03-01'),
+      // Got before, no day.
+      dated(horde, undefined),
+      dated(onePiece9, '2026-04-01'),
+      // A second Copy of One Piece 9, with no day.
+      dated(onePiece9, undefined, 'second'),
+      dated(asterix, '2026-05-01'),
+    ],
+    readingStatuses: [
+      finished(dune, 'read', '2026-03-14'),
+      // Read and not owned, with no finish day.
+      finished(fondation, 'read'),
+      // Read with no finish day, and a Copy with no day: one book.
+      finished(onePiece9, 'read'),
+      // Reading: no finish day is expected.
+      finished(asterix, 'reading'),
+    ],
+  });
+  const undatedBooks = libraryBooks(undatedReader, editions, []);
+  const look = (change: Partial<LibraryQuery>) => browse(undatedBooks, [], { ...allBooks, ...change }, 'fr');
+
+  test('each book says what has no day: its read first, else one of its Copies', () => {
+    expect(undatedBooks.map((book) => [names([book])[0], book.undated])).toEqual([
+      ['Dune', null],
+      ['La Horde du Contrevent', 'copy'],
+      ['One Piece 9', 'read'],
+      ['Astérix 40', null],
+      ['Fondation 1', 'read'],
+    ]);
+  });
+
+  test('keeps the books read with no finish day and the books with a Copy with no day, each once', () => {
+    const found = look({ undated: true });
+
+    expect(names(found.books)).toEqual(['Fondation 1', 'La Horde du Contrevent', 'One Piece 9']);
+    expect(found.filtered).toBe(true);
+  });
+
+  test('its chip counts the books the other filters leave, and adds up with them', () => {
+    expect(look({}).undated).toBe(3);
+    expect(look({ owned: true }).undated).toBe(2);
+    expect(names(look({ undated: true, owned: true }).books)).toEqual(['La Horde du Contrevent', 'One Piece 9']);
+  });
+
+  test('Clear all turns it off', () => {
+    expect(clearAll({ ...allBooks, undated: true })).toEqual(allBooks);
+  });
+});
+
 describe('Count and Clear all', () => {
   test('with no search and no filter, every book shows', () => {
     expect([find({}).books.length, find({}).total, find({}).filtered]).toEqual([6, 6, false]);
@@ -273,7 +335,7 @@ describe('Count and Clear all', () => {
   });
 
   test('Clear all drops the search, Search in and every filter, and keeps the sort', () => {
-    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false };
+    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false, undated: true };
 
     expect(clearAll(query)).toEqual({ ...allBooks, sort: 'added' });
     expect(find(clearAll(query)).filtered).toBe(false);

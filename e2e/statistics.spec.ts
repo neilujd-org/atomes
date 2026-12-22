@@ -84,7 +84,21 @@ test('mark a book read, then a bulk mark; the period and the Label survive Back 
   await expect(page.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeVisible();
   await expect(lead(page)).toHaveText(`1 read in ${year}`);
   await expect(thisMonth(1, 2)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Add dates' })).toHaveAttribute('href', '/library');
+  await islandsLoaded(page);
+
+  // Add dates (ATO-144): the Library with "No date" on keeps that one book; Back returns to Statistics.
+  await page.getByRole('link', { name: 'Add dates' }).click();
+  await expect(page).toHaveURL(/\/library\?filter=undated$/);
+  await expect(page.getByRole('main').getByRole('list').getByRole('link')).toHaveText([/One Piece/]);
+  await page.getByRole('button', { name: /^Sort and filter/ }).click();
+  const noDate = page.getByRole('dialog', { name: 'Sort and filter' }).getByRole('group', { name: 'Dates' }).getByRole('button', { name: /No date/ });
+  await expect(noDate).toHaveAttribute('aria-pressed', 'true');
+  await expect(noDate).toHaveText('No date1');
+  await page.keyboard.press('Escape');
+  await islandsLoaded(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/statistics$/);
+  await expect(lead(page)).toHaveText(`1 read in ${year}`);
 
   // All time counts it; then the Label SF, from the Filter sheet.
   const periods = page.getByRole('group', { name: 'Period' });

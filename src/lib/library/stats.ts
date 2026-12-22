@@ -86,7 +86,9 @@ export interface Statistics {
   // some have no page count: the tile says "at least n pages". Null when no
   // dated read of the period has one (or there is none): no tile.
   pagesRead: { pages: number; atLeast: boolean } | null;
-  // Reads and Copies with no day: in All time totals, never in a column.
+  // The books with no day (LibraryBook.undated, browse.ts), as the "No date"
+  // filter of the Library counts them: read with no finish day, else with a
+  // Copy with no day. They count in All time totals, never in a column.
   undated: { reads: number; copies: number };
   // Each year with a finish day or an acquisition day, the latest first.
   years: number[];
@@ -160,8 +162,8 @@ export function statistics({ library, editions, labels, query, today, language }
       reads.flatMap(({ book, finishedAt }) => (finishedAt !== undefined && inPeriod(finishedAt) ? [workEdition(book.work, library, editions)] : [])),
     ),
     undated: {
-      reads: finishDays.filter((stored) => stored === undefined).length,
-      copies: acquiredDays.filter((stored) => stored === undefined).length,
+      reads: books.filter((book) => book.undated === 'read').length,
+      copies: books.filter((book) => book.undated === 'copy').length,
     },
     years,
     defaultPeriod: years.includes(currentYear) ? currentYear : 'all',
