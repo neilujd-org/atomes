@@ -7,7 +7,7 @@ import { dateFieldValue, releaseDayText } from './day';
 import { libraryBooks } from './browse';
 import type { Editions, Library } from './model';
 import { statistics } from './stats';
-import type { Status } from './statuses';
+import { knownStatus, type Status } from './statuses';
 import type { Parts } from './visible';
 
 export interface ProfileView {
@@ -30,7 +30,7 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
   if (parts.statuses) {
     view.statuses = library.readingStatuses.map(({ value }) => ({
       title: titleOfWork(value.work) ?? titleOfIsbn(value.isbn),
-      status: value.status,
+      status: knownStatus(value.status),
       startedAt: day(value.startedAt),
       finishedAt: day(value.finishedAt),
     }));

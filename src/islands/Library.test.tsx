@@ -107,11 +107,11 @@ describe('Library screen', () => {
     await libraryScreen();
     const statusChips = () => within(screen.getAllByRole('group', { name: 'Reading Status' })[0]).getAllByRole('button').map((chip) => chip.textContent);
 
-    expect(statusChips()).toEqual(['All', 'Not yet', 'Reading', 'Read', 'Abandoned']);
+    expect(statusChips()).toEqual(['All', 'Not yet', 'Reading', 'Paused', 'Read', 'Abandoned']);
 
     fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'd' } });
 
-    expect(statusChips()).toEqual(['All2', 'Not yet1', 'Reading0', 'Read1', 'Abandoned0']);
+    expect(statusChips()).toEqual(['All2', 'Not yet1', 'Reading0', 'Paused0', 'Read1', 'Abandoned0']);
   });
 
   test('a search that finds nothing says so and offers Clear all', async () => {

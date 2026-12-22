@@ -95,6 +95,12 @@ describe('Reading now', () => {
 
     expect(home(records).readingNow).toEqual(['Dune', 'Fondation']);
   });
+
+  test('a paused Work is not read now; a status this app does not know shows as reading', () => {
+    const records = library({ readingStatuses: [status(dune, 'paused'), status(fondation, 'lent' as Status)] });
+
+    expect(home(records).readingNow).toEqual(['Fondation']);
+  });
 });
 
 describe('The card of the year', () => {

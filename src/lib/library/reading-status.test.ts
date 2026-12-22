@@ -21,6 +21,14 @@ describe('Reading Status records', () => {
     expect(() => lexicons.assertValidRecord(readingStatusCollection, record.value)).not.toThrow();
   });
 
+  test('a paused Reading Status matches its lexicon', async () => {
+    const { space, stored } = memorySpace();
+
+    await saveReadingStatus(space, { ...dune, status: 'paused', startedAt: '2026-11-01T00:00:00.000Z' });
+
+    expect(() => lexicons.assertValidRecord(readingStatusCollection, stored(readingStatusCollection)[0].value)).not.toThrow();
+  });
+
   test('a Work has one Reading Status: saving again replaces it', async () => {
     const { space } = memorySpace();
 

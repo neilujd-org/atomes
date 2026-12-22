@@ -81,8 +81,8 @@ describe('shelfCheck', () => {
     expect(answer).toEqual({ kind: 'read', status: 'read', followed: null });
   });
 
-  test('a borrowed book being read, or abandoned, is not owned either', () => {
-    for (const chosen of ['reading', 'abandoned'] as const) {
+  test('a borrowed book being read, paused or abandoned, is not owned either', () => {
+    for (const chosen of ['reading', 'paused', 'abandoned'] as const) {
       expect(shelfCheck(standalone.isbn, standalone, library({ readingStatuses: [status(standalone, chosen)] }), undefined)).toMatchObject({ kind: 'read', status: chosen });
     }
   });

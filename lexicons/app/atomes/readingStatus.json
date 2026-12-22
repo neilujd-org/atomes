@@ -23,7 +23,7 @@
           },
           "status": {
             "type": "string",
-            "knownValues": ["unread", "reading", "read", "abandoned"]
+            "knownValues": ["unread", "reading", "paused", "read", "abandoned"]
           },
           "startedAt": {
             "type": "string",
