@@ -27,7 +27,7 @@ const edition = (isbn: string, title: string): Edition => ({
   sources: ['BnF'],
   fetchedAt: '2026-11-01T00:00:00.000Z',
 });
-const dune = edition('9782266320481', 'Dune');
+const dune = { ...edition('9782266320481', 'Dune'), authors: ['Frank Herbert'], pages: 800 };
 const horde = edition('9782070464234', 'La Horde du Contrevent');
 const fondation = edition('9782070360536', 'Fondation');
 const catalog = [dune, horde, fondation];
@@ -35,7 +35,18 @@ const day = (date: string) => `${date}T00:00:00.000Z`;
 
 // The reader owns `owned` (got on 2 November 2026), and has read `read`
 // (finished on the day given, or with no day).
-async function statisticsScreen({ owned = [], read = [], labels = [] }: { owned?: Edition[]; read?: [Edition, string?][]; labels?: [string, Edition[]][] }) {
+// `catalog`, when given, holds the Catalog answer until it resolves.
+async function statisticsScreen({
+  owned = [],
+  read = [],
+  labels = [],
+  catalog: held,
+}: {
+  owned?: Edition[];
+  read?: [Edition, string?][];
+  labels?: [string, Edition[]][];
+  catalog?: Promise<void>;
+}) {
   const { space } = memorySpace();
   for (const each of owned) await saveCopy(space, { isbn: each.isbn, works: [each.work.id], acquiredAt: day('2026-11-02'), createdAt: '2026-11-02T10:00:00.000Z' });
   for (const [each, finished] of read) {
@@ -44,7 +55,10 @@ async function statisticsScreen({ owned = [], read = [], labels = [] }: { owned?
   for (const [name, works] of labels) await saveLabel(space, { name, works: works.map(({ work }) => work.id), createdAt: '2026-01-01T00:00:00.000Z' }, `lb${name.toLowerCase()}`);
   const sources: Sources = {
     open: () => Promise.resolve(space),
-    editions: (isbns) => Promise.resolve(new Map(catalog.filter((each) => isbns.includes(each.isbn)).map((each) => [each.isbn, each]))),
+    editions: async (isbns) => {
+      await held;
+      return new Map(catalog.filter((each) => isbns.includes(each.isbn)).map((each) => [each.isbn, each]));
+    },
   };
   render(<Statistics sources={sources} />);
 }
@@ -81,7 +95,7 @@ describe('Statistics screen', () => {
 
     await lead('1 read in 2026');
     expect(screen.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Add dates' }).getAttribute('href')).toBe('/library');
+    expect(screen.getByRole('link', { name: 'Add dates' }).getAttribute('href')).toBe('/library?filter=undated');
 
     fireEvent.click(within(periods()).getByRole('button', { name: 'All time' }));
     await lead('2 read in all');
@@ -146,7 +160,7 @@ describe('Statistics screen', () => {
     await statisticsScreen({ read: [[horde]], labels: [['SF', [horde]]] });
 
     expect(await screen.findByText(/No book read has a finish day yet/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Most read' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Most read' })).toBeTruthy();
   });
 
   test('in French: the period, the month names and the numbers follow the page language', async () => {
@@ -156,5 +170,28 @@ describe('Statistics screen', () => {
     await lead('1 lu en 2026');
     expect(within(periods('Période')).getByRole('button', { name: 'Depuis toujours' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'novembre 2026 : Lus 1, Ajoutés 2' })).toBeTruthy();
+  });
+
+  test('while the Catalog facts load, the numbers that need none show; Most read and Pages read come with the facts', async () => {
+    let answer = () => {};
+    const catalogAnswers = new Promise<void>((resolve) => (answer = resolve));
+    await statisticsScreen({ owned: [dune, horde], read: [[dune, '2026-11-17']], catalog: catalogAnswers });
+
+    await lead('1 read in 2026');
+    expect(screen.getAllByRole('definition').slice(0, 3).map((each) => each.textContent)).toEqual(['2', '0', '1']);
+    expect(screen.getByRole('button', { name: 'November 2026: Read 1, Added 2' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your Library today' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Loans' })).toBeTruthy();
+    // A quiet placeholder in place of Most read and Pages read.
+    expect(screen.getByRole('region', { name: 'Most read', busy: true })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Most read' })).toBeNull();
+    expect(screen.queryByText('Pages read')).toBeNull();
+
+    answer();
+    expect(await screen.findByRole('heading', { name: 'Most read' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Most read', busy: true })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Authors' }));
+    expect(screen.getByText('Frank Herbert')).toBeTruthy();
+    expect(screen.getByText('Pages read')).toBeTruthy();
   });
 });

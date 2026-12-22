@@ -45,6 +45,7 @@ export const en = {
   'book.volume-next': (volume: string) => `Next: ${volume}`,
   'status.unread': 'Not yet',
   'status.reading': 'Reading',
+  'status.paused': 'Paused',
   'status.read': 'Read',
   'status.abandoned': 'Abandoned',
 
@@ -845,6 +846,8 @@ What this instance keeps: ${privacy}`,
   'library.all-owned': 'All',
   'library.owned': 'Owned',
   'library.not-owned': 'Not owned',
+  'library.dates': 'Dates',
+  'library.undated': 'No date',
   'library.label': 'Label',
   'library.all-labels': 'All Labels',
   'library.count': (shown: number, total: number, filtered: boolean) =>
@@ -944,8 +947,9 @@ What this instance keeps: ${privacy}`,
   'stats.no-average': '–',
   'stats.undated': (reads: number, copies: number) => {
     const read = `${number(reads)} ${reads === 1 ? 'book read' : 'books read'}`;
-    const got = `${number(copies)} ${copies === 1 ? 'Copy' : 'Copies'}`;
     const both = reads > 0 && copies > 0;
+    // Books with a Copy with no day; "other" when some books read are named first (stats.ts counts each book once).
+    const got = `${number(copies)} ${both ? 'other ' : ''}${copies === 1 ? 'book owned' : 'books owned'}`;
     const named = both ? `${read} and ${got}` : reads > 0 ? read : got;
     return `${named} ${both || reads + copies > 1 ? 'have' : 'has'} no date. ${both || reads + copies > 1 ? 'They count' : 'It counts'} in the totals, not by month.`;
   },
@@ -1135,7 +1139,7 @@ What this instance keeps: ${privacy}`,
   'landing.feature-new': 'New & upcoming',
   'landing.feature-new-text': 'Follow a Series and get an alert on your phone when its next Volume is out. Upcoming Volumes show too, with their day when it is known.',
   'landing.feature-status': 'Reading Status',
-  'landing.feature-status-text': 'Not yet, Reading, Read or Abandoned, with the day you started and finished.',
+  'landing.feature-status-text': 'Not yet, Reading, Paused, Read or Abandoned, with the day you started and finished.',
   'landing.feature-statistics': 'Statistics',
   'landing.feature-statistics-text': 'Books read and added by month, your most read Series and authors, and a picture to share.',
   'landing.feature-loans': 'Loans',

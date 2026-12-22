@@ -9,6 +9,7 @@ import type { Loan } from './loan';
 import type { Library } from './model';
 import type { ReadingStatus, Status } from './reading-status';
 import type { Saved } from './records';
+import { allBooks, browse, libraryBooks } from './browse';
 import { periodYear, statistics, type StatsInput } from './stats';
 
 // 18 November 2026 on the reader's device.
@@ -130,6 +131,43 @@ describe('reads with no date', () => {
   });
 });
 
+describe('with no date: books, as the "No date" filter of the Library counts them (ATO-144)', () => {
+  const both = edition('One Piece 1');
+  const tome1 = edition('Lanfeust 1');
+  const tome2 = edition('Lanfeust 2');
+  const twice = edition('Dune');
+  const fine = edition('Fondation');
+  const books = [both, tome1, tome2, twice, fine];
+  const library = {
+    copies: [
+      // Read with no finish day and a Copy with no day: one book, counted with the reads.
+      copy([both]),
+      // An omnibus with no day: two books.
+      copy([tome1, tome2]),
+      // Two Copies with no day of one Work: one book.
+      copy([twice]),
+      { ...copy([twice]), rkey: 'second' },
+      copy([fine], { acquiredAt: day('2026-02-01') }),
+    ],
+    readingStatuses: [read(both), read(fine, '2026-03-01')],
+  };
+
+  test('a book counts once: with the reads when its read has no day, else with the Copies', () => {
+    expect(stats(library, books).undated).toEqual({ reads: 1, copies: 3 });
+  });
+
+  test('the foot line adds up to the count of the "No date" filter, under the same Label and "owned only"', () => {
+    const labels = [label('3lbsf', 'SF', [both, tome1])];
+    const editions = new Map(books.map((each) => [each.isbn, each]));
+    const full = { follows: [], loans: [], toBuy: [], ...library };
+    for (const query of [{ label: null, ownedOnly: false }, { label: '3lbsf', ownedOnly: true }]) {
+      const { undated } = stats(library, books, { labels, query: { period: 'all', ...query } });
+      const filter = browse(libraryBooks(full, editions, labels), labels, { ...allBooks, label: query.label, owned: query.ownedOnly || null }, 'fr').undated;
+      expect(undated.reads + undated.copies).toBe(filter);
+    }
+  });
+});
+
 describe('added: a Copy counts by the day the reader got it', () => {
   const tome1 = edition('Lanfeust 1', { volumes: [1, 2] });
   const tome2 = edition('Lanfeust 2');
@@ -154,6 +192,7 @@ describe('added: a Copy counts by the day the reader got it', () => {
     expect(found.libraryToday).toEqual([
       { status: 'unread', count: 4 },
       { status: 'reading', count: 0 },
+      { status: 'paused', count: 0 },
       { status: 'read', count: 0 },
       { status: 'abandoned', count: 0 },
     ]);
@@ -213,7 +252,15 @@ describe('the state of today and the filters', () => {
     const found = stats(library, books, query({ label: '3lbma' }));
 
     expect(found).toMatchObject({ read: 0, added: 1, reading: 1, ownedUnread: 1 });
-    expect(found.libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 0]);
+    expect(found.libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  test('a paused book is not read and not being read, and counts in no month', () => {
+    const paused = { ...library, readingStatuses: [status(op1, 'paused', { startedAt: day('2026-04-02') })] };
+    const found = stats(paused, books, query({}));
+
+    expect([found.read, found.reading, found.columns.groups.reduce((sum, { read }) => sum + read, 0)]).toEqual([0, 0, 0]);
+    expect(found.libraryToday.find(({ status }) => status === 'paused')?.count).toBe(1);
   });
 
   test('a Label on Works keeps those Works', () => {
@@ -223,7 +270,7 @@ describe('the state of today and the filters', () => {
   test('"owned only" leaves out a Work read and not owned', () => {
     expect(stats(library, books, query({})).read).toBe(2);
     expect(stats(library, books, query({ ownedOnly: true })).read).toBe(1);
-    expect(stats(library, books, query({ ownedOnly: true })).libraryToday.map(({ count }) => count)).toEqual([1, 1, 1, 0]);
+    expect(stats(library, books, query({ ownedOnly: true })).libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 1, 0]);
   });
 
   test('a Label deleted since (on another device) filters nothing', () => {

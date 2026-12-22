@@ -5,9 +5,12 @@
 // only: the Library tab opens a new entry, and a clean Library. Pure: a saved
 // state comes from the browser, so each part is checked and a bad one is dropped.
 // A Label deleted since is dropped later, by `liveQuery` (browse.ts).
+// One address sets the filters too: the "Add dates" link of Statistics
+// (ATO-144), for an entry with nothing saved yet.
 import { allBooks, searchIns, sorts, type LibraryQuery } from './browse';
 import type { FlowMove } from './flow';
 import { statuses, type Status } from './reading-status';
+import type { StatsQuery } from './stats';
 
 export interface LibraryState {
   query: LibraryQuery;
@@ -32,25 +35,45 @@ const oneOf = <T>(choices: readonly T[], value: unknown, otherwise: T): T => (ch
 const textOrNull = (value: unknown) => (typeof value === 'string' ? value : null);
 const place = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 
-export function savedLibraryState(saved: unknown): LibraryState {
+// The "Add dates" link of Statistics: "No date" on, under the Label and
+// "owned only" of Statistics, so the Library counts the books of its foot line.
+export function undatedLibraryHref({ label, ownedOnly }: Pick<StatsQuery, 'label' | 'ownedOnly'>): string {
+  const params = new URLSearchParams({ filter: 'undated' });
+  if (label) params.set('label', label);
+  if (ownedOnly) params.set('owned', '1');
+  return `/library?${params}`;
+}
+
+// `search`: the address of the page, read only when the entry saved no query.
+export function savedLibraryState(saved: unknown, search = ''): LibraryState {
   const { query, flow, scroll, window } = fields(saved);
-  const asked = fields(query);
   const moved = fields(flow);
   const at = fields(scroll);
   return {
-    query: {
-      text: typeof asked.text === 'string' ? asked.text : allBooks.text,
-      searchIn: oneOf(searchIns, asked.searchIn, allBooks.searchIn),
-      sort: oneOf(sorts, asked.sort, allBooks.sort),
-      author: textOrNull(asked.author),
-      series: textOrNull(asked.series),
-      status: oneOf<Status | null>(statuses, asked.status, null),
-      label: textOrNull(asked.label),
-      owned: typeof asked.owned === 'boolean' ? asked.owned : null,
-    },
+    query: typeof query === 'object' && query !== null ? savedQuery(fields(query)) : linkedQuery(search),
     flow: Number.isInteger(moved.to) && (moved.to as number) >= 0 && typeof moved.works === 'string' ? { to: moved.to as number, works: moved.works } : undefined,
     scroll: { page: place(at.page), panel: place(at.panel) },
     window: keptWindow(fields(window)),
+  };
+}
+
+function linkedQuery(search: string): LibraryQuery {
+  const params = new URLSearchParams(search);
+  if (params.get('filter') !== 'undated') return allBooks;
+  return { ...allBooks, undated: true, label: params.get('label') || null, owned: params.get('owned') === '1' || null };
+}
+
+function savedQuery(asked: Fields): LibraryQuery {
+  return {
+    text: typeof asked.text === 'string' ? asked.text : allBooks.text,
+    searchIn: oneOf(searchIns, asked.searchIn, allBooks.searchIn),
+    sort: oneOf(sorts, asked.sort, allBooks.sort),
+    author: textOrNull(asked.author),
+    series: textOrNull(asked.series),
+    status: oneOf<Status | null>(statuses, asked.status, null),
+    label: textOrNull(asked.label),
+    owned: typeof asked.owned === 'boolean' ? asked.owned : null,
+    undated: asked.undated === true,
   };
 }
 

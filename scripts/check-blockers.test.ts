@@ -1,17 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { blockedNotice, openBlockers, ticketOf, type InverseRelation } from './check-blockers';
-
-// Linear's answer for CORE-33 on 2026-11-10: blocked by CORE-32, in Backlog.
-const blockedBy = (identifier: string, type: string, name: string): InverseRelation => ({
-  type: 'blocks',
-  issue: { identifier, title: 'Series page: follow, switch Edition Line, drop', state: { name, type } },
-});
+import { blockerCheck, ticketOf } from './check-blockers';
 
 describe('the ticket of a branch', () => {
   test.each([
-    ['linear-core-33-to-buy-list', 'CORE-33'],
-    ['feature/core-32-series-page', 'CORE-32'],
-    ['CORE-12', 'CORE-12'],
+    ['ato-208-blocker-hook-orbit', 'ATO-208'],
+    ['feature/ato-12-series-page', 'ATO-12'],
+    ['ATO-12', 'ATO-12'],
+    ['linear-core-33-to-buy-list', undefined],
+    ['tomato-12-salad', undefined],
     ['blocker-check', undefined],
     ['main', undefined],
     ['docs/coolify-host-builds', undefined],
@@ -20,22 +16,21 @@ describe('the ticket of a branch', () => {
   });
 });
 
-describe('blockers', () => {
-  test('a blocker not Done stops the work, and the notice names it', () => {
-    const blockers = openBlockers([blockedBy('CORE-32', 'backlog', 'Backlog')]);
+describe('the message to the agent', () => {
+  const message = blockerCheck('ATO-12');
 
-    expect(blockers.map(({ identifier }) => identifier)).toEqual(['CORE-32']);
-    expect(blockedNotice('CORE-33', blockers)).toMatch(/^STOP: CORE-33 is blocked by CORE-32 .*\(Backlog\)\. Do not start work on CORE-33\./);
+  test('names the ticket and the Orbit tools to load', () => {
+    expect(message).toMatch(/^ATO-12 is the Orbit task of this branch\./);
+    expect(message).toContain('select:mcp__orbit__get_task,mcp__orbit__list_comments,mcp__orbit__list_task_relations');
   });
 
-  test('Done and Canceled blockers, and other relations, do not block', () => {
-    const relations = [
-      blockedBy('CORE-31', 'completed', 'Done'),
-      blockedBy('CORE-30', 'canceled', 'Canceled'),
-      { ...blockedBy('CORE-42', 'backlog', 'Backlog'), type: 'related' },
-    ];
+  test('gives the blocker rule of CLAUDE.md', () => {
+    expect(message).toContain('a `blocks` relation with `direction: "incoming"` is a blocker');
+    expect(message).toContain('If a blocker is not Done, Cancelled or Duplicate, do not start work on ATO-12');
+  });
 
-    expect(openBlockers(relations)).toEqual([]);
-    expect(blockedNotice('CORE-33', [])).toBeUndefined();
+  test('says what to do with no Orbit tools', () => {
+    expect(message).toContain('orchestrator brief');
+    expect(message).toContain('`/mcp`');
   });
 });

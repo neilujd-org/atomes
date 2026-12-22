@@ -81,8 +81,8 @@ describe('shelfCheck', () => {
     expect(answer).toEqual({ kind: 'read', status: 'read', followed: null });
   });
 
-  test('a borrowed book being read, or abandoned, is not owned either', () => {
-    for (const chosen of ['reading', 'abandoned'] as const) {
+  test('a borrowed book being read, paused or abandoned, is not owned either', () => {
+    for (const chosen of ['reading', 'paused', 'abandoned'] as const) {
       expect(shelfCheck(standalone.isbn, standalone, library({ readingStatuses: [status(standalone, chosen)] }), undefined)).toMatchObject({ kind: 'read', status: chosen });
     }
   });
@@ -142,7 +142,7 @@ describe('shelfCheck', () => {
   test('a Dropped Series is not followed: no Missing Volume', () => {
     const answer = shelfCheck(line[2].isbn, line[2], library({ copies: [copy(line[0]), copy(line[3])], follows: [follow({ status: 'dropped' })] }), line);
 
-    expect(answer).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 2, ownedVolumes: [1, 4], readVolumes: [], total: 6, followable: false } });
+    expect(answer).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 0, ownedVolumes: [1, 4], readVolumes: [], total: 6, followable: false } });
   });
 
   test('a Followed Series whose Edition Line could not be asked: followed, but not called missing', () => {
@@ -235,17 +235,17 @@ describe('shelfCheck: the Series line under the answer', () => {
     .filter((n) => n !== 13)
     .map((n) => volume(n));
 
-  test('a Series not followed: owned, total (the highest Volume, the gap counts) and missing, and Follow', () => {
+  test('a Series not followed: owned and total (the highest Volume, the gap counts), no Missing Volume (glossary), and Follow', () => {
     const answer = shelfCheck(gapped[12].isbn, gapped[12], library({ copies: [copy(gapped[12])] }), gapped);
 
     expect(gapped[12].volume).toBe(14);
-    expect(answer).toEqual({ kind: 'owned', status: 'unread', followed: null, series: { owned: 1, read: 0, missing: 12, ownedVolumes: [14], readVolumes: [], total: 15, followable: true } });
+    expect(answer).toEqual({ kind: 'owned', status: 'unread', followed: null, series: { owned: 1, read: 0, missing: 0, ownedVolumes: [14], readVolumes: [], total: 15, followable: true } });
   });
 
   test('a Volume not owned of a Series not followed: the same counts, from the line of this Edition', () => {
     const answer = shelfCheck(gapped[1].isbn, gapped[1], library({ copies: [copy(gapped[0]), copy(gapped[3])] }), gapped);
 
-    expect(answer).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 2, ownedVolumes: [1, 4], readVolumes: [], total: 15, followable: true } });
+    expect(answer).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 0, ownedVolumes: [1, 4], readVolumes: [], total: 15, followable: true } });
   });
 
   test('a Followed Series: the counts, and no Follow', () => {
@@ -390,7 +390,7 @@ describe('deviceShelfCheck: the answer with no network, from this device only', 
       device([line[2]], { [line[0].isbn]: line }),
     );
 
-    expect(answer.check).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 2, ownedVolumes: [1, 4], readVolumes: [], total: 6, followable: false } });
+    expect(answer.check).toEqual({ kind: 'new', status: 'unread', followed: null, series: { owned: 2, read: 0, missing: 0, ownedVolumes: [1, 4], readVolumes: [], total: 6, followable: false } });
   });
 });
 

@@ -2,7 +2,9 @@
 // reader's records (and their Labels, for the Library), with the Catalog
 // Editions of their books. A fresh listing (src/lib/space/fresh-listing.ts)
 // shows the copy on this device and the device Editions first, with no wait
-// for the network, then the store's answer when it differs.
+// for the network, then the store's answer when it differs. A screen whose
+// numbers need no Catalog facts (Statistics) draws the records first, and the
+// facts when they come (`waitForCatalog: false`).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Edition } from '../lib/catalog/catalog';
 import { reportNetwork, reportWaiting } from '../lib/connection';
@@ -36,13 +38,19 @@ export interface LibraryListing {
   message: string | undefined;
   // Catalog answers kept for this visit, so an offline reload keeps the titles.
   editions: Map<string, Edition>;
+  // The Catalog has answered for the books of the first read.
+  catalogReady: boolean;
   space: Space | undefined;
   // After a save: the Catalog's new answers (Move to Series), then the store again.
   refresh: (moved?: Edition[]) => Promise<void>;
 }
 
-export function useLibraryListing(sources: ListingSources, { labels = false }: { labels?: boolean } = {}): LibraryListing {
+export function useLibraryListing(
+  sources: ListingSources,
+  { labels = false, waitForCatalog = true }: { labels?: boolean; waitForCatalog?: boolean } = {},
+): LibraryListing {
   const [read, setRead] = useState<Listed>();
+  const [catalogReady, setCatalogReady] = useState(false);
   const [message, setMessage] = useState<string>();
   const editions = useRef(new Map<string, Edition>());
   const loaded = useRef(false);
@@ -66,7 +74,7 @@ export function useLibraryListing(sources: ListingSources, { labels = false }: {
       // `from` reads the store, or with `own.onDevice()` only the copy on this device.
       const read = async (from: Space, onDevice: boolean) => {
         const [records, listed] = await Promise.all([loadLibrary(from), labels ? listLabels(from) : { records: [], stale: false }]);
-        await askCatalog(records.library);
+        if (waitForCatalog) await askCatalog(records.library);
         return { library: records.library, labels: listed.records, stale: records.stale || listed.stale, onDevice, waiting: await waitingCount(own) };
       };
       // What the screen shows, to draw it again only when the store's answer differs.
@@ -84,6 +92,14 @@ export function useLibraryListing(sources: ListingSources, { labels = false }: {
           if (next === drawn) return;
           drawn = next;
           setRead({ library: fresh.library, labels: fresh.labels });
+          if (waitForCatalog) setCatalogReady(true);
+          else
+            void askCatalog(fresh.library)
+              .catch(fail)
+              .finally(() => {
+                setCatalogReady(true);
+                setRead((shown) => shown && { ...shown });
+              });
         },
         fail,
         { early: () => read(own.onDevice(), true) },
@@ -105,7 +121,7 @@ export function useLibraryListing(sources: ListingSources, { labels = false }: {
     }
 
     start().catch(fail);
-  }, [sources, labels]);
+  }, [sources, labels, waitForCatalog]);
 
   const refresh = async (moved: Edition[] = []) => {
     for (const edition of moved) editions.current.set(edition.isbn, edition);
@@ -114,5 +130,5 @@ export function useLibraryListing(sources: ListingSources, { labels = false }: {
     await listing.current?.refresh();
   };
 
-  return { read, message, editions: editions.current, space: space.current, refresh };
+  return { read, message, editions: editions.current, catalogReady, space: space.current, refresh };
 }

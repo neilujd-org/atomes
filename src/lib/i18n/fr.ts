@@ -44,6 +44,7 @@ export const fr: typeof en = {
   'book.volume-next': (volume) => `Suivant : ${volume}`,
   'status.unread': 'Pas encore',
   'status.reading': 'En cours',
+  'status.paused': 'En pause',
   'status.read': 'Lu',
   'status.abandoned': 'Abandonné',
 
@@ -833,6 +834,8 @@ Ce que cette instance garde : ${privacy}`,
   'library.all-owned': 'Tous',
   'library.owned': 'Possédé',
   'library.not-owned': 'Non possédé',
+  'library.dates': 'Dates',
+  'library.undated': 'Sans date',
   'library.label': 'Étiquette',
   'library.all-labels': 'Toutes les étiquettes',
   'library.count': (shown, total, filtered) =>
@@ -928,8 +931,9 @@ Ce que cette instance garde : ${privacy}`,
   'stats.no-average': '–',
   'stats.undated': (reads: number, copies: number) => {
     const read = `${number(reads)} ${reads > 1 ? 'livres lus' : 'livre lu'}`;
-    const got = `${number(copies)} ${copies > 1 ? 'exemplaires' : 'exemplaire'}`;
     const both = reads > 0 && copies > 0;
+    // Les livres dont un exemplaire n’a pas de date ; « autre » quand des livres lus sont nommés avant (stats.ts compte chaque livre une fois).
+    const got = `${number(copies)} ${copies > 1 ? `${both ? 'autres ' : ''}livres possédés` : `${both ? 'autre ' : ''}livre possédé`}`;
     const many = both || reads > 1 || copies > 1;
     const named = both ? `${read} et ${got}` : reads > 0 ? read : got;
     return `${named} ${many ? 'n’ont' : 'n’a'} pas de date. ${many ? 'Ils comptent' : 'Il compte'} dans les totaux, pas par mois.`;
@@ -1109,7 +1113,7 @@ Ce que cette instance garde : ${privacy}`,
   'landing.feature-new': 'Nouveautés et à paraître',
   'landing.feature-new-text': 'Suivez une série et recevez une alerte sur votre téléphone quand son prochain tome sort. Les tomes à paraître s’affichent aussi, avec leur date quand elle est connue.',
   'landing.feature-status': 'Statut de lecture',
-  'landing.feature-status-text': 'Pas encore, En cours, Lu ou Abandonné, avec le jour du début et de la fin.',
+  'landing.feature-status-text': 'Pas encore, En cours, En pause, Lu ou Abandonné, avec le jour du début et de la fin.',
   'landing.feature-statistics': 'Statistiques',
   'landing.feature-statistics-text': 'Livres lus et ajoutés par mois, vos séries et auteurs les plus lus, et une image à partager.',
   'landing.feature-loans': 'Prêts',

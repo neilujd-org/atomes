@@ -3,7 +3,9 @@
 // of the Library and the Catalog facts of the device, so it opens offline.
 // The period and the filters live in the URL (statistics-state.ts): each
 // choice is a history entry, so Back and a reload keep them. Every number
-// comes from src/lib/library/stats.ts; this file only renders them.
+// comes from src/lib/library/stats.ts; this file only renders them. The
+// numbers that need no Catalog facts show as soon as the Library is read;
+// Most read, Pages read and the owned Series wait for the facts (ATO-145).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';
 import { onDevice } from '../lib/catalog/device';
@@ -11,6 +13,7 @@ import { monthNames, pageFormat, pageLanguage, t } from '../lib/i18n/i18n';
 import { dayOf } from '../lib/library/day';
 import { labelsAtoZ, type Label } from '../lib/library/label';
 import type { Saved } from '../lib/library/records';
+import { undatedLibraryHref } from '../lib/library/library-state';
 import { askedPeriod, readStatisticsQuery, statisticsSearch, type AskedStatistics } from '../lib/library/statistics-state';
 import { volumeLine } from '../lib/library/browse';
 import { bookHref } from '../lib/library/model';
@@ -34,7 +37,7 @@ export default function StatisticsIsland() {
 }
 
 export function Statistics({ sources }: { sources: Sources }) {
-  const { read, message, editions } = useLibraryListing(sources, { labels: true });
+  const { read, message, editions, catalogReady } = useLibraryListing(sources, { labels: true, waitForCatalog: false });
   const [asked, setAsked] = useState<AskedStatistics>(() => readStatisticsQuery(location.search));
   const [dimension, setDimension] = useState<Dimension>('series');
 
@@ -110,7 +113,8 @@ export function Statistics({ sources }: { sources: Sources }) {
           <Tile label={t('stats.added')} value={numbers.added} format={format} />
           <Tile label={t('stats.reading')} value={numbers.reading} format={format} />
           <Tile label={t('stats.owned-unread')} value={numbers.ownedUnread} format={format} />
-          {numbers.pagesRead && (
+          {!catalogReady && numbers.read > 0 && <div class="skeleton stats-skeleton-tile" aria-hidden="true" />}
+          {catalogReady && numbers.pagesRead && (
             <Tile label={t(numbers.pagesRead.atLeast ? 'stats.pages-read-at-least' : 'stats.pages-read')} value={numbers.pagesRead.pages} format={format} />
           )}
         </div>
@@ -142,13 +146,22 @@ export function Statistics({ sources }: { sources: Sources }) {
       )}
 
       <div class="stats-parts">
-        {ranked && <MostRead numbers={numbers} dimension={dimension} onDimension={setDimension} />}
+        {catalogReady ? (
+          ranked && <MostRead numbers={numbers} dimension={dimension} onDimension={setDimension} />
+        ) : (
+          numbers.read > 0 && (
+            <section aria-label={t('stats.most-read')} aria-busy="true">
+              <div class="skeleton stats-skeleton-chart" aria-hidden="true" />
+            </section>
+          )
+        )}
         <RankedBars
           title={t('stats.library-today')}
           nameHead={t('stats.status')}
           valueHead={t('stats.works')}
           rows={numbers.libraryToday.map(({ status, count }) => ({ name: t(`status.${status}`), value: count }))}
-          note={t('stats.owned-line', numbers.owned.copies, numbers.owned.series, numbers.owned.readNotOwned)}
+          // The line counts Series, a Catalog fact: none until the facts come.
+          note={catalogReady ? t('stats.owned-line', numbers.owned.copies, numbers.owned.series, numbers.owned.readNotOwned) : undefined}
           format={format}
         />
 
@@ -176,7 +189,7 @@ export function Statistics({ sources }: { sources: Sources }) {
       {numbers.undated.reads + numbers.undated.copies > 0 && (
         <p class="stats-undated">
           <span>{t('stats.undated', numbers.undated.reads, numbers.undated.copies)}</span>
-          <a href="/library">{t('stats.add-dates')}</a>
+          <a href={undatedLibraryHref(query)}>{t('stats.add-dates')}</a>
         </p>
       )}
 

@@ -84,7 +84,21 @@ test('mark a book read, then a bulk mark; the period and the Label survive Back 
   await expect(page.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeVisible();
   await expect(lead(page)).toHaveText(`1 read in ${year}`);
   await expect(thisMonth(1, 2)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Add dates' })).toHaveAttribute('href', '/library');
+  await islandsLoaded(page);
+
+  // Add dates (ATO-144): the Library with "No date" on keeps that one book; Back returns to Statistics.
+  await page.getByRole('link', { name: 'Add dates' }).click();
+  await expect(page).toHaveURL(/\/library\?filter=undated$/);
+  await expect(page.getByRole('main').getByRole('list').getByRole('link')).toHaveText([/One Piece/]);
+  await page.getByRole('button', { name: /^Sort and filter/ }).click();
+  const noDate = page.getByRole('dialog', { name: 'Sort and filter' }).getByRole('group', { name: 'Dates' }).getByRole('button', { name: /No date/ });
+  await expect(noDate).toHaveAttribute('aria-pressed', 'true');
+  await expect(noDate).toHaveText('No date1');
+  await page.keyboard.press('Escape');
+  await islandsLoaded(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/statistics$/);
+  await expect(lead(page)).toHaveText(`1 read in ${year}`);
 
   // All time counts it; then the Label SF, from the Filter sheet.
   const periods = page.getByRole('group', { name: 'Period' });
@@ -107,5 +121,52 @@ test('mark a book read, then a bulk mark; the period and the Label survive Back 
   await page.goBack();
   await expect(lead(page)).toHaveText(`1 read in ${year}`);
   await expect(periods.getByRole('button', { name: year })).toHaveAttribute('aria-pressed', 'true');
+  await islandsLoaded(page);
+});
+
+// ATO-145: on a slow network, the numbers that need no Catalog facts show
+// first; Most read and Pages read come with the facts.
+test('the Catalog facts held: the lead number and the columns show first, Most read when the facts come', async ({ page, signIn }) => {
+  test.slow();
+  await signIn('cat');
+  await quickAdd(page, '9782072927515');
+  await expect(page.getByText(/is in your Library/)).toBeVisible();
+  await islandsLoaded(page);
+  await page.goto('/library');
+  await page.getByRole('main').getByRole('list').getByRole('link').filter({ hasText: 'La Horde' }).click();
+  await expect(page).toHaveURL(/\/book/);
+  await page.getByRole('combobox', { name: 'Reading Status' }).selectOption({ label: 'Read' });
+  await expect(page.getByText('Saved to your Library.')).toBeVisible();
+  await islandsLoaded(page);
+
+  const { year, month } = await page.evaluate(() => ({
+    year: String(new Date().getFullYear()),
+    month: new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date()),
+  }));
+  // A device that holds no facts yet, and a Catalog that answers only when let go.
+  // Before the page scripts open it, so the delete is not blocked.
+  await page.addInitScript(() => indexedDB.deleteDatabase('atomes-editions'));
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  let asked = false;
+  await page.route('**/api/catalog/editions', async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
+
+  await page.goto('/statistics');
+  await expect(lead(page)).toHaveText(`1 read in ${year}`);
+  await expect(page.getByRole('button', { name: `${month}: Read 1, Added 1` })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Most read' })).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('heading', { name: 'Most read' })).toHaveCount(0);
+  expect(asked).toBe(true);
+
+  letGo();
+  await expect(page.getByRole('heading', { name: 'Most read' })).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  // The same numbers as with no wait: the recorded BnF answer gives La Horde 700 pages.
+  await expect(page.locator('dl').filter({ has: page.getByRole('term').getByText('Pages read', { exact: true }) }).getByRole('definition')).toHaveText('700');
+  await expect(lead(page)).toHaveText(`1 read in ${year}`);
   await islandsLoaded(page);
 });

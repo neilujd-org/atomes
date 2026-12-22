@@ -131,6 +131,14 @@ describe('Series page', () => {
     expect(['Volume 1: read', 'Volume 2: not owned', 'Volume 3: owned, not read', 'Volume 4: not owned'].map((name) => screen.getByText(name))).toHaveLength(4);
   });
 
+  test.each([undefined, 'dropped'] as const)('a Series not followed (%s): no "missing" count, as Missing is only in a Followed Series (glossary)', async (follow) => {
+    await seriesPage(follow);
+
+    expect([count('owned'), count('read')]).toEqual(['2', '1']);
+    expect(screen.queryByText('missing', { selector: 'dt' })).toBeNull();
+    expect(document.querySelector('.series')?.getAttribute('data-tone')).toBe('not-owned');
+  });
+
   test('an Upcoming Volume gets no spine: only New & upcoming shows it (ADR 0023)', async () => {
     const upcoming = volume(6, 'A', { releaseDay: '2999-01-01', announced: true });
 

@@ -107,11 +107,11 @@ describe('Library screen', () => {
     await libraryScreen();
     const statusChips = () => within(screen.getAllByRole('group', { name: 'Reading Status' })[0]).getAllByRole('button').map((chip) => chip.textContent);
 
-    expect(statusChips()).toEqual(['All', 'Not yet', 'Reading', 'Read', 'Abandoned']);
+    expect(statusChips()).toEqual(['All', 'Not yet', 'Reading', 'Paused', 'Read', 'Abandoned']);
 
     fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'd' } });
 
-    expect(statusChips()).toEqual(['All2', 'Not yet1', 'Reading0', 'Read1', 'Abandoned0']);
+    expect(statusChips()).toEqual(['All2', 'Not yet1', 'Reading0', 'Paused0', 'Read1', 'Abandoned0']);
   });
 
   test('a search that finds nothing says so and offers Clear all', async () => {
@@ -226,6 +226,47 @@ describe('Owned or not', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear all' })[0]);
 
     expect(titles()).toEqual(['Astérix', 'Dune', 'La Horde du Contrevent']);
+  });
+});
+
+describe('No date (ATO-144)', () => {
+  // Astérix has a "Got on" day; La Horde has a Copy with no day; Dune is read with no finish day.
+  async function undatedLibrary() {
+    const { space } = memorySpace('sent');
+    await saveCopy(space, { isbn: books[0].isbn, works: [books[0].work.id], acquiredAt: '2026-10-01T00:00:00.000Z', createdAt: '2026-11-01T00:00:00.000Z' });
+    await saveCopy(space, { isbn: books[2].isbn, works: [books[2].work.id], createdAt: '2026-11-01T00:00:00.000Z' });
+    await saveReadingStatus(space, { work: books[1].work.id, isbn: books[1].isbn, status: 'read', updatedAt: '2026-11-02T00:00:00.000Z' });
+    render(<Library sources={{ open: () => Promise.resolve(space), editions: (isbns) => Promise.resolve(new Map(books.filter((each) => isbns.includes(each.isbn)).map((each) => [each.isbn, each]))), selection: noSelectionCalls }} />);
+    await screen.findAllByRole('list');
+  }
+  const noDate = () => within(screen.getAllByRole('group', { name: 'Dates' })[0]).getByRole('button', { name: /No date/ });
+
+  afterEach(() => history.replaceState(null, '', '/library'));
+
+  test('the "Add dates" link opens the Library with "No date" on: the books read with no finish day and with a Copy with no day', async () => {
+    history.replaceState(null, '', '/library?filter=undated');
+    await undatedLibrary();
+
+    expect(titles()).toEqual(['Dune', 'La Horde du Contrevent']);
+    expect(noDate().getAttribute('aria-pressed')).toBe('true');
+    expect(noDate().textContent).toBe('No date2');
+    expect(screen.getByRole('status').textContent).toBe('2 of 3 books');
+
+    fireEvent.click(noDate());
+
+    expect(titles()).toEqual(['Astérix', 'Dune', 'La Horde du Contrevent']);
+    expect(noDate().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('a plain Library has it off, with its count; a tap turns it on', async () => {
+    await undatedLibrary();
+
+    // Its count shows with no filter on: it is not the Library itself.
+    expect([noDate().getAttribute('aria-pressed'), noDate().textContent]).toEqual(['false', 'No date2']);
+
+    fireEvent.click(noDate());
+
+    expect(titles()).toEqual(['Dune', 'La Horde du Contrevent']);
   });
 });
 
