@@ -2,7 +2,8 @@
 // (section 1): BnF SRU, then SUDOC when BnF has no Series or Volume, Inventaire
 // for shared Work and Series identifiers and the cover, Open Library for a
 // cover, Series or Volume still missing. Only ISBNs leave the server, and the
-// cover URLs these sources gave, and the Wikimedia logos of Series.
+// cover URLs these sources gave, and the Wikimedia logos of Series. The BnF
+// cover API is asked apart, in the background (ATO-248, catalog.ts `checkBnfCover`).
 import { createHash } from 'node:crypto';
 import { isIsbn13, isSeriesId } from '../library/ids.ts';
 import type { Facts } from './facts.ts';
@@ -41,6 +42,10 @@ export const sourceUrls = {
     `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${encodeURIComponent(`bib.creationdate = "${day.replaceAll('-', '')}"`)}&recordSchema=unimarcxchange&maximumRecords=1000&startRecord=${start}`,
   bnfQuery: (query: string) =>
     `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${encodeURIComponent(query)}&recordSchema=unimarcxchange&maximumRecords=100&startRecord=1`,
+  // The front cover of an Edition, at its full size (600 × 900 px): every
+  // smaller size is 100 × 150 (ATO-248). The Catalog shrinks it (shrink-cover.ts).
+  bnfCover: (isbn: string) =>
+    `https://openapi.bnf.fr/couverture/image/image/recupererImage?ISBN=${encodeURIComponent(isbn)}&couverture=1&taille=originale`,
   openLibrary: (isbn: string) =>
     `https://openlibrary.org/search.json?isbn=${encodeURIComponent(isbn)}&fields=key,title,cover_i,series_key,series_name,series_position,number_of_pages_median`,
 };
@@ -280,17 +285,41 @@ export function politeFetch(userAgent: string, { gapMs = 1100, timeoutMs = 10_00
   };
 }
 
-// The cover URLs the sources give (Inventaire images, Open Library covers). The
-// server fetches covers for the browser, so it fetches nothing else: a cover URL
-// is source data, and a source could name any address.
+// The cover URLs the sources give (Inventaire images, Open Library covers), and
+// the BnF front cover of an ISBN-13, exactly as `sourceUrls.bnfCover` builds it.
+// The server fetches covers for the browser, so it fetches nothing else: a
+// cover URL is source data, and a source could name any address.
 export function isCoverUrl(raw: string): boolean {
   if (!URL.canParse(raw)) return false;
   const url = new URL(raw);
   if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+  const isbn = url.searchParams.get('ISBN') ?? '';
   return (
     (url.hostname === 'inventaire.io' && url.pathname.startsWith('/img/')) ||
-    (url.hostname === 'covers.openlibrary.org' && url.pathname.startsWith('/b/'))
+    (url.hostname === 'covers.openlibrary.org' && url.pathname.startsWith('/b/')) ||
+    (url.hostname === 'openapi.bnf.fr' && isIsbn13(isbn) && raw === sourceUrls.bnfCover(isbn))
   );
+}
+
+// An Inventaire cover comes first: readers can correct it there (ATO-248).
+export const isInventaireCover = (url: string | null) => url?.startsWith('https://inventaire.io/') === true;
+
+// The body of an answer, at most `max` bytes: a longer one, even sent in
+// chunks with no length, stops being read and gives undefined.
+export async function readAtMost(response: Response, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  if (Number(response.headers.get('content-length')) > max) {
+    await response.body?.cancel();
+    return undefined;
+  }
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  // Leaving the loop early cancels the stream.
+  for await (const chunk of (response.body ?? []) as AsyncIterable<Uint8Array<ArrayBuffer>>) {
+    size += chunk.byteLength;
+    if (size > max) return undefined;
+    chunks.push(chunk);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
 // A Series logo (ATO-60): the first Wikidata logo (P154) of the Inventaire

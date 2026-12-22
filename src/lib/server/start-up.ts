@@ -8,8 +8,9 @@
 // starts the PDS work that waits, in the background, now and every 15 minutes
 // (retry-pending.ts): the deletes that Profiles left pending (ATO-186, ADR 0022
 // "At the deploy") and the Public Profiles to sync; a reader whose session
-// ended waits for their next sign-in.
-import { catalog } from '../catalog/instance';
+// ended waits for their next sign-in. It also starts the BnF cover checks, one
+// Edition every 10 s (catalog/instance.ts).
+import { catalog, checkBnfCovers } from '../catalog/instance';
 import { errorLogText } from './accounts';
 import { accountStore, publishingService, sharingService } from './instance';
 import { repairSharedWorks, type Repair } from './repair-shared-works';
@@ -34,6 +35,7 @@ export function startUp(): void {
   }
   // The health check does not wait for the PDSs; a failure is logged and the next run tries again.
   retryPending(() => Promise.all([sharingService(), publishingService()]));
+  checkBnfCovers();
 }
 
 // Counts and record keys only: no Label name, no reader text in the log.

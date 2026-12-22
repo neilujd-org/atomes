@@ -44,7 +44,7 @@ import {
 } from './search.ts';
 import { shownEditions } from './shown.ts';
 import type { Publisher, SourceFetch } from './sources.ts';
-import { bnfSearch, fetchFacts, inventaireEditions, isCoverUrl, isLogoUrl, logoUrl, type Listed } from './sources.ts';
+import { bnfSearch, fetchFacts, inventaireEditions, isCoverUrl, isInventaireCover, isLogoUrl, logoUrl, readAtMost, sourceUrls, type Listed } from './sources.ts';
 
 // `id` is the best identifier the Catalog knows (ADR 0010 order); `sameAs`
 // holds the others that name the same Series, oldest first. `logo`: Wikidata
@@ -60,6 +60,9 @@ export interface Edition {
   language: string | null;
   format: string | null;
   cover: string | null;
+  // A cover from the BnF cover API (ATO-248), and the day the Catalog fetched
+  // it: its licence asks to name the source and that day (Book page).
+  coverSource?: { source: 'BnF'; day: string };
   work: { id: string; title: string };
   series: Series | null;
   // The Volumes the Edition holds, in order: several for an omnibus ("Tomes
@@ -242,6 +245,13 @@ export interface Catalog {
   cover(isbn: string): Promise<CoverLookup>;
   // The logo of the Series of the Edition (ATO-60): a Wikimedia PNG, fetched once and kept.
   logo(isbn: string): Promise<CoverLookup>;
+  // One step of the BnF cover check (ATO-248), run in the background by the
+  // server: asks the BnF cover API about the newest Edition with no Inventaire
+  // cover that it was never asked about, or had no cover a month ago. Keeps
+  // the picture it finds, shrunk; a "no cover" answer (404, or 500, which the
+  // BnF also gives for a fault) is kept with its day. `failed`: the BnF could
+  // not answer, nothing changed; `idle`: no Edition to ask about.
+  checkBnfCover(): Promise<'checked' | 'idle' | 'failed'>;
   // The Series of an identifier, its main one or a same_as one (ADR 0010);
   // undefined when this Catalog does not know it.
   series(id: string): Series | undefined;
@@ -267,6 +277,10 @@ const fillTtlMs = 7 * 24 * 3600 * 1000;
 // reader must not start a new BnF search while a source is down. Short enough
 // that "Try again" of Series Onboarding works the same visit.
 const fillRetryMs = 5 * 60 * 1000;
+
+// The BnF is asked again about an Edition it had no cover for after a month,
+// as the sources are about an Edition (editionTtlMs).
+const bnfMissTtlMs = 30 * 24 * 3600 * 1000;
 
 // Pictures only, never SVG: it can hold scripts.
 const coverTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -299,12 +313,14 @@ type EditionRow = {
   known_at: string | null;
   announced: number | null;
   corrected: number;
+  bnf_cover_at: string | null;
 };
 
 // Every identifier of a Series but its main one, oldest link first.
 const sameAsOf = (n: string) =>
   `(select json_group_array(id) from (select id from series_link where series = ${n} and id != series.id order by rowid))`;
-const selectEdition = `select edition.*, series.id as series_id, series.title as series_title, series.logo as series_logo, ${sameAsOf('series.n')} as same_as
+const selectEdition = `select edition.*, series.id as series_id, series.title as series_title, series.logo as series_logo, ${sameAsOf('series.n')} as same_as,
+    (select checked_at from bnf_cover where bnf_cover.isbn = edition.isbn and bytes is not null) as bnf_cover_at
   from ${shownEditions} as edition left join series on series.n = edition.series`;
 const selectSeries = `select series.n, series.id, series.title, series.bnf_id, series.logo, ${sameAsOf('series.n')} as same_as from series`;
 
@@ -320,7 +336,16 @@ const minted = (id: string) => id.startsWith('atomes:');
 
 // `host` mints `atomes:<host>:<ULID>` Series identifiers when no source has one.
 // `accounts`: the Accounts of library.sqlite, read by a migration step.
-export function createCatalog(options: { file: string; fetch: SourceFetch; host: string; accounts: DidAccounts; now?: () => Date }): Catalog {
+// `shrinkCover`: makes a BnF cover smaller (shrink-cover.ts); without it, as
+// in the nightly watch, `checkBnfCover` does nothing.
+export function createCatalog(options: {
+  file: string;
+  fetch: SourceFetch;
+  host: string;
+  accounts: DidAccounts;
+  now?: () => Date;
+  shrinkCover?: (bytes: Uint8Array) => Promise<Cover | undefined>;
+}): Catalog {
   const now = options.now ?? (() => new Date());
   // With a lock wait: the server and the nightly watch (scripts/watch.ts) both write.
   const db = openFile(options.file);
@@ -907,6 +932,11 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
     if (!('found' in result)) return result;
     const url = result.found.cover;
     if (!url || !isCoverUrl(url)) return { notFound: true };
+    // A BnF cover is kept by the background check only: this request never asks the BnF.
+    if (result.found.coverSource) {
+      const kept = db.prepare('select type, bytes from bnf_cover where isbn = ? and bytes is not null').get(isbn) as Cover | undefined;
+      return kept ? { found: kept } : { notFound: true };
+    }
     // Kept for this URL only: a refreshed Edition with another cover fetches it.
     const kept = db.prepare('select type, bytes from cover where isbn = ? and url = ?').get(isbn, url) as Cover | undefined;
     if (kept) return { found: kept };
@@ -940,13 +970,50 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
       if (!response.ok) return { unavailable: true };
       if (response.url && !allowed(response.url)) return { notFound: true };
       const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-      if (!types.includes(type) || Number(response.headers.get('content-length')) > maxCoverBytes) return { notFound: true };
-      found = { type, bytes: new Uint8Array(await response.arrayBuffer()) };
+      if (!types.includes(type)) return { notFound: true };
+      const bytes = await readAtMost(response, maxCoverBytes);
+      if (!bytes) return { notFound: true };
+      found = { type, bytes };
     } catch {
       return { unavailable: true };
     }
-    if (found.bytes.byteLength > maxCoverBytes) return { notFound: true };
     return { found };
+  }
+
+  async function checkBnfCover(): Promise<'checked' | 'idle' | 'failed'> {
+    if (!options.shrinkCover) return 'idle';
+    // Inventaire covers come first. The newest Editions first: a book a reader
+    // just scanned waits behind no old one.
+    const next = db
+      .prepare(
+        `select edition.isbn from edition left join bnf_cover on bnf_cover.isbn = edition.isbn
+          where (edition.cover is null or edition.cover not like 'https://inventaire.io/%')
+            and (bnf_cover.isbn is null or (bnf_cover.bytes is null and bnf_cover.checked_at < ?))
+          order by bnf_cover.isbn is not null, edition.fetched_at desc limit 1`,
+      )
+      .get(new Date(now().getTime() - bnfMissTtlMs).toISOString()) as { isbn: string } | undefined;
+    if (!next) return 'idle';
+    const isbn = next.isbn;
+    const url = sourceUrls.bnfCover(isbn);
+    let found: Cover | undefined;
+    try {
+      const response = await options.fetch(url);
+      if (response.status !== 404 && response.status !== 500 && !response.ok) return 'failed';
+      const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+      const allowed = response.ok && (!response.url || isCoverUrl(response.url)) && coverTypes.includes(type);
+      const bytes = allowed ? await readAtMost(response, maxCoverBytes) : undefined;
+      if (!allowed) await response.body?.cancel();
+      found = bytes && (await options.shrinkCover(bytes));
+    } catch {
+      return 'failed';
+    }
+    db.prepare('insert or replace into bnf_cover (isbn, checked_at, type, bytes) values (?, ?, ?, ?)').run(
+      isbn,
+      now().toISOString(),
+      found?.type ?? null,
+      found?.bytes ?? null,
+    );
+    return 'checked';
   }
 
   async function search(title: string, publisher?: string): Promise<SearchFound | { unavailable: true }> {
@@ -1136,6 +1203,7 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
     },
     cover,
     logo,
+    checkBnfCover,
     watched,
     search,
     find: async (words, language) => {
@@ -1196,7 +1264,10 @@ function toEdition(row: EditionRow): Edition {
     publisher: row.publisher,
     language: row.language,
     format: row.format,
-    cover: row.cover,
+    // Inventaire, then the BnF, then Open Library (ATO-248).
+    ...(row.bnf_cover_at && !isInventaireCover(row.cover)
+      ? { cover: sourceUrls.bnfCover(row.isbn), coverSource: { source: 'BnF' as const, day: row.bnf_cover_at.slice(0, 10) } }
+      : { cover: row.cover }),
     work: { id: row.work_id, title: row.work_title },
     series:
       row.series_id && row.series_title

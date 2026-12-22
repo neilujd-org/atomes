@@ -28,3 +28,8 @@ export function storedDay(value: string): string | undefined {
 export function releaseDayText(day: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 }
+
+// A day (`YYYY-MM-DD`) in full, as `language` writes it: the day the BnF gave a cover.
+export function longDayText(day: string, language: string): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
