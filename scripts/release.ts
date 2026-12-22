@@ -26,6 +26,7 @@ export const RELEASE_PREFIX = 'chore(release): v';
 export const RELEASE_SUBJECT = /^chore\(release\): v(\d+\.\d+\.\d+)(?: \(#\d+\))?$/;
 export const BRANCH = 'release/next';
 const PRODUCTION = 'production';
+const SITE = 'https://atomes.app'; // the production site (also in .github/workflows/release.yml)
 export const HIGHLIGHTS = ['<!-- highlights:start -->', '<!-- highlights:end -->'] as const;
 const NOTES = ['<!-- notes:start -->', '<!-- notes:end -->'] as const;
 
@@ -177,6 +178,16 @@ export function releaseBody(version: string, highlights: string, notes: string, 
 ## Before you deploy
 
 ${before}
+
+## Tests
+
+no-test-needed: this release only bumps the version; each pull request that it delivers brought its own tests.
+
+## Hand test scenario
+
+1. After the merge, wait until the production deployment in Coolify is complete.
+2. Open ${SITE}/health: it answers \`ok\`.
+3. Open ${SITE}/changelog: the top entry is "Version ${version}", with "On this instance".
 
 ## Release notes
 
