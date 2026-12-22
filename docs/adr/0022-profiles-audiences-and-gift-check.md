@@ -100,6 +100,10 @@ A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decis
 - **Two Reading Statuses of one Work meet** (an import, or the repair of a Work the Catalog dropped, `scripts/repair-shared-works.ts`). The newer gives the status and the current read; on equal dates, the existing one stays. The Earlier Reads of both records join, and the finished current read of the older record joins too. A read with the same start and finish days as one already there counts once, the current read that stays included. Of the reads with no day, the larger number of the two records stays, so the same file imported twice changes nothing. The report counts a joined record as replaced.
 - Accepted limit: a read the reader removed or corrected can come back from an old export.
 
+## Amendment 2026-12-22: Statistics leave out the numbers of the parts that are off (ATO-242)
+
+Statistics count only the records of the parts that are on, so a part that was off gave 0, and a visitor read it as "no book read". The number of a part that is off is now left out; a part that is on and empty still gives 0. "Read" and "Reading" need Reading Statuses, "Copies added" and "Owned" need Owned books, "Lent now" needs Loans (it counts the Copies of the Loans the page lists, with Owned books on or off), and "Followed Series" needs Followed Series. With no number left, Statistics say that there is nothing to show yet. The Settings hint says that Statistics count only the parts shown.
+
 ## Amendment 2026-12-22: the Rating on a Profile and in an import (ATO-234)
 
 A Reading Status now holds the Rating of the Work (ADR 0010, amendment 2026-12-22). Decision of the owner, 2026-12-22:
