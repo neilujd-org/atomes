@@ -32,6 +32,8 @@ export function fixtureName(url: string): string {
   if (host === 'inventaire.io' && uris.includes('|')) return `inventaire-batch-${hash(uris)}.json`;
   if (host === 'inventaire.io') return `inventaire-${uris.replace(':', '-')}.json`;
   if (host === 'openlibrary.org') return `openlibrary-${searchParams.get('isbn')}.json`;
+  // A Series logo (ATO-60): the PNG Wikimedia renders.
+  if (host === 'upload.wikimedia.org') return `wikimedia-${hash(pathname)}.png`;
   throw new Error(`No fixture name for ${url}`);
 }
 
@@ -44,7 +46,9 @@ export function recordedFetch(down: string[] = []) {
     calls.push(url);
     if (down.includes(new URL(url).host)) return Promise.resolve(new Response('down', { status: 503 }));
     const file = savedAnswer(url);
-    return Promise.resolve(file ? new Response(readFileSync(file, 'utf8')) : new Response('', { status: 404 }));
+    if (!file) return Promise.resolve(new Response('', { status: 404 }));
+    if (file.pathname.endsWith('.png')) return Promise.resolve(new Response(readFileSync(file), { headers: { 'content-type': 'image/png' } }));
+    return Promise.resolve(new Response(readFileSync(file, 'utf8')));
   };
   return { fetch, calls };
 }
