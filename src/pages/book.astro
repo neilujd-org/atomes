@@ -94,6 +94,8 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
               <Icon name="chevron-right" />
             </a>
           </nav>
+          <!-- Only for a BnF cover, which must name its source and the day it came (ATO-248). -->
+          <p class="hint" data-cover-source hidden></p>
         </div>
 
         <!-- A typed book whose ISBN the Catalog knows now (ATO-35): the reader moves it to the Catalog Work.
@@ -286,7 +288,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   import { isEditionWork, isWorkId } from '../lib/library/ids';
   import { reportNetwork, reportWaiting } from '../lib/connection';
   import { gotOn, saveCopy } from '../lib/library/copy';
-  import { dateFieldValue } from '../lib/library/day';
+  import { dateFieldValue, longDayText } from '../lib/library/day';
   import { saveFollow } from '../lib/library/follow';
   import { pageLanguage, t } from '../lib/i18n/i18n';
   import { loadLibrary, savedText, sendWhenOnline, waitingCount, worstState } from '../lib/library/library';
@@ -423,6 +425,9 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       volumeTitle: page.volumeTitle,
       volume,
     });
+    const coverSource = article.querySelector<HTMLElement>('[data-cover-source]')!;
+    coverSource.hidden = !page.coverSource;
+    coverSource.textContent = page.coverSource ? t('book.cover-source', longDayText(page.coverSource.day, pageLanguage())) : '';
     article.querySelector('[data-title]')!.textContent = page.title;
     article.querySelector('[data-volume-title]')!.textContent = page.volumeTitle ?? '';
     article.querySelector('[data-authors]')!.textContent = page.authors.join(', ');

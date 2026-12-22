@@ -42,6 +42,8 @@ export interface BookPage {
   volumes: number[];
   // A path on the Atomes server.
   cover: string | null;
+  // The BnF and the day it gave the cover (ATO-248); none for the other sources.
+  coverSource: Edition['coverSource'];
   status: Status;
   // Calendar days (day.ts); undefined on a record saved with none.
   startedAt: string | undefined;
@@ -142,6 +144,7 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
     volume: edition && edition.volume !== null ? String(edition.volume) : (details?.volume ?? null),
     volumes: edition?.volumes ?? [],
     cover: edition ? coverUrl(edition) : null,
+    coverSource: edition?.coverSource,
     status: readingStatus?.status ?? 'unread',
     startedAt: readingStatus?.startedAt,
     finishedAt: readingStatus?.finishedAt,
