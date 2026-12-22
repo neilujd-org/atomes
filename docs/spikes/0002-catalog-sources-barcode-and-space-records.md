@@ -82,6 +82,8 @@ Findings:
 - **Inventaire adds editions on top of Wikidata.** Its editions point to Wikidata Works and Series (One Piece `wd:Q673`, Frieren `wd:Q98642652`). It is the best cover source (11 of 20).
 - **Open Library has had a Series entity since 2026** (`/series/OL326110L`), but it appears only in `search.json`.
 - **Covers are the weak point.** BnF and SUDOC have none. No source had a cover for the three 2026 manga. No source states a cover licence.
+
+> **Note 2026-12-22 (ATO-248):** "BnF has none" was wrong. The BnF SRU records have no cover, but the BnF has a separate cover service, `openapi.bnf.fr/couverture` (beta), that gives the front cover of many recent French books (for example 9791043311093, 600 × 900 JPEG). Reuse must name the BnF and the day the cover came. The Catalog now asks it after Inventaire and before Open Library: ADR 0010, amendment 2026-12-22 (4).
 - Volume values need normalisation: "[5]", "[Tome 3]", "I".
 
 ### Recommended source order for Catalog v0

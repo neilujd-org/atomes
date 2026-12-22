@@ -10,6 +10,7 @@ import { sourceCodeUrl } from '../source-code';
 import { type CatalogAccess, createIpLimit } from './access';
 import type { Catalog } from './catalog';
 import { createCatalog } from './catalog';
+import { shrinkCover } from './shrink-cover';
 import { politeFetch } from './sources';
 
 // Development only, with CATALOG_SOURCES=recorded: the Catalog answers from the
@@ -47,7 +48,28 @@ export function catalog(): Catalog {
       host: origin ? new URL(origin).host : 'localhost',
       // Opens library.sqlite after its own steps: a Catalog step reads its Accounts.
       accounts: accountStore(),
+      shrinkCover,
     });
   }
   return instance;
+}
+
+// The BnF covers (ATO-248, ADR 0004 amendment 2026-12-22): one Edition every
+// 10 s, in the background, never in a reader's wait. After a BnF fault, it
+// rests one hour. Requests only read the kept covers: no visitor can make the
+// server ask the BnF faster.
+const bnfCoverPaceMs = 10_000;
+const bnfCoverRestMs = 3600_000;
+
+export function checkBnfCovers(): void {
+  const next = (ms: number) => setTimeout(step, ms).unref();
+  function step() {
+    catalog()
+      .checkBnfCover()
+      .then(
+        (result) => next(result === 'failed' ? bnfCoverRestMs : bnfCoverPaceMs),
+        () => next(bnfCoverRestMs),
+      );
+  }
+  next(bnfCoverPaceMs);
 }

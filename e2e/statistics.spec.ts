@@ -9,6 +9,10 @@ import { expect, quickAdd, test } from './test';
 // Leave a page only once its islands have loaded: an island whose load the
 // navigation stops is an unhandled rejection in WebKit.
 const islandsLoaded = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+// Tap a page only once its view transition has ended: until then every tap
+// goes to <html>, not to the link under it, in WebKit and Chromium (ATO-233).
+// The islands can load before it ends.
+const transitionDone = (page: Page) => expect(page.locator('html:active-view-transition')).toHaveCount(0);
 // The lead number and its period, one line: "1 read in 2026".
 const lead = (page: Page) => page.getByRole('region', { name: 'In short' }).locator('p').first();
 
@@ -33,6 +37,9 @@ test('mark a book read, then a bulk mark; the period and the Label survive Back 
 
   // From You (the tab bar has no Statistics), the row of Settings.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'You' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await islandsLoaded(page);
+  await transitionDone(page);
   await page.getByRole('main').getByRole('link', { name: 'Statistics' }).click();
   await expect(page).toHaveURL(/\/statistics$/);
   // No read has a day yet: the totals, and how to add days.

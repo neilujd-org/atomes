@@ -1,12 +1,12 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
-import { expect, test } from 'vitest';
-import { grantsRetiredSharing } from '../auth/client-config';
+import { expect, test, vi } from 'vitest';
+import { grantsRetiredSharing, identityScope, oauthScope } from '../auth/client-config';
 import { retiredSharedCollections } from '../sharing/retired';
 import { createAccounts } from './accounts';
 import { createAuthStore } from './auth-store';
 import { openDatabase } from './migrate';
 import { authSteps, librarySteps } from './migrations';
-import { createOAuthClient, repoAccess } from './oauth';
+import { createOAuthClient, oauthPort, repoAccess } from './oauth';
 import { secretBox } from './secret-box';
 import { readSettings } from './settings';
 
@@ -53,4 +53,13 @@ test('a reader with no OAuth session has no repo to write to', async () => {
   const { client } = await confidentialClient();
 
   expect(await repoAccess(client, grantsRetiredSharing, retiredSharedCollections).repoOf('did:plc:abcdefghijklmnopqrstuvwx')).toBeUndefined();
+});
+
+test('authorize asks the PDS for the identity only, or for write access, as the server chose (ATO-76)', async () => {
+  const { client } = await confidentialClient();
+  const authorize = vi.spyOn(client, 'authorize').mockResolvedValue(new URL('https://pds.test/oauth/authorize'));
+  const port = oauthPort(client);
+  await port.authorize('reader.test', 'state', 'identity');
+  await port.authorize('reader.test', 'state', 'write');
+  expect(authorize.mock.calls.map(([, options]) => options?.scope)).toEqual([identityScope, oauthScope]);
 });

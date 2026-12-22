@@ -19,6 +19,7 @@
 // `privacy.inactive` (the delete of an Account with no activity for 2 years), the end of
 // `privacy.rights` and of `privacy.processor-mail`, and the date of 22 December 2026 were
 // approved by the owner on 2026-12-22, in the pull request of ATO-78.
+// `privacy.bookhive` (Import from BookHive, ADR 0022 amendment): approved by the owner on 2026-12-22 (ATO-196).
 import Notice from '../components/Notice.astro';
 import AppShell from '../layouts/AppShell.astro';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
@@ -54,6 +55,7 @@ const sections = [
     texts: [
       mailProcessor ? t('privacy.processor-mail', mailProcessor) : notGiven(t, 'PRIVACY_MAIL_PROCESSOR'),
       backups ? backupText : t('privacy.no-backups'),
+      t('privacy.bookhive'),
       ...(analytics ? [t('privacy.processor-analytics', new URL(analytics.origin).host)] : []),
     ],
   },

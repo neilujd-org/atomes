@@ -8,11 +8,12 @@
 // starts the PDS work that waits, in the background, now and every 15 minutes
 // (retry-pending.ts): the deletes that Profiles left pending (ATO-186, ADR 0022
 // "At the deploy") and the Public Profiles to sync; a reader whose session
-// ended waits for their next sign-in.
+// ended waits for their next sign-in. It also starts the BnF cover checks, one
+// Edition every 10 s (catalog/instance.ts).
 // And it warns, then deletes, the Accounts with no activity for 2 years
 // (inactive-accounts.ts), now and every 24 hours.
 import type { DatabaseSync } from 'node:sqlite';
-import { catalog } from '../catalog/instance';
+import { catalog, checkBnfCovers } from '../catalog/instance';
 import { forgetAccount } from './account-data';
 import { errorLogText } from './accounts';
 import { deleteDeps } from './admin-instance';
@@ -42,6 +43,7 @@ export function startUp(): void {
   }
   // The health check does not wait for the PDSs; a failure is logged and the next run tries again.
   retryPending(() => Promise.all([sharingService(), publishingService()]));
+  checkBnfCovers();
   inactiveAccounts();
   setInterval(inactiveAccounts, inactiveRunEveryMs).unref();
 }

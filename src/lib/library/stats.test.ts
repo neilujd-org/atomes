@@ -660,3 +660,61 @@ describe('Reading Goal (ATO-200)', () => {
     expect(stats(reads, books).goal).toBeNull();
   });
 });
+
+// ATO-239: a Work counts once in each period where the reader finished it, with its one rating.
+describe('ratings', () => {
+  const akira = edition('Akira');
+  const berserk = edition('Berserk');
+  const chobits = edition('Chobits');
+  const dragonBall = edition('Dragon Ball');
+  const eden = edition('Eden');
+  const fruitsBasket = edition('Fruits Basket');
+  const books = [akira, berserk, chobits, dragonBall, eden, fruitsBasket];
+  const rated = (each: Edition, rating: number, days: Partial<ReadingStatus> = {}) => status(each, 'read', { rating, ...days });
+  const shelves = {
+    copies: [copy([akira])],
+    readingStatuses: [
+      // 4.5 stars, read in 2026.
+      rated(akira, 9, { finishedAt: day('2026-03-01') }),
+      // 4 stars, read in 2025 and again in 2026.
+      rated(berserk, 8, { finishedAt: day('2026-04-01'), earlierReads: [{ finishedAt: day('2025-06-01') }] }),
+      // Half a star, read twice in 2026.
+      rated(chobits, 1, { finishedAt: day('2026-05-01'), earlierReads: [{ finishedAt: day('2026-02-01') }] }),
+      // Read in 2026, no rating.
+      read(dragonBall, '2026-07-01'),
+      // 5 stars, read with no finish day: All time only.
+      rated(eden, 10),
+      // Rated, never read: no read, so not here.
+      status(fruitsBasket, 'unread', { rating: 6 }),
+    ],
+  };
+  const bars = (five: number, four: number, three: number, two: number, one: number) =>
+    [five, four, three, two, one].map((count, at) => ({ stars: 5 - at, count }));
+  const ratingsIn = (period: 'all' | number, ownedOnly = false) => stats(shelves, books, { query: { period, label: null, ownedOnly } }).ratings;
+
+  test('a year: each Work finished in it once, the average in stars, one bar per whole star (4.5 is 4, a half star is 1)', () => {
+    expect(ratingsIn(2026)).toEqual({ average: 3, stars: bars(0, 2, 0, 0, 1), unrated: 1 });
+  });
+
+  test('a Work read in two years counts in each', () => {
+    expect(ratingsIn(2025)).toEqual({ average: 4, stars: bars(0, 1, 0, 0, 0), unrated: 0 });
+  });
+
+  test('All time: each Work read once, with the reads that have no finish day', () => {
+    expect(ratingsIn('all')).toEqual({ average: 3.5, stars: bars(1, 2, 0, 0, 1), unrated: 1 });
+  });
+
+  test('"owned only" applies, as to the other numbers', () => {
+    expect(ratingsIn(2026, true)).toEqual({ average: 4.5, stars: bars(0, 1, 0, 0, 0), unrated: 0 });
+  });
+
+  test('the average has one decimal', () => {
+    const three = { readingStatuses: [rated(akira, 9, { finishedAt: day('2026-03-01') }), rated(berserk, 8, { finishedAt: day('2026-03-01') }), rated(chobits, 8, { finishedAt: day('2026-03-01') })] };
+    // (4.5 + 4 + 4) / 3 = 4.1666…
+    expect(stats(three, books).ratings.average).toBe(4.2);
+  });
+
+  test('a period with no rated Work has no average', () => {
+    expect(ratingsIn(2024)).toEqual({ average: null, stars: bars(0, 0, 0, 0, 0), unrated: 0 });
+  });
+});

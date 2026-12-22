@@ -395,6 +395,13 @@ const correctionSends: Step = (db) =>
     create table if not exists inventaire_series (series text primary key, uri text not null);
   `);
 
+// BnF covers (ATO-248): one row per Edition the BnF cover API was asked about,
+// and the day. `bytes` is the shrunk picture (shrink-cover.ts), or null when
+// the BnF had none: asked again a month later. No row is made here: the
+// background check asks about one Edition at a time (catalog.ts, `checkBnfCover`).
+const bnfCovers: Step = (db) =>
+  db.exec('create table if not exists bnf_cover (isbn text primary key, checked_at text not null, type text, bytes blob)');
+
 // What the Catalog steps read of `library.sqlite`, after its own steps ran.
 export type DidAccounts = { findDid(did: Did): AccountId | undefined };
 
@@ -422,4 +429,5 @@ export const catalogSteps = (accounts: DidAccounts): readonly Step[] => [
   watchReports,
   seriesLogos,
   correctionSends,
+  bnfCovers,
 ];
