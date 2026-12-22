@@ -281,3 +281,7 @@ Statistics (ADR 0019) show a reader's count of books read in a year against a go
 - **Import (ADR 0022):** the same year in both keeps the newer record, by `updatedAt`, as for every record keyed by its meaning.
 - **A goal in books only.** A goal in pages is out of scope.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
+
+## Amendment 2026-12-22: `rating` on the Reading Status (ATO-234)
+
+`app.atomes.readingStatus` gets one optional field, `rating`: an integer from 1 to 10, the Rating of the Work as 5 stars with halves (1 is half a star, 10 is 5 stars). Absent means no Rating; there is no 0. There is no new collection: one Rating per Work, kept through every read, as the Earlier Reads are. Rating a Work with no Reading Status makes an *unread* one. The server checks the value against the lexicon, and code that reads a record ignores a value out of range. The change is backward compatible: an older app that does not know the field keeps the record as it is, and its own writes of the Reading Status drop the Rating (it rebuilds the record field by field). The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).

@@ -1,7 +1,7 @@
 // The Library in List mode: the books under letters, and the A to Z index
 // that jumps to a letter. The rules are in src/lib/library/letters.ts.
 import { t } from '../lib/i18n/i18n';
-import { volumeLine, type LibraryBook } from '../lib/library/browse';
+import { volumeLine, type LibraryBook, type SortBy } from '../lib/library/browse';
 import { otherLetters, type Listed } from '../lib/library/letters';
 import { bookHref } from '../lib/library/model';
 import { Chunks, useBookWindow, type WindowKeep } from './book-window';
@@ -66,14 +66,14 @@ function jump(from: HTMLElement, target: string) {
 }
 
 // The rows near the screen only (book-window.tsx); every letter stays, so the index finds it.
-export function LibraryList({ groups, keep }: Pick<Listed, 'groups'> & { keep: WindowKeep }) {
+export function LibraryList({ groups, sort, keep }: Pick<Listed, 'groups'> & { sort: SortBy; keep: WindowKeep }) {
   const { root, groups: chunked } = useBookWindow('list', groups.map(({ books }) => books), { rows: 24, guess: 60, ...keep });
   return (
     <div class="library-list" ref={root}>
       {groups.map(({ letter, target }, at) => (
         <section key={target} id={target} class="library-group" aria-labelledby={`${target}-title`} tabIndex={-1}>
           <h2 id={`${target}-title`} class="library-letter small-heading" aria-label={spoken(letter)}>
-            {letter ?? t('library.sort.added')}
+            {letter ?? t(`library.sort.${sort}`)}
           </h2>
           <Chunks chunks={chunked[at] ?? []} item={(book) => <Row key={book.work} book={book} />} />
         </section>

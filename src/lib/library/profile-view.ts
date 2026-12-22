@@ -5,7 +5,7 @@
 import { translator, type Language } from '../i18n/i18n';
 import { dateFieldValue, releaseDayText } from './day';
 import { libraryBooks } from './browse';
-import { earlierReadsOf, latestFirst } from './reads';
+import { earlierReadsOf, latestFirst, ratingOf } from './reads';
 import type { Editions, Library } from './model';
 import { statistics } from './stats';
 import { knownStatus, type Status } from './statuses';
@@ -23,6 +23,8 @@ export interface ProfileView {
     finishedAt: string | undefined;
     // The earlier reads of a Work read again (ATO-235), the latest first.
     earlierReads: { startedAt: string | undefined; finishedAt: string | undefined }[];
+    // 1 to 10, half stars (ATO-234).
+    rating: number | undefined;
   }[];
   toBuy?: { title: string; volume: string }[];
   loans?: { title: string | undefined; volume: string; lentAt: string; returnedAt: string | undefined }[];
@@ -54,6 +56,7 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
       startedAt: day(value.startedAt),
       finishedAt: day(value.finishedAt),
       earlierReads: latestFirst(earlierReadsOf(value)).map((read) => ({ startedAt: day(read.startedAt), finishedAt: day(read.finishedAt) })),
+      rating: ratingOf(value),
     }));
   }
   if (parts.toBuy) view.toBuy = library.toBuy.map(({ value }) => named(value.isbn));

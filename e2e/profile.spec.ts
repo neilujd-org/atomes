@@ -41,5 +41,5 @@ test('A shares a Profile with Owned books and Statistics, and B finds it by name
   await expect(page.locator('[data-stat="owned"]')).toHaveText('1');
   // Parts left off do not show.
   await expect(page.getByRole('region', { name: 'Loans' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Reading Statuses' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Reading Statuses and ratings' })).toHaveCount(0);
 });
