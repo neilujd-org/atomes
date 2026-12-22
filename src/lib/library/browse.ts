@@ -55,7 +55,7 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
       authors: page.authors,
       series: page.series,
       volume: page.volume,
-      cover: page.cover,
+      cover: page.photo?.url ?? page.cover,
       status: page.status,
       owned: ownsWork(work, library),
       labels: labels.filter(({ value }) => value.works.includes(work) || onSeries(value, series)).map(({ rkey }) => rkey),

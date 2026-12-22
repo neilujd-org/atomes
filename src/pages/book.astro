@@ -149,6 +149,25 @@ const choices = [
             <span data-add-copy-label>{t('book.add-copy')}</span>
           </a>
         </section>
+
+        <!-- Cover Photo (ATO-34): for a book with a Copy and no Catalog cover, or
+             with a photo (renderPhoto()). The file field is the button: no crop tool. -->
+        <section class="group card" aria-labelledby="photo-title" data-photo hidden>
+          <h2 class="small-heading" id="photo-title">{t('book.photo')}</h2>
+          <p class="hint" data-photo-text></p>
+          <div class="photo-actions">
+            <label class="button photo-pick" data-photo-pick>
+              <input class="visually-hidden" type="file" accept="image/*" data-photo-file />
+              <Icon name="plus" />
+              <span data-photo-pick-label>{t('book.photo-add')}</span>
+            </label>
+            <button class="button button-quiet" type="button" data-photo-remove hidden>
+              <Icon name="trash" />
+              <span>{t('book.photo-remove')}</span>
+            </button>
+          </div>
+          <p class="hint" data-photo-offline hidden>{t('book.photo-offline')}</p>
+        </section>
       </div>
     </article>
   </div>
@@ -268,6 +287,7 @@ const choices = [
   import { bookHref, bookIsbns, bookPage, dayCorrection, earlierReadChange, lend, readAgain, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
   import { followOnRead } from '../lib/library/onboarding';
   import { removeCopy, type Removed } from '../lib/library/remove-copy';
+  import { loadPhotos, maxPhotos, removePhoto, uploadPhoto } from '../lib/library/cover-photo';
   import { saveReadingStatus, statuses, type ReadingStatus } from '../lib/library/reading-status';
   import { seriesHref, seriesNeighbours, suggestsDrop } from '../lib/library/series';
   import { isNetworkFailure } from '../lib/network';
@@ -375,7 +395,7 @@ const choices = [
     document.querySelector('[data-view-title]')!.textContent = page.title;
     const volume = page.volumes.length > 0 ? t('book.volumes', page.volumes) : page.volume ? t('book.volume', page.volume) : '';
     showCover(cover, {
-      src: page.cover,
+      src: page.photo?.url ?? page.cover,
       title: page.title,
       series: page.series,
       volumeTitle: page.volumeTitle,
@@ -397,6 +417,7 @@ const choices = [
     seriesLine.replaceChildren(...parts.flatMap((part, index) => (index === 0 ? [part] : [' · ', part])), ...(known && parts.length ? [' · '] : []));
     article.querySelector<HTMLElement>('[data-series-line]')!.hidden = !known && parts.length === 0;
     showNeighbours();
+    renderPhoto(page);
     renderIsland(
       known
         ? h(SeriesCorrection, {
@@ -782,6 +803,72 @@ const choices = [
     });
   }
 
+  // Cover Photo (ATO-34). Add or Replace for a book with no Catalog cover;
+  // with a Catalog cover, only Remove. Adding needs the network.
+  const photoBox = article.querySelector<HTMLElement>('[data-photo]')!;
+  const photoFile = photoBox.querySelector<HTMLInputElement>('[data-photo-file]')!;
+  const photoPick = photoBox.querySelector<HTMLElement>('[data-photo-pick]')!;
+  const photoRemove = photoBox.querySelector<HTMLButtonElement>('[data-photo-remove]')!;
+  const photoOffline = photoBox.querySelector<HTMLElement>('[data-photo-offline]')!;
+
+  function renderPhoto({ copies, cover: catalogCover, photo }: BookPage) {
+    photoBox.hidden = copies.length === 0 || (catalogCover !== null && !photo);
+    photoBox.querySelector('[data-photo-text]')!.textContent = t(catalogCover ? 'book.photo-catalog-cover' : 'book.photo-text');
+    photoPick.hidden = catalogCover !== null;
+    photoPick.querySelector('[data-photo-pick-label]')!.textContent = t(photo ? 'book.photo-replace' : 'book.photo-add');
+    photoRemove.hidden = !photo;
+    photoFile.disabled = sending || !navigator.onLine;
+    photoPick.setAttribute('aria-disabled', String(photoFile.disabled));
+    photoPick.setAttribute('aria-busy', String(sending));
+    photoOffline.hidden = navigator.onLine || catalogCover !== null;
+  }
+
+  async function photoChanged(change: () => Promise<boolean | string>) {
+    if (!page || sending) return;
+    sending = true;
+    renderPhoto(page);
+    try {
+      const done = await change();
+      if (done === true) {
+        library = { ...library, photos: await loadPhotos() };
+        render();
+      } else toast(typeof done === 'string' ? done : t('book.photo-failed'), { error: true });
+    } finally {
+      sending = false;
+      if (page) renderPhoto(page);
+    }
+  }
+
+  photoFile.addEventListener('change', () => {
+    const file = photoFile.files?.[0];
+    photoFile.value = '';
+    const isbn = page?.photo?.isbn ?? page?.copies[0]?.isbn;
+    if (!file || !isbn) return;
+    void photoChanged(async () => {
+      const sent = await uploadPhoto(isbn, file);
+      if ('version' in sent) {
+        toast(t('book.photo-added'));
+        return true;
+      }
+      if (sent.error === 'Offline') return t('book.photo-offline');
+      if (sent.error === 'TooManyPhotos') return t('book.photo-too-many', maxPhotos);
+      if (sent.error === 'Unreadable' || sent.error === 'NotJpeg') return t('book.photo-unreadable');
+      return false;
+    });
+  });
+
+  photoRemove.addEventListener('click', () => {
+    const isbn = page?.photo?.isbn;
+    if (!isbn) return;
+    void photoChanged(async () => {
+      const removed = await removePhoto(isbn);
+      if (removed) toast(t('book.photo-removed'));
+      return removed;
+    });
+  });
+
+  for (const event of ['online', 'offline']) addEventListener(event, () => page && renderPhoto(page));
+
   async function start() {
     if (!isWorkId(work)) return showNotFound(undefined, { title: t('book.not-found'), text: t('book.bad-link') });
     const own = await openOwnSpace();
@@ -790,7 +877,8 @@ const choices = [
     space = own.space;
     listing = freshListing(
       async () => {
-        const loaded = await loadLibrary(space);
+        const [loaded, photos] = await Promise.all([loadLibrary(space), loadPhotos()]);
+        loaded.library.photos = photos;
         const missing = [...new Set([...bookIsbns(work, loaded.library), ...(named ? [named] : [])])].filter((isbn) => !editions.has(isbn));
         for (const [isbn, edition] of await lookupEditions(missing)) editions.set(isbn, edition);
         return { ...loaded, waiting: await waitingCount(space) };
@@ -1112,6 +1200,21 @@ const choices = [
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-8);
+  }
+
+  .photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+  }
+
+  .photo-pick {
+    cursor: pointer;
+  }
+
+  .photo-pick:has(input:focus-visible) {
+    outline: var(--stroke) solid var(--accent);
+    outline-offset: var(--stroke);
   }
 
   .copies {

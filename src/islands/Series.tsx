@@ -26,8 +26,9 @@ import { saveFollow, type Follow } from '../lib/library/follow';
 import { isSeries, readIsbn } from '../lib/library/ids';
 import { loadLibrary, savedText, sendWhenOnline, waitingCount, worstState } from '../lib/library/library';
 import { lineName } from '../lib/catalog/lines';
-import { bookHref, lineLabel, statusChange, type Library } from '../lib/library/model';
+import { bookHref, coverOf, lineLabel, statusChange, type Library } from '../lib/library/model';
 import { followOnRead } from '../lib/library/onboarding';
+import { loadPhotos } from '../lib/library/cover-photo';
 import { liveReports, type ReportSources } from '../lib/library/report-client';
 import { saveReadingStatus } from '../lib/library/reading-status';
 import {
@@ -141,7 +142,8 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
       offerUndo();
       listing.current = freshListing(
         async () => {
-          const read = await loadLibrary(own);
+          const [read, photos] = await Promise.all([loadLibrary(own), loadPhotos()]);
+          read.library.photos = photos;
           await askCatalog(read.library);
           return { ...read, waiting: await waitingCount(own) };
         },
@@ -447,7 +449,7 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
           <span class="glow-ring glow-r1" aria-hidden="true" />
           <span class="glow-ring glow-r2" aria-hidden="true" />
           <span class="glow-ring glow-r3" aria-hidden="true" />
-          <EditionCover class="series-cover" edition={cover} series={seriesTitle} />
+          <EditionCover library={library} class="series-cover" edition={cover} series={seriesTitle} />
         </div>
         <div class="series-text">
           <p class="series-tags">
@@ -607,7 +609,7 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
               {/* Desktop: the cover above the spine while the mouse is on it. A tap only opens the sheet. */}
               {peek?.volume === volume && (
                 <div class="series-peek" data-align={peek.align}>
-                  <EditionCover class="series-peek-cover" edition={printing} series={seriesTitle} />
+                  <EditionCover library={library} class="series-peek-cover" edition={printing} series={seriesTitle} />
                 </div>
               )}
               <button
@@ -736,7 +738,7 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
             </button>
             {/* The book: one tap opens its Book page. */}
             <a class="series-sheet-book" href={bookHref(spine.edition.work.id)}>
-              <EditionCover class="series-sheet-cover" edition={spine.edition} series={seriesTitle} />
+              <EditionCover library={library} class="series-sheet-cover" edition={spine.edition} series={seriesTitle} />
               <span class="series-sheet-text">
                 <h2 class="series-sheet-title" id="series-sheet-title">
                   {spine.edition.volumeTitle ?? spine.edition.title}
@@ -847,11 +849,12 @@ function OtherEditionChoices({
 }
 
 // The cover of one Edition (header, spine hover, Volume sheet); the default cover when it has none.
-function EditionCover({ class: name, edition, series }: { class: string; edition: Edition; series: string }) {
+// The reader's Cover Photo shows in front of the Catalog cover (coverOf).
+function EditionCover({ class: name, edition, series, library }: { class: string; edition: Edition; series: string; library: Library | undefined }) {
   return (
     <Cover
       class={name}
-      src={coverUrl(edition)}
+      src={library ? coverOf(edition, library) : coverUrl(edition)}
       title={edition.title}
       series={series}
       volumeTitle={edition.volumeTitle}

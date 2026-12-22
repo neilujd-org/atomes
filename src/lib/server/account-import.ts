@@ -16,10 +16,12 @@ import type { AccountId } from './accounts';
 import type { Hidden } from './hidden';
 import type { Profiles } from './profile';
 import type { LibraryStore } from './library-store';
+import { copyIsbns, maxPhotoBytes, maxPhotos, photoProblem, type CoverPhotos } from './cover-photos';
 
 export const importPath = '/api/account/import';
-// A Library of tens of thousands of records stays far under this.
-export const largestImport = 10 * 1024 * 1024;
+// A Library of tens of thousands of records stays far under 10 MiB; the Cover
+// Photos add at most maxPhotos × maxPhotoBytes, a third larger in base64.
+export const largestImport = 10 * 1024 * 1024 + Math.ceil((maxPhotos * maxPhotoBytes * 4) / 3);
 const longestName = 40;
 
 export interface ImportDeps {
@@ -27,6 +29,7 @@ export interface ImportDeps {
   library: Pick<LibraryStore, 'get' | 'list' | 'put'>;
   profiles: Pick<Profiles, 'settings' | 'save'>;
   hidden: Pick<Hidden, 'marks' | 'set'>;
+  photos: Pick<CoverPhotos, 'get' | 'put' | 'isFull'>;
   // Called after each record written, as the Library API does (Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
   // Called once at the end when the import changed what a Public Profile shows besides records:
@@ -48,6 +51,8 @@ export interface ImportReport {
   hiddenAdded: number;
   // The existing Profile had a wider Audience: it is Private now.
   madePrivate: boolean;
+  // The Cover Photos added (one already there stays).
+  photosAdded: number;
 }
 
 type Json = Record<string, unknown>;
@@ -83,9 +88,9 @@ function compatible(base: unknown, sent: unknown): unknown {
   return typeof sent === typeof base ? sent : base;
 }
 
-export function importLibrary(file: unknown, { account, library, profiles, hidden, onWrite, onImported }: ImportDeps): ImportReport | { error: string } {
+export function importLibrary(file: unknown, { account, library, profiles, hidden, photos, onWrite, onImported }: ImportDeps): ImportReport | { error: string } {
   if (!isObject(file) || !isObject(file.records)) return { error: 'This is not an Atomes export file.' };
-  const report: ImportReport = { added: 0, replaced: 0, kept: 0, skipped: 0, skippedRecords: [], duplicates: [], profile: 'none', hiddenAdded: 0, madePrivate: false };
+  const report: ImportReport = { added: 0, replaced: 0, kept: 0, skipped: 0, skippedRecords: [], duplicates: [], profile: 'none', hiddenAdded: 0, madePrivate: false, photosAdded: 0 };
   const skip = (collection: string, rkey: string, reason: string) => {
     report.skipped += 1;
     report.skippedRecords.push({ collection, rkey, reason });
@@ -214,7 +219,24 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
     }
   }
 
-  // 6. The Profile: a whole row. An Account with one keeps it, but Private. Without
+  // 6. Cover Photos (ATO-34), with the rules of the upload (cover-photos.ts), for
+  // an ISBN with a Copy once the Copies are in. One already there stays.
+  const withCopy = copyIsbns(account, library);
+  for (const entry of Array.isArray(file.photos) ? (file.photos as unknown[]) : []) {
+    const isbn = isObject(entry) && typeof entry.isbn === 'string' ? entry.isbn : '';
+    const bytes = isObject(entry) && typeof entry.data === 'string' ? Buffer.from(entry.data, 'base64') : undefined;
+    const problem = !bytes || !isObject(entry) || entry.type !== 'image/jpeg' ? 'NotJpeg' : photoProblem(bytes);
+    if (!withCopy.has(isbn)) skip('photo', isbn.slice(0, 20), 'Its book is not in your Library.');
+    else if (problem) skip('photo', isbn, problem === 'TooLarge' ? 'The photo is too large.' : 'The photo is not a JPEG picture.');
+    else if (photos.get(account, isbn)) continue;
+    else if (photos.isFull(account)) skip('photo', isbn, `A Library has at most ${maxPhotos} photos.`);
+    else {
+      photos.put(account, isbn, bytes!);
+      report.photosAdded += 1;
+    }
+  }
+
+  // 7. The Profile: a whole row. An Account with one keeps it, but Private. Without
   // one, it takes the settings of the file, Private.
   const current = profiles.settings(account);
   const { link, ...mine } = current;
@@ -245,7 +267,7 @@ const reply = (status: number, body: unknown) => Response.json(body, { status, h
 
 // Reads the body up to `limit` bytes, and stops reading as soon as it passes:
 // a body with no `content-length` (chunked) is never held whole.
-async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
+export async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

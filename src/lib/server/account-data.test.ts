@@ -22,6 +22,7 @@ import { createHidden, type Hidden } from './hidden';
 import { createGuests, type Guests } from './guests';
 import { createGiftChecks, type GiftChecks } from './gift-checks';
 import { createProfiles, type Profiles } from './profile';
+import { createCoverPhotos, type CoverPhotos } from './cover-photos';
 import { allPartsOff } from '../library/visible';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { openDatabase } from './migrate';
@@ -57,6 +58,7 @@ let profiles: Profiles;
 let hidden: Hidden;
 let guests: Guests;
 let giftChecks: GiftChecks;
+let photos: CoverPhotos;
 // The reader's public repo on their PDS: none until a test gives one.
 let repoOf: RepoAccess['repoOf'];
 
@@ -75,6 +77,7 @@ function open() {
   profiles = createProfiles(libraryDb);
   guests = createGuests(libraryDb);
   giftChecks = createGiftChecks({ db: libraryDb });
+  photos = createCoverPhotos(libraryDb);
   sharing = createSharing({ db: openDatabase(file, librarySteps), access, didOf: (account) => accounts.identitiesOf(account).did });
   publishing = createPublishing({
     db: openDatabase(file, librarySteps),
@@ -107,8 +110,8 @@ function signedIn(did: Did): string {
   return /atomes_session=([^;]*)/.exec(response.headers.get('set-cookie')!)![1];
 }
 
-function request(cookie: string, method: string, path: string): Promise<Response> {
-  const request = new Request(`${app}${path}`, { method, headers: { cookie: `${sessionCookie}=${cookie}` } });
+function request(cookie: string, method: string, path: string, body?: string): Promise<Response> {
+  const request = new Request(`${app}${path}`, { method, body, headers: { cookie: `${sessionCookie}=${cookie}` } });
   const reader = readerOf(request, { store: auth })!;
   return handleAccountRequest(request, {
     account: reader.account,
@@ -125,6 +128,7 @@ function request(cookie: string, method: string, path: string): Promise<Response
     hidden,
     guests,
     giftChecks,
+    photos,
   });
 }
 
@@ -143,6 +147,26 @@ test('the export holds the Hidden marks of the Account only', async () => {
   const body = (await (await request(a, 'GET', '/api/account/export')).json()) as { hidden: unknown };
 
   expect(body.hidden).toEqual({ works: ['wd:Q1'], series: [], labels: ['rkey1'] });
+});
+
+test('the export holds the Cover Photos of the Account only, and another Account imports them', async () => {
+  const a = signedIn(alice);
+  const b = signedIn(bob);
+  const isbn = '9782723478991';
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+  for (const did of [alice, bob]) {
+    library.put(accounts.ofDid(did), 'app.atomes.copy', '3abc', { $type: 'app.atomes.copy', isbn, works: [`isbn:${isbn}`], createdAt: '2026-01-01T00:00:00.000Z' });
+  }
+  photos.put(accounts.ofDid(alice), isbn, jpeg);
+  photos.put(accounts.ofDid(bob), '9791099999993', Uint8Array.of(0xff, 0xd8, 0xff, 9));
+
+  const file = await (await request(a, 'GET', '/api/account/export')).text();
+  photos.forget(accounts.ofDid(bob));
+  const imported = await request(b, 'POST', '/api/account/import', file);
+
+  expect((JSON.parse(file) as { photos: unknown }).photos).toEqual([{ isbn, type: 'image/jpeg', data: Buffer.from(jpeg).toString('base64') }]);
+  expect(await imported.json()).toMatchObject({ photosAdded: 1 });
+  expect(photos.get(accounts.ofDid(bob), isbn)?.bytes).toEqual(jpeg);
 });
 
 test('the export holds the Profile settings, with no link', async () => {
@@ -233,6 +257,7 @@ async function aliceEverywhere() {
   push.markSent(account, ['9782723478991'], '2026-11-30', true);
   experimental.setOthersUnconfirmed(account, true);
   hidden.set(account, 'work', 'wd:Q1', true);
+  photos.put(account, '9782723478991', Uint8Array.of(0xff, 0xd8, 0xff, 1));
   profiles.save(account, { name: 'Alice', audience: 'public', parts: allPartsOff, indexing: false, giftCheck: false });
   // Alice as owner, as visitor, and as a blocked reader.
   guests.ask(account, accounts.ofDid(bob));

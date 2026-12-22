@@ -7,6 +7,7 @@ import {
   bookHref,
   bookIsbns,
   bookPage,
+  coverOf,
   dayCorrection,
   earlierReadChange,
   isOwned,
@@ -21,6 +22,7 @@ import {
 } from './model';
 import type { ReadingStatus, Status } from './reading-status';
 import type { Saved } from './records';
+import { libraryBooks } from './browse';
 
 const onePiece56: Edition = {
   isbn: '9782723478991',
@@ -598,5 +600,31 @@ describe('Edition Line name (glossary: Edition Line)', () => {
     expect(lineLabel({ publisher: 'Kana', first: 2002, last: 2002 }, 'en')).toBe('Kana · 2002');
     expect(lineLabel({ publisher: 'Kana', first: null, last: null }, 'en')).toBe('Kana');
     expect(lineLabel({ publisher: null, first: 2002, last: 2010 }, 'en')).toBe('2002–2010');
+  });
+});
+
+// ATO-34: the reader's Cover Photo, for an ISBN of one of their Copies.
+describe('Cover Photo', () => {
+  const typed = '9791099999993';
+  const typedWork = `isbn:${typed}`;
+  const typedCopy = copy('3m2b', { isbn: typed, works: [typedWork] });
+
+  test('a book with a photo: the Book page names the photo, and the Library cover is the photo', () => {
+    const saved = library({ copies: [typedCopy], photos: new Map([[typed, 'a1b2']]) });
+
+    expect(bookPage(typedWork, saved, catalog)).toMatchObject({ cover: null, photo: { isbn: typed, url: `/api/photos/${typed}?v=a1b2` } });
+    expect(libraryBooks(saved, catalog, [])[0]?.cover).toBe(`/api/photos/${typed}?v=a1b2`);
+  });
+
+  test('a photo stays in front of a Catalog cover that came later; the Catalog cover shows with no photo', () => {
+    const withPhoto = library({ copies: [copy('3m2a')], photos: new Map([[onePiece56.isbn, 'c3']]) });
+
+    expect(coverOf(onePiece56, withPhoto)).toBe(`/api/photos/${onePiece56.isbn}?v=c3`);
+    expect(bookPage(work, withPhoto, catalog)).toMatchObject({ cover: '/api/catalog/editions/9782723478991/cover', photo: { isbn: onePiece56.isbn } });
+    expect(coverOf(onePiece56, library({ copies: [copy('3m2a')] }))).toBe('/api/catalog/editions/9782723478991/cover');
+  });
+
+  test('a Library with no photo list (a Profile, the Gift Check) shows no photo', () => {
+    expect(bookPage(typedWork, library({ copies: [typedCopy] }), catalog)?.photo).toBeUndefined();
   });
 });
