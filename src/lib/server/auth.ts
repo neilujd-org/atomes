@@ -7,13 +7,18 @@ import { errorLogText, NoInviteError, type AccountId, type Accounts, type Did, t
 import { type AuthStore, browserSessionLifetimeMs } from './auth-store';
 import { can, type Roles } from './roles';
 
+// What a sign-in asks the PDS for (ADR 0013 "Scopes", ATO-76): the identity
+// only, or also write access to the published collections. The server chooses
+// it from its own state, never from the request.
+export type Access = 'identity' | 'write';
+
 export interface OAuthPort {
   // The DID of the handle, resolved by this server.
   didOf(handle: string): Promise<Did>;
   // The PDS page that asks the reader to sign in, for a handle or a DID.
   // Keeps `state` on the server for the callback: the return target of a
   // sign-in, or the link of a browser session (linkState).
-  authorize(input: string, state: string): Promise<URL>;
+  authorize(input: string, state: string, access: Access): Promise<URL>;
   // Finishes the sign-in that comes back from the PDS. Gives the reader's DID
   // and the `state` of its authorize.
   callback(params: URLSearchParams): Promise<{ did: Did; state?: string }>;
@@ -48,7 +53,15 @@ export interface AuthDeps {
   // After a sign-in: sharing sends what waited for the reader's session
   // (sharing.ts). Not awaited; a failure is logged and the sign-in goes on.
   onSignedIn?: (account: AccountId) => Promise<void> | void;
+  // The server still writes on the PDS of the Account: it publishes its
+  // Profile, or records wait to be deleted (publishing.ts, sharing.ts). Its
+  // sign-in then asks for write access again: a new OAuth session replaces the
+  // one of the DID and keeps only the scope of its own sign-in. Absent: never.
+  writes?: (account: AccountId) => Promise<boolean>;
 }
+
+const accessOf = async (account: AccountId | undefined, writes: AuthDeps['writes']): Promise<Access> =>
+  account !== undefined && (await writes?.(account)) ? 'write' : 'identity';
 
 export const sessionCookie = 'atomes_session';
 
@@ -121,15 +134,16 @@ export async function keepInvite(request: Request, { accounts }: Pick<AuthDeps, 
 // POST /oauth/sign-in, from the sign-in screen: `handle`, and `next`, the
 // screen to land on after the sign-in. A DID with no Account and no open
 // Invite is refused before the PDS page: the reader does not sign in for nothing.
-export async function signIn(request: Request, { oauth, accounts }: AuthDeps): Promise<Response> {
+export async function signIn(request: Request, { oauth, accounts, writes }: AuthDeps): Promise<Response> {
   const form = await request.formData().catch(() => undefined);
   const field = form?.get('handle');
   const handle = typeof field === 'string' ? field.trim().replace(/^@/, '') : '';
   const returnTo = returnTarget(form?.get('next'));
   if (!handle) return back('no-account', returnTo);
   try {
-    if (!accounts.maySignIn(await oauth.didOf(handle), cookieOf(request, inviteCookie))) throw new NoInviteError();
-    return goTo((await oauth.authorize(handle, returnTo)).href);
+    const did = await oauth.didOf(handle);
+    if (!accounts.maySignIn(did, cookieOf(request, inviteCookie))) throw new NoInviteError();
+    return goTo((await oauth.authorize(handle, returnTo, await accessOf(accounts.findDid(did), writes))).href);
   } catch (error) {
     logFailure('start', error);
     return back(resultOf(error), returnTo);
@@ -189,9 +203,10 @@ const linkFailure = (error: unknown): LinkOutcome => {
 // POST /oauth/link, from Settings: links an AT Protocol Account to the
 // Account of this browser session (ADR 0016), proved by the OAuth flow.
 // `handle`; empty, the AT Protocol Account linked already, to give the
-// permission to share again. The OAuth state binds the link to this session.
-// A handle of another Account is refused before the PDS page.
-export async function linkAtproto(request: Request, { oauth, store, accounts }: AuthDeps): Promise<Response> {
+// permission to publish: only that one asks for write access, unless the
+// Account already writes on the PDS. The OAuth state binds the link to this
+// session. A handle of another Account is refused before the PDS page.
+export async function linkAtproto(request: Request, { oauth, store, accounts, writes }: AuthDeps): Promise<Response> {
   const cookie = cookieOf(request);
   const reader = cookie ? store.browserSession(cookie) : undefined;
   if (!cookie || !reader) return goTo(signInPath);
@@ -206,7 +221,8 @@ export async function linkAtproto(request: Request, { oauth, store, accounts }: 
       if (owner !== undefined && owner !== reader.account) return linkDone('taken');
       if (linked && linked !== did) return linkDone('has-one');
     } else if (!linked) return linkDone('no-account');
-    return goTo((await oauth.authorize(handle || linked!, sessionScope('link', cookie))).href);
+    const access = handle ? await accessOf(reader.account, writes) : 'write';
+    return goTo((await oauth.authorize(handle || linked!, sessionScope('link', cookie), access)).href);
   } catch (error) {
     logFailure('link start', error);
     return linkDone(linkFailure(error));

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { confidentialClientMetadata, grantsPublishing, grantsRetiredSharing, oauthScope } from './client-config';
+import { confidentialClientMetadata, grantsPublishing, grantsRetiredSharing, identityScope, oauthScope } from './client-config';
 
 describe('confidentialClientMetadata', () => {
   test('is a confidential, DPoP-bound web client whose id, callback and keys sit on the app origin', () => {
@@ -64,5 +64,17 @@ describe('grantsPublishing', () => {
   test('a session signed in before Profiles must sign in again to publish', () => {
     expect(grantsPublishing('atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow')).toBe(false);
     expect(grantsRetiredSharing('atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow')).toBe(true);
+  });
+});
+
+describe('identityScope (ATO-76)', () => {
+  test('a sign-in for the identity only lets the server write nothing', () => {
+    expect(identityScope).toBe('atproto');
+    expect(grantsPublishing(identityScope)).toBe(false);
+    expect(grantsRetiredSharing(identityScope)).toBe(false);
+  });
+
+  test('the client metadata declares the write scope too: a request may only ask for what it declares', () => {
+    expect(confidentialClientMetadata('https://atomes.test').scope).toBe(oauthScope);
   });
 });

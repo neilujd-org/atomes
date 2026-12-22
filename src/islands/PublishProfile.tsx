@@ -5,8 +5,13 @@
 // itself when either condition is false; this file only renders and asks.
 // Turning it on asks first: everything published is public to the whole network
 // and a delete is only a request. Turning it off warns the same way.
+// A session signed in for the identity only (ATO-76) may not write: confirming
+// then sends the reader to their PDS for the permission, and this tab publishes
+// when it comes back with it (`afterConsent`), with no second tap.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { checkedAccount } from '../lib/auth/server-client';
 import { t } from '../lib/i18n/i18n';
+import { toast } from '../lib/toast';
 import type { PublishingState } from '../lib/sharing/published';
 import { publishingClient, type PublishingAnswer, type PublishingClient } from '../lib/sharing/publishing-client';
 
@@ -20,21 +25,55 @@ function signInAgain() {
   form.submit();
 }
 
+// The reader confirmed "Publish" and went to their PDS for the permission. In
+// this tab only; read and dropped at the next load. It holds the Account that
+// confirmed and the time the confirm ends: a reader who never came back must
+// not publish later, and never for another Account signed in in this tab.
+const afterConsent = 'atomes.publish-after-consent';
+const roundTrip = 10 * 60_000;
+interface Consent {
+  account: string;
+  until: number;
+}
+
+function confirmedFor(account: string | undefined): boolean {
+  const saved = sessionStorage.getItem(afterConsent);
+  if (saved === null) return false;
+  sessionStorage.removeItem(afterConsent);
+  try {
+    const consent = JSON.parse(saved) as Partial<Consent>;
+    return account !== undefined && consent.account === account && typeof consent.until === 'number' && Date.now() < consent.until;
+  } catch {
+    return false;
+  }
+}
+
+// Settings asks this before its "AT Protocol account linked" toast: back from
+// a consent, this island tells what the reader asked for, "Published".
+export function publishAfterConsentWaits(): boolean {
+  return sessionStorage.getItem(afterConsent) !== null;
+}
+
+const signedInAccount = async () => (await checkedAccount())?.id;
+
 // One client for the page: a new one each render would restart the load effect, which sets the state of Settings, which renders again.
 const liveClient = publishingClient();
 
 export default function PublishProfileIsland(props: { reload: number; onState: (state: PublishingState | undefined) => void }) {
-  return <PublishProfile client={liveClient} signInAgain={signInAgain} {...props} />;
+  return <PublishProfile client={liveClient} signInAgain={signInAgain} account={signedInAccount} {...props} />;
 }
 
 export function PublishProfile({
   client,
   signInAgain,
+  account,
   reload,
   onState,
 }: {
   client: PublishingClient;
   signInAgain: () => void;
+  // The id of the Account signed in.
+  account: () => Promise<string | undefined>;
   // Changes when the Profile was saved: the Audience may have changed.
   reload: number;
   onState: (state: PublishingState | undefined) => void;
@@ -47,7 +86,7 @@ export function PublishProfile({
   const [asked, setAsked] = useState<'on' | 'off'>();
   const dialog = useRef<HTMLDialogElement>(null);
 
-  async function run(ask: () => Promise<PublishingAnswer>) {
+  async function run(ask: () => Promise<PublishingAnswer>): Promise<PublishingState | undefined> {
     setBusy(true);
     setProblem(undefined);
     try {
@@ -56,6 +95,7 @@ export function PublishProfile({
         setState(answer.state);
         onState(answer.state);
         setNeedsConsent(answer.state.atproto && answer.state.public && !answer.state.canPublish);
+        return answer.state;
       } else if ('needsConsent' in answer) setNeedsConsent(true);
       else if ('signedOut' in answer) setProblem(t('auth.session-ended'));
       else if ('unreachable' in answer) setProblem(t('publish.unreachable'));
@@ -69,8 +109,14 @@ export function PublishProfile({
   }
 
   useEffect(() => {
-    void run(() => client.load());
-  }, [client, reload]);
+    void (async () => {
+      const loaded = await run(() => client.load());
+      if (!publishAfterConsentWaits()) return;
+      // Back from the PDS in time, as the same Account: publish only when the permission came with it.
+      if (!confirmedFor(await account().catch(() => undefined)) || !loaded?.canPublish || !loaded.public || loaded.published) return;
+      if ((await run(() => client.setPublished(true)))?.published) toast(t('publish.published'));
+    })();
+  }, [client, account, reload]);
 
   if (!state || !state.atproto || (!state.public && !state.published)) return problem ? <p class="row-error" role="alert">{problem}</p> : null;
 
@@ -85,7 +131,14 @@ export function PublishProfile({
     dialog.current?.close();
     const kind = asked;
     setAsked(undefined);
-    if (confirmed && kind) void run(() => client.setPublished(kind === 'on'));
+    if (!confirmed || !kind) return;
+    if (kind === 'on' && needsConsent) {
+      void (async () => {
+        const id = await account().catch(() => undefined);
+        if (id) sessionStorage.setItem(afterConsent, JSON.stringify({ account: id, until: Date.now() + roundTrip } satisfies Consent));
+        signInAgain();
+      })();
+    } else void run(() => client.setPublished(kind === 'on'));
   }
 
   return (
@@ -106,13 +159,13 @@ export function PublishProfile({
           aria-labelledby="publish-switch"
           aria-describedby="publish-state"
           checked={state.published}
-          // Turning off needs no permission: the server deletes as soon as it can.
-          disabled={busy || (needsConsent && !state.published) || (!state.public && !state.published)}
+          // Turning on with no permission goes to the PDS first (answer); turning off needs none.
+          disabled={busy || (!state.public && !state.published)}
           onChange={(event) => toggle(event.currentTarget)}
         />
       </div>
       <p class="row-hint">{t('publish.hint')}</p>
-      {needsConsent && (
+      {needsConsent && state.published && (
         <div class="sharing-note">
           <p class="row-hint">{t('publish.consent')}</p>
           <button class="button" type="button" onClick={signInAgain}>
@@ -141,6 +194,7 @@ export function PublishProfile({
         <p class="confirm-text" id="publish-confirm-text">
           {t(asked === 'off' ? 'publish.stop-text' : 'publish.confirm-text')}
         </p>
+        {asked === 'on' && needsConsent && <p class="confirm-text">{t('publish.confirm-consent')}</p>}
         <div class="confirm-actions">
           <button class="button" type="button" onClick={() => answer(false)}>
             {t('publish.cancel')}
