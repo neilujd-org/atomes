@@ -9,6 +9,7 @@
 // then sends the reader to their PDS for the permission, and this tab publishes
 // when it comes back with it (`afterConsent`), with no second tap.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { checkedAccount } from '../lib/auth/server-client';
 import { t } from '../lib/i18n/i18n';
 import type { PublishingState } from '../lib/sharing/published';
 import { publishingClient, type PublishingAnswer, type PublishingClient } from '../lib/sharing/publishing-client';
@@ -24,27 +25,48 @@ function signInAgain() {
 }
 
 // The reader confirmed "Publish" and went to their PDS for the permission. In
-// this tab only; read and dropped at the next load. It holds the time the
-// confirm ends: a reader who never came back must not publish later, maybe as
-// another Account in the same tab.
+// this tab only; read and dropped at the next load. It holds the Account that
+// confirmed and the time the confirm ends: a reader who never came back must
+// not publish later, and never for another Account signed in in this tab.
 const afterConsent = 'atomes.publish-after-consent';
 const roundTrip = 10 * 60_000;
+interface Consent {
+  account: string;
+  until: number;
+}
+
+function confirmedFor(account: string | undefined): boolean {
+  const saved = sessionStorage.getItem(afterConsent);
+  if (saved === null) return false;
+  sessionStorage.removeItem(afterConsent);
+  try {
+    const consent = JSON.parse(saved) as Partial<Consent>;
+    return account !== undefined && consent.account === account && typeof consent.until === 'number' && Date.now() < consent.until;
+  } catch {
+    return false;
+  }
+}
+
+const signedInAccount = async () => (await checkedAccount())?.id;
 
 // One client for the page: a new one each render would restart the load effect, which sets the state of Settings, which renders again.
 const liveClient = publishingClient();
 
 export default function PublishProfileIsland(props: { reload: number; onState: (state: PublishingState | undefined) => void }) {
-  return <PublishProfile client={liveClient} signInAgain={signInAgain} {...props} />;
+  return <PublishProfile client={liveClient} signInAgain={signInAgain} account={signedInAccount} {...props} />;
 }
 
 export function PublishProfile({
   client,
   signInAgain,
+  account,
   reload,
   onState,
 }: {
   client: PublishingClient;
   signInAgain: () => void;
+  // The id of the Account signed in.
+  account: () => Promise<string | undefined>;
   // Changes when the Profile was saved: the Audience may have changed.
   reload: number;
   onState: (state: PublishingState | undefined) => void;
@@ -82,13 +104,11 @@ export function PublishProfile({
   useEffect(() => {
     void (async () => {
       const loaded = await run(() => client.load());
-      const until = sessionStorage.getItem(afterConsent);
-      if (until === null) return;
-      sessionStorage.removeItem(afterConsent);
-      // Back from the PDS in time: publish only when the permission came with it.
-      if (Date.now() < Number(until) && loaded?.canPublish && loaded.public && !loaded.published) await run(() => client.setPublished(true));
+      if (sessionStorage.getItem(afterConsent) === null) return;
+      // Back from the PDS in time, as the same Account: publish only when the permission came with it.
+      if (confirmedFor(await account().catch(() => undefined)) && loaded?.canPublish && loaded.public && !loaded.published) await run(() => client.setPublished(true));
     })();
-  }, [client, reload]);
+  }, [client, account, reload]);
 
   if (!state || !state.atproto || (!state.public && !state.published)) return problem ? <p class="row-error" role="alert">{problem}</p> : null;
 
@@ -105,8 +125,11 @@ export function PublishProfile({
     setAsked(undefined);
     if (!confirmed || !kind) return;
     if (kind === 'on' && needsConsent) {
-      sessionStorage.setItem(afterConsent, String(Date.now() + roundTrip));
-      signInAgain();
+      void (async () => {
+        const id = await account().catch(() => undefined);
+        if (id) sessionStorage.setItem(afterConsent, JSON.stringify({ account: id, until: Date.now() + roundTrip } satisfies Consent));
+        signInAgain();
+      })();
     } else void run(() => client.setPublished(kind === 'on'));
   }
 

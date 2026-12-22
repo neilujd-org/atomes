@@ -8,7 +8,7 @@ import { useState } from 'preact/hooks';
 
 const linkedPublic: PublishingState = { published: false, pending: false, canPublish: true, atproto: true, public: true };
 
-function fakeServer(start: PublishingState, first?: PublishingAnswer) {
+function fakeServer(start: PublishingState, first?: PublishingAnswer, account = 'account-a') {
   let state = start;
   const server = { sets: [] as boolean[], synced: 0, signIns: 0 };
   let once = first;
@@ -33,7 +33,7 @@ function fakeServer(start: PublishingState, first?: PublishingAnswer) {
         state = { ...state, pending: false };
       }),
   };
-  render(<PublishProfile client={client} signInAgain={() => (server.signIns += 1)} reload={0} onState={() => undefined} />);
+  render(<PublishProfile client={client} signInAgain={() => (server.signIns += 1)} account={() => Promise.resolve(account)} reload={0} onState={() => undefined} />);
   return server;
 }
 
@@ -86,7 +86,7 @@ describe('Also publish on my AT Protocol Account', () => {
       const dialog = screen.getByRole('dialog', { name: 'Publish on your AT Protocol Account?' });
       expect(within(dialog).getByText(/asks you to allow Atomes to write/)).toBeTruthy();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-      expect(server.signIns).toBe(1);
+      await waitFor(() => expect(server.signIns).toBe(1));
       expect(server.sets).toEqual([]);
     });
 
@@ -94,6 +94,7 @@ describe('Also publish on my AT Protocol Account', () => {
       const server = fakeServer({ ...linkedPublic, canPublish: false });
       fireEvent.click(await screen.findByRole('switch'));
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      await waitFor(() => expect(server.signIns).toBe(1));
       cleanup();
 
       const back = fakeServer(linkedPublic);
@@ -103,9 +104,10 @@ describe('Also publish on my AT Protocol Account', () => {
     });
 
     test('back without the permission (cancelled), it publishes nothing, and never later', async () => {
-      fakeServer({ ...linkedPublic, canPublish: false });
+      const confirmed = fakeServer({ ...linkedPublic, canPublish: false });
       fireEvent.click(await screen.findByRole('switch'));
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      await waitFor(() => expect(confirmed.signIns).toBe(1));
       cleanup();
 
       const cancelled = fakeServer({ ...linkedPublic, canPublish: false });
@@ -118,9 +120,10 @@ describe('Also publish on my AT Protocol Account', () => {
     });
 
     test('a confirm older than the round trip publishes nothing', async () => {
-      fakeServer({ ...linkedPublic, canPublish: false });
+      const confirmed = fakeServer({ ...linkedPublic, canPublish: false });
       fireEvent.click(await screen.findByRole('switch'));
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      await waitFor(() => expect(confirmed.signIns).toBe(1));
       cleanup();
 
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
@@ -129,6 +132,20 @@ describe('Also publish on my AT Protocol Account', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       vi.restoreAllMocks();
       expect(later.sets).toEqual([]);
+    });
+
+    test('another Account signed in in the same tab publishes nothing', async () => {
+      const server = fakeServer({ ...linkedPublic, canPublish: false });
+      fireEvent.click(await screen.findByRole('switch'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      await waitFor(() => expect(server.signIns).toBe(1));
+      cleanup();
+
+      const other = fakeServer(linkedPublic, undefined, 'account-b');
+      await screen.findByRole('switch');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(other.sets).toEqual([]);
+      expect(sessionStorage.getItem('atomes.publish-after-consent')).toBeNull();
     });
   });
 
