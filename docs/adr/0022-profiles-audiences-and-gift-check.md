@@ -28,7 +28,7 @@ Today a reader can only copy some categories of their Library to the public repo
 - The reader turns six parts on or off: Owned books, Reading Statuses, To Buy, Loans, Followed Series, Statistics. All dates show (acquired, started, finished, lent, returned).
 - A Loan never shows the borrower's name: it names a third person, as the reader typed it.
 - Label names never show. A **Hidden** Work, Series or Label stays off the Profile. Hiding a Series or a Label hides each of its Works.
-- The server sends a visitor only the records that the visitor may see. Statistics are computed only from those records (ADR 0019), so the numbers never count Hidden books.
+- The server sends a visitor only the records that the visitor may see. Statistics are computed only from those records (ADR 0019), so the numbers never count Hidden books. *(Changed on 2026-12-22: see the amendment "Statistics count the whole Library".)*
 
 ## Gift Check
 
@@ -99,3 +99,13 @@ A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decis
 - **Profile.** The Reading Statuses part shows the Earlier Reads of each Work with their days, with no new switch. The PDS record of a Public Profile holds them, and Profile Statistics count them. A Hidden Work stays off the Profile with all its reads.
 - **Two Reading Statuses of one Work meet** (an import, or the repair of a Work the Catalog dropped, `scripts/repair-shared-works.ts`). The newer gives the status and the current read; on equal dates, the existing one stays. The Earlier Reads of both records join, and the finished current read of the older record joins too. A read with the same start and finish days as one already there counts once, the current read that stays included. Of the reads with no day, the larger number of the two records stays, so the same file imported twice changes nothing. The report counts a joined record as replaced.
 - Accepted limit: a read the reader removed or corrected can come back from an old export.
+
+## Amendment 2026-12-22: Statistics count the whole Library (ATO-244)
+
+With the rule above, a Profile with Statistics on and another part off showed 0 for the numbers of that part: the page looked empty or wrong.
+
+- **New rule.** With the Statistics part on, its six numbers (read, Copies added, owned, reading, lent, Followed Series) count the whole Library of the reader, whatever the other parts.
+- **Hidden stays out.** The numbers are computed after the Hidden marks apply: a Hidden Work, and each Work of a Hidden Series or Label, is in no number.
+- **What a visitor learns.** Statistics alone tell a visitor how many books the reader owns, reads, lends and follows, even with those parts off. They never tell which books. Settings say so next to the switches.
+- **Records.** Nothing else changes: the server still sends a visitor only the records of the parts that are on, and the PDS record of a Public Profile holds no number.
+- **The page.** The books show as covers in one card with a tab per part that is on. The Volumes of a Series in Owned books are one tile that opens. Each list goes by Series, then Volume number, then title. A cover is one the Catalog already stores: a visitor makes it ask no source.
