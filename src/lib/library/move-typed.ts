@@ -56,13 +56,15 @@ export function planMove(from: string, to: string, library: Library, labels: Sav
 // device (ADR 0002). The Labels go first: a Hidden Label hides the Works it
 // names, so it names the Catalog Work before a record there can show. The
 // move goes on only once every Label is on the server: a refused or waiting
-// Label write (a waiting one can still be refused) moves nothing yet. A refused write later (the record changed
+// Label write (a waiting one can still be refused) moves nothing yet, also
+// one that an earlier tap left in the queue. A refused write later (the record changed
 // on another device) stops the move before the delete: the Reading Status of
 // the `isbn:` Work stays, and the next tap plans again from the records.
 export async function saveMove(space: Space, from: string, move: Move): Promise<WriteState | undefined> {
   const states: WriteState[] = [];
   for (const { rkey, value } of move.labels) states.push(await putRecord(space, labelCollection, rkey, value));
   if (states.some((state) => state !== 'sent')) return worstState(states);
+  if ((await space.pending()).some((write) => write.collection === labelCollection && write.refused === undefined)) return 'waiting';
   if (move.readingStatus) states.push(await putRecord(space, readingStatusCollection, move.readingStatus.work, move.readingStatus));
   for (const { rkey, value } of move.copies) states.push(await putRecord(space, copyCollection, rkey, value));
   if (move.deleteStatus && !states.includes('refused')) states.push(await space.delete(readingStatusCollection, from));

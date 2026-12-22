@@ -222,4 +222,14 @@ describe('a typed book in a Hidden Label, offline', () => {
     expect(stored(readingStatusCollection)).toEqual([]);
     expect(stored(copyCollection)).toEqual([]);
   });
+
+  test('a second tap moves no record while the first Label write still waits on this device', async () => {
+    const { space, stored } = memorySpace();
+    const before = library({ copies: [copy('3m2a')], readingStatuses: [status(typedWork)] });
+    const queued = { ...space, pending: () => Promise.resolve([{ collection: labelCollection, rkey: 'secret', record: label('secret', [catalogWork]).value as unknown as Record<string, unknown> }]) };
+
+    expect(await saveMove(queued, typedWork, planMove(typedWork, catalogWork, before, [label('secret', [catalogWork])]))).toBe('waiting');
+    expect(stored(readingStatusCollection)).toEqual([]);
+    expect(stored(copyCollection)).toEqual([]);
+  });
 });

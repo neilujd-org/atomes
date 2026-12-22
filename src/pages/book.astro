@@ -825,6 +825,10 @@ const choices = [
           return undefined;
         }
         const labels = await listLabels(space);
+        if (labels.stale) {
+          toast(t('book.move-needs-network'), { error: true });
+          return undefined;
+        }
         return saveMove(space, work, planMove(work, target, library, labels.records));
       },
       useCatalog,
