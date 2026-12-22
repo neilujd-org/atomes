@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { Edition } from '../catalog/catalog';
-import type { Copy } from './copy';
+import { copyCollection, type Copy } from './copy';
 import { withoutHidden } from './hidden';
-import type { Label } from './label';
+import { labelCollection, type Label } from './label';
 import type { Library } from './model';
-import { catalogWorkOf, planMove } from './move-typed';
-import type { ReadingStatus } from './reading-status';
+import { memorySpace } from './memory-space.fake';
+import { catalogWorkOf, planMove, saveMove } from './move-typed';
+import { readingStatusCollection, type ReadingStatus } from './reading-status';
 import type { Saved } from './records';
 
 const isbn = '9782723478991';
@@ -155,5 +156,58 @@ describe('a Hidden typed book after the move', () => {
 
     expect(shown.copies.map(({ rkey }) => rkey)).toEqual(['3m2b']);
     expect(shown.readingStatuses.map(({ value }) => value.isbn)).toEqual([other]);
+  });
+});
+
+// A Hidden Label hides the Works it names (ADR 0022). Its rkey stays, so its
+// mark does not move: the Label itself must name the Catalog Work before a
+// record there can show.
+describe('a typed book in a Hidden Label, write by write', () => {
+  const other = '9782344025437';
+  const editions = new Map([
+    [isbn, onePiece56],
+    [other, { ...onePiece56, isbn: other }],
+  ]);
+  const hiddenLabel = { works: [], series: [], labels: ['secret'] };
+  const seeded = () => {
+    const { space, stored } = memorySpace();
+    const records: [string, Saved<object>[]][] = [
+      [copyCollection, [copy('3m2a')]],
+      [readingStatusCollection, [status(typedWork)]],
+      [labelCollection, [label('secret', [typedWork])]],
+    ];
+    for (const [collection, list] of records) for (const { rkey, value } of list) void space.put(collection, rkey, value as Record<string, unknown>);
+    const shown = () =>
+      withoutHidden(
+        library({ copies: stored(copyCollection) as Saved<Copy>[], readingStatuses: stored(readingStatusCollection) as Saved<ReadingStatus>[] }),
+        hiddenLabel,
+        stored(labelCollection) as Saved<Label>[],
+        editions,
+      );
+    return { space, stored, shown };
+  };
+
+  test('no record of the book shows after any write, even a newer Reading Status of another ISBN on the Catalog Work', async () => {
+    const { space, stored, shown } = seeded();
+    const before = library({ copies: [copy('3m2a')], readingStatuses: [status(typedWork), status(catalogWork, { isbn: other, status: 'reading', finishedAt: undefined, startedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z' })] });
+    const plan = planMove(typedWork, catalogWork, before, [label('secret', [typedWork])]);
+    expect(plan.readingStatus?.isbn).toBe(other);
+    const seen: Library[] = [];
+    const watched = { ...space, put: async (...put: Parameters<typeof space.put>) => { const state = await space.put(...put); seen.push(shown()); return state; } };
+
+    await saveMove(watched, typedWork, plan);
+
+    expect(stored(labelCollection)[0].value).toMatchObject({ works: [catalogWork] });
+    expect(seen.every((each) => each.copies.length === 0 && each.readingStatuses.length === 0)).toBe(true);
+  });
+
+  test('a refused Label write moves no record', async () => {
+    const { space, stored } = seeded();
+    const before = library({ copies: [copy('3m2a')], readingStatuses: [status(typedWork)] });
+    const refusing = { ...space, put: (collection: string, rkey: string, value: Record<string, unknown>) => (collection === labelCollection ? Promise.resolve('refused' as const) : space.put(collection, rkey, value)) };
+
+    expect(await saveMove(refusing, typedWork, planMove(typedWork, catalogWork, before, [label('secret', [typedWork])]))).toBe('refused');
+    expect(stored(readingStatusCollection).map(({ rkey }) => rkey)).toEqual([typedWork]);
+    expect(stored(copyCollection)[0].value).toMatchObject({ works: [typedWork] });
   });
 });

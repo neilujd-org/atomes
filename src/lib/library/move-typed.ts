@@ -22,8 +22,8 @@ export function catalogWorkOf(work: string, editions: Editions): string | undefi
 }
 
 // What the move saves, in this order, so that a stop in the middle loses
-// nothing and the next tap finishes it: the Reading Status on the Catalog
-// Work, the Copies, the Labels, then the delete of the Reading Status of the
+// nothing and the next tap finishes it: the Labels, the Reading Status on
+// the Catalog Work, the Copies, then the delete of the Reading Status of the
 // `isbn:` Work. A record already right is left out: a second run saves nothing.
 export interface Move {
   readingStatus: ReadingStatus | undefined;
@@ -52,15 +52,18 @@ export function planMove(from: string, to: string, library: Library, labels: Sav
   return { readingStatus, copies: moving(library.copies), labels: moving(labels), deleteStatus: old !== undefined };
 }
 
-// Saves the plan through the write queue, in the order of `Move`. Offline,
-// each write waits on this device (ADR 0002). A refused write (the record
-// changed on another device) stops it before the delete: the Reading Status
-// of the `isbn:` Work stays, and the next tap plans again from the records.
+// Saves the plan through the write queue. Offline, each write waits on this
+// device (ADR 0002). The Labels go first: a Hidden Label hides the Works it
+// names, so it names the Catalog Work before a record there can show; a
+// refused Label write moves nothing. A refused write later (the record changed
+// on another device) stops the move before the delete: the Reading Status of
+// the `isbn:` Work stays, and the next tap plans again from the records.
 export async function saveMove(space: Space, from: string, move: Move): Promise<WriteState | undefined> {
   const states: WriteState[] = [];
+  for (const { rkey, value } of move.labels) states.push(await putRecord(space, labelCollection, rkey, value));
+  if (states.includes('refused')) return 'refused';
   if (move.readingStatus) states.push(await putRecord(space, readingStatusCollection, move.readingStatus.work, move.readingStatus));
   for (const { rkey, value } of move.copies) states.push(await putRecord(space, copyCollection, rkey, value));
-  for (const { rkey, value } of move.labels) states.push(await putRecord(space, labelCollection, rkey, value));
   if (move.deleteStatus && !states.includes('refused')) states.push(await space.delete(readingStatusCollection, from));
   return states.length > 0 ? worstState(states) : undefined;
 }
