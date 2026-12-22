@@ -2,7 +2,8 @@
 // (section 1): BnF SRU, then SUDOC when BnF has no Series or Volume, Inventaire
 // for shared Work and Series identifiers and the cover, Open Library for a
 // cover, Series or Volume still missing. Only ISBNs leave the server, and the
-// cover URLs these sources gave.
+// cover URLs these sources gave, and the Wikimedia logos of Series.
+import { createHash } from 'node:crypto';
 import { isIsbn13, isSeriesId } from '../library/ids.ts';
 import type { Facts } from './facts.ts';
 import { volumeNumbers } from './facts.ts';
@@ -176,7 +177,7 @@ export async function inventaire(fetch: SourceFetch, isbn: string): Promise<Fact
     title: claim(edition, 'wdt:P1476'),
     cover: image ? new URL(image, 'https://inventaire.io').href : undefined,
     work: work && workId ? { id: workId, title: label(work) } : undefined,
-    series: series && seriesId ? { id: seriesId, title: label(series) } : undefined,
+    series: series && seriesId ? { id: seriesId, title: label(series), logo: logoFile(claim(series, 'wdt:P154')) } : undefined,
     volumes: volumeNumbers(claim(work, 'wdt:P1545')),
   };
 }
@@ -289,4 +290,37 @@ export function isCoverUrl(raw: string): boolean {
     (url.hostname === 'inventaire.io' && url.pathname.startsWith('/img/')) ||
     (url.hostname === 'covers.openlibrary.org' && url.pathname.startsWith('/b/'))
   );
+}
+
+// A Series logo (ATO-60): the first Wikidata logo (P154) of the Inventaire
+// Series entity, a Wikimedia Commons file name. PNG only: an SVG file comes as
+// the PNG Wikimedia renders of it, so no SVG is ever served; JPEG, GIF and
+// WebP files are no logo. The name is untrusted source data: one that could
+// leave its path (`/`, `#`, `?`, `%`, controls) is no logo.
+const logoWidth = 330; // a standard Wikimedia thumbnail width (mediawiki.org, "Common thumbnail sizes")
+
+function commonsName(file: string): string | undefined {
+  const name = file.trim().replaceAll(' ', '_');
+  if (name.length > 240 || !/^[^.].*\.(?:svg|png)$/i.test(name) || /[/\\#?%<>[\]{}|\p{Cc}]/u.test(name)) return undefined;
+  return name[0].toUpperCase() + name.slice(1);
+}
+
+const logoFile = (file: string | undefined) => (file && commonsName(file) ? file : undefined);
+
+// The PNG thumbnail URL of a logo file: Commons keeps a file under the MD5 of its name.
+export function logoUrl(file: string): string | undefined {
+  const name = commonsName(file);
+  if (!name) return undefined;
+  const md5 = createHash('md5').update(name).digest('hex');
+  const path = encodeURIComponent(name);
+  const thumb = `${logoWidth}px-${path}${/\.svg$/i.test(name) ? '.png' : ''}`;
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${md5[0]}/${md5.slice(0, 2)}/${path}/${thumb}`;
+}
+
+// The logo URLs the server fetches, also after a redirect: Wikimedia thumbnails only.
+export function isLogoUrl(raw: string): boolean {
+  if (!URL.canParse(raw)) return false;
+  const url = new URL(raw);
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+  return ['upload.wikimedia.org', 'thumb.wikimedia.org'].includes(url.hostname) && url.pathname.startsWith('/wikipedia/commons/thumb/');
 }

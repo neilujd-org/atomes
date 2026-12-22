@@ -43,11 +43,12 @@ import {
 } from './search.ts';
 import { shownEditions } from './shown.ts';
 import type { Publisher, SourceFetch } from './sources.ts';
-import { bnfSearch, fetchFacts, inventaireEditions, isCoverUrl, type Listed } from './sources.ts';
+import { bnfSearch, fetchFacts, inventaireEditions, isCoverUrl, isLogoUrl, logoUrl, type Listed } from './sources.ts';
 
 // `id` is the best identifier the Catalog knows (ADR 0010 order); `sameAs`
-// holds the others that name the same Series, oldest first.
-export type Series = { id: string; title: string; sameAs: string[] };
+// holds the others that name the same Series, oldest first. `logo`: Wikidata
+// has a logo of it, served by the Catalog API (ATO-60).
+export type Series = { id: string; title: string; sameAs: string[]; logo?: true };
 
 export interface Edition {
   isbn: string;
@@ -236,6 +237,8 @@ export interface Catalog {
   findSeries(text: string): SeriesFound[];
   // The cover of the Edition, fetched once from its source and kept.
   cover(isbn: string): Promise<CoverLookup>;
+  // The logo of the Series of the Edition (ATO-60): a Wikimedia PNG, fetched once and kept.
+  logo(isbn: string): Promise<CoverLookup>;
   // The Series of an identifier, its main one or a same_as one (ADR 0010);
   // undefined when this Catalog does not know it.
   series(id: string): Series | undefined;
@@ -279,6 +282,7 @@ type EditionRow = {
   work_title: string;
   series_id: string | null;
   series_title: string | null;
+  series_logo: string | null;
   same_as: string | null;
   volume: number | null;
   volumes: string | null;
@@ -297,13 +301,18 @@ type EditionRow = {
 // Every identifier of a Series but its main one, oldest link first.
 const sameAsOf = (n: string) =>
   `(select json_group_array(id) from (select id from series_link where series = ${n} and id != series.id order by rowid))`;
-const selectEdition = `select edition.*, series.id as series_id, series.title as series_title, ${sameAsOf('series.n')} as same_as
+const selectEdition = `select edition.*, series.id as series_id, series.title as series_title, series.logo as series_logo, ${sameAsOf('series.n')} as same_as
   from ${shownEditions} as edition left join series on series.n = edition.series`;
-const selectSeries = `select series.n, series.id, series.title, series.bnf_id, ${sameAsOf('series.n')} as same_as from series`;
+const selectSeries = `select series.n, series.id, series.title, series.bnf_id, series.logo, ${sameAsOf('series.n')} as same_as from series`;
 
-type SeriesRow = { n: number; id: string; title: string; bnf_id: string | null; same_as: string };
+type SeriesRow = { n: number; id: string; title: string; bnf_id: string | null; logo: string | null; same_as: string };
 
-const toSeries = (row: SeriesRow): Series => ({ id: row.id, title: row.title, sameAs: JSON.parse(row.same_as) as string[] });
+const toSeries = (row: Pick<SeriesRow, 'id' | 'title' | 'logo' | 'same_as'>): Series => ({
+  id: row.id,
+  title: row.title,
+  sameAs: JSON.parse(row.same_as) as string[],
+  ...(row.logo ? { logo: true as const } : {}),
+});
 const minted = (id: string) => id.startsWith('atomes:');
 
 // `host` mints `atomes:<host>:<ULID>` Series identifiers when no source has one.
@@ -367,6 +376,8 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
         }
       }
       if (shared) db.prepare('update series set title = ? where n = ?').run(shared.title, n);
+      // Only a Wikidata Series has a logo; each answer about it says whether it still has one.
+      if (shared?.id.startsWith('wd:')) db.prepare('update series set logo = ? where n = ?').run(found?.logo ?? null, n);
       if (bnfId) db.prepare('update series set bnf_id = ? where n = ? and bnf_id is null').run(bnfId, n);
       for (const each of new Set([title, ...titles])) addTitleKey(n, each);
       return toSeries(seriesRow('series.n = ?', n)!);
@@ -896,20 +907,42 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
     // Kept for this URL only: a refreshed Edition with another cover fetches it.
     const kept = db.prepare('select type, bytes from cover where isbn = ? and url = ?').get(isbn, url) as Cover | undefined;
     if (kept) return { found: kept };
+    // Open Library covers redirect to archive.org hosts: no check after a redirect here.
+    const fetched = await picture(url, coverTypes, () => true);
+    if ('found' in fetched) db.prepare('insert or replace into cover (isbn, url, type, bytes) values (?, ?, ?, ?)').run(isbn, url, fetched.found.type, fetched.found.bytes);
+    return fetched;
+  }
 
+  // The URL comes from the stored Series, never from the request (sources.ts, logoUrl).
+  async function logo(isbn: string): Promise<CoverLookup> {
+    const result = await lookup(isbn);
+    if (!('found' in result)) return result;
+    const file = result.found.series && byIdentifier(result.found.series.id)?.logo;
+    const url = file ? logoUrl(file) : undefined;
+    if (!url) return { notFound: true };
+    const kept = db.prepare('select bytes from series_logo where url = ?').get(url) as Pick<Cover, 'bytes'> | undefined;
+    if (kept) return { found: { type: 'image/png', bytes: kept.bytes } };
+    const fetched = await picture(url, ['image/png'], isLogoUrl);
+    if ('found' in fetched) db.prepare('insert or replace into series_logo (url, bytes) values (?, ?)').run(url, fetched.found.bytes);
+    return fetched;
+  }
+
+  // A picture of one of `types`, at most `maxCoverBytes`, from a URL `allowed`
+  // also after a redirect.
+  async function picture(url: string, types: string[], allowed: (url: string) => boolean): Promise<CoverLookup> {
     let found: Cover;
     try {
       const response = await options.fetch(url);
       if (response.status === 404) return { notFound: true };
       if (!response.ok) return { unavailable: true };
+      if (response.url && !allowed(response.url)) return { notFound: true };
       const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-      if (!coverTypes.includes(type) || Number(response.headers.get('content-length')) > maxCoverBytes) return { notFound: true };
+      if (!types.includes(type) || Number(response.headers.get('content-length')) > maxCoverBytes) return { notFound: true };
       found = { type, bytes: new Uint8Array(await response.arrayBuffer()) };
     } catch {
       return { unavailable: true };
     }
     if (found.bytes.byteLength > maxCoverBytes) return { notFound: true };
-    db.prepare('insert or replace into cover (isbn, url, type, bytes) values (?, ?, ?, ?)').run(isbn, url, found.type, found.bytes);
     return { found };
   }
 
@@ -1098,6 +1131,7 @@ export function createCatalog(options: { file: string; fetch: SourceFetch; host:
       return row && toEdition(row);
     },
     cover,
+    logo,
     watched,
     search,
     find: async (words, language) => {
@@ -1161,7 +1195,7 @@ function toEdition(row: EditionRow): Edition {
     work: { id: row.work_id, title: row.work_title },
     series:
       row.series_id && row.series_title
-        ? { id: row.series_id, title: row.series_title, sameAs: JSON.parse(row.same_as ?? '[]') as string[] }
+        ? toSeries({ id: row.series_id, title: row.series_title, logo: row.series_logo, same_as: row.same_as ?? '[]' })
         : null,
     volumes: volumesOf(row),
     volume: row.volume,
