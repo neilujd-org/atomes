@@ -91,6 +91,7 @@ describe('Library books', () => {
         // Its Copy has no day.
         undated: 'copy',
         catalogKnows: false,
+        everRead: false,
       },
     ]);
   });
@@ -340,6 +341,58 @@ describe('No date (ATO-144)', () => {
   });
 });
 
+describe('Rating (ATO-239)', () => {
+  const rated = (each: Edition, chosen: Status, rating?: number, more: Partial<ReadingStatus> = {}): Saved<ReadingStatus> => ({
+    ...status(each, chosen),
+    value: { ...status(each, chosen).value, ...(rating !== undefined && { rating }), ...more },
+  });
+  // Dune 5 stars, One Piece 9 4.5, Fondation 3, Astérix half a star (unread, rated all the same).
+  // La Horde is reading now and read once before, with no rating: one to rate.
+  // One Piece 105 is owned and unread, with no rating: not one to rate.
+  const ratingReader = library({
+    ...reader,
+    readingStatuses: [
+      rated(dune, 'read', 10),
+      rated(onePiece9, 'read', 9),
+      rated(fondation, 'read', 6),
+      rated(asterix, 'unread', 1),
+      rated(horde, 'reading', undefined, { earlierReads: [{ finishedAt: '2025-03-01T00:00:00.000Z' }] }),
+    ],
+  });
+  const ratedBooks = libraryBooks(ratingReader, editions, []);
+  const look = (change: Partial<LibraryQuery>) => browse(ratedBooks, [], { ...allBooks, ...change }, 'fr');
+
+  test('a minimum keeps the books rated that many whole stars or more; a half star alone counts as one', () => {
+    expect(names(look({ rating: 5 }).books)).toEqual(['Dune']);
+    expect(names(look({ rating: 4 }).books)).toEqual(['Dune', 'One Piece 9']);
+    expect(names(look({ rating: 3 }).books)).toEqual(['Dune', 'Fondation 1', 'One Piece 9']);
+    expect(names(look({ rating: 1 }).books)).toEqual(['Astérix 40', 'Dune', 'Fondation 1', 'One Piece 9']);
+  });
+
+  test('"No rating" keeps the books read, now or before, that have no rating', () => {
+    expect(names(look({ rating: 'none' }).books)).toEqual(['La Horde du Contrevent']);
+  });
+
+  test('each choice counts the books the other filters leave', () => {
+    expect(look({}).ratings).toEqual([
+      { rating: null, count: 6 },
+      { rating: 5, count: 1 },
+      { rating: 4, count: 2 },
+      { rating: 3, count: 3 },
+      { rating: 2, count: 3 },
+      { rating: 1, count: 4 },
+      { rating: 'none', count: 1 },
+    ]);
+    expect(look({ rating: 4, status: 'reading' }).ratings.find(({ rating }) => rating === 'none')?.count).toBe(1);
+    expect(look({ status: 'unread' }).ratings.find(({ rating }) => rating === 1)?.count).toBe(1);
+  });
+
+  test('a rating filter is a filter: the count shows, and Clear all drops it', () => {
+    expect(look({ rating: 3 }).filtered).toBe(true);
+    expect(clearAll({ ...allBooks, rating: 'none' })).toEqual(allBooks);
+  });
+});
+
 describe('Catalog knows (ATO-35)', () => {
   // A book typed by hand sits on its `isbn:` Work until the reader moves it.
   const typed = (each: Edition, rkey = each.isbn): Saved<Copy> => ({
@@ -389,7 +442,7 @@ describe('Count and Clear all', () => {
   });
 
   test('Clear all drops the search, Search in and every filter, and keeps the sort', () => {
-    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false, undated: true, catalogKnows: true };
+    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false, undated: true, catalogKnows: true, rating: 4 };
 
     expect(clearAll(query)).toEqual({ ...allBooks, sort: 'added' });
     expect(find(clearAll(query)).filtered).toBe(false);

@@ -17,6 +17,7 @@ const book = (title: string, change: Partial<LibraryBook> = {}): LibraryBook => 
   undated: null,
   catalogKnows: false,
   rating: undefined,
+  everRead: false,
   ...change,
 });
 

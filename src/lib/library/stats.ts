@@ -5,7 +5,7 @@
 // its year and month are read from the string, never through a time zone.
 import type { Edition } from '../catalog/catalog';
 import { compareText, type Language } from '../i18n/i18n';
-import { allBooks, browse, libraryBooks, type LibraryBook } from './browse';
+import { allBooks, browse, libraryBooks, wholeStars, type LibraryBook } from './browse';
 import { dayOf } from './day';
 import type { Label } from './label';
 import type { Loan } from './loan';
@@ -102,6 +102,16 @@ export interface Statistics {
   followed: number;
   // The Reading Goal of the year shown; null in All time or with no goal.
   goal: GoalProgress | null;
+  // The ratings of the Works read in the period (ATO-239), each Work once.
+  // Only the Statistics screen shows them: not the Profile, the Home card or the share picture.
+  ratings: {
+    // In stars, one decimal; null when no Work of the period has a rating.
+    average: number | null;
+    // 5 to 1, one bar per whole star (wholeStars, browse.ts).
+    stars: { stars: number; count: number }[];
+    // The Works of the period with no rating.
+    unrated: number;
+  };
 }
 
 export interface GoalProgress {
@@ -185,6 +195,19 @@ export function statistics({ library, editions, labels, query, today, language, 
     defaultPeriod: years.includes(currentYear) ? currentYear : 'all',
     followed: library.follows.filter(({ value }) => value.status === 'following').length,
     goal: query.period === 'all' || goal === undefined ? null : goalProgress(goal, read, query.period, today),
+    ratings: ratings(reads.filter(({ finishedAt }) => inPeriod(finishedAt)).map(({ book }) => book)),
+  };
+}
+
+// A Work read twice in the period counts once: it has one rating (ATO-239).
+function ratings(read: LibraryBook[]): Statistics['ratings'] {
+  const given = [...new Set(read)].map(({ rating }) => rating);
+  const rated = given.filter((rating) => rating !== undefined);
+  return {
+    // A rating is in half stars: the mean over 2, in tenths, is the mean times 5, over 10.
+    average: rated.length === 0 ? null : Math.round((rated.reduce((sum, rating) => sum + rating, 0) / rated.length) * 5) / 10,
+    stars: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: rated.filter((rating) => wholeStars(rating) === stars).length })),
+    unrated: given.length - rated.length,
   };
 }
 

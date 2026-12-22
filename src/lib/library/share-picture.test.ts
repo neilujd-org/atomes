@@ -36,6 +36,7 @@ const numbers = (more: Partial<Statistics> = {}): Statistics => ({
   },
   loans: { lentNow: 0, started: 0, averageDays: null },
   undated: { reads: 0, copies: 0 },
+  ratings: { average: 4.2, stars: [], unrated: 0 },
   years: [2026],
   defaultPeriod: 2026,
   followed: 9,
