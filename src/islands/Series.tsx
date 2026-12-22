@@ -467,7 +467,8 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
             <dl class="series-counts">
               <Count value={standing.owned} label={t('series.owned')} tone="owned" />
               <Count value={standing.read} label={t('series.read')} />
-              <Count value={standing.missing.length} label={t('series.missing')} tone="not-owned" />
+              {/* Missing only in a Followed Series (glossary). */}
+              {following && <Count value={standing.missing.length} label={t('series.missing')} tone="not-owned" />}
               {standing.unknown.length > 0 && <Count value={standing.unknown.length} label={t('series.unknown')} />}
             </dl>
           </section>

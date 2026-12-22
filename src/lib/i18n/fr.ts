@@ -834,6 +834,8 @@ Ce que cette instance garde : ${privacy}`,
   'library.all-owned': 'Tous',
   'library.owned': 'Possédé',
   'library.not-owned': 'Non possédé',
+  'library.dates': 'Dates',
+  'library.undated': 'Sans date',
   'library.label': 'Étiquette',
   'library.all-labels': 'Toutes les étiquettes',
   'library.count': (shown, total, filtered) =>
@@ -929,8 +931,9 @@ Ce que cette instance garde : ${privacy}`,
   'stats.no-average': '–',
   'stats.undated': (reads: number, copies: number) => {
     const read = `${number(reads)} ${reads > 1 ? 'livres lus' : 'livre lu'}`;
-    const got = `${number(copies)} ${copies > 1 ? 'exemplaires' : 'exemplaire'}`;
     const both = reads > 0 && copies > 0;
+    // Les livres dont un exemplaire n’a pas de date ; « autre » quand des livres lus sont nommés avant (stats.ts compte chaque livre une fois).
+    const got = `${number(copies)} ${copies > 1 ? `${both ? 'autres ' : ''}livres possédés` : `${both ? 'autre ' : ''}livre possédé`}`;
     const many = both || reads > 1 || copies > 1;
     const named = both ? `${read} et ${got}` : reads > 0 ? read : got;
     return `${named} ${many ? 'n’ont' : 'n’a'} pas de date. ${many ? 'Ils comptent' : 'Il compte'} dans les totaux, pas par mois.`;

@@ -154,7 +154,7 @@ test('Shelf Check offline: owned, missing and unknown books, and no ISBN leaves 
   await expect(page.getByText(/Waiting: saved on this device/)).toBeVisible();
 });
 
-test('Shelf Check: the Series line and Follow for a Series not followed; offline, the same line', async ({ page, context, browser, baseURL, signIn }) => {
+test('Shelf Check: the Series line and Follow for a Series not followed, Missing Volumes once followed; offline, the same line', async ({ page, context, browser, baseURL, signIn }) => {
   await signIn();
   // One Piece 56, Glénat: the Catalog lists Volumes 1 to 113 of its Edition Line, but 13.
   const onePiece56 = '9782723478991';
@@ -174,10 +174,12 @@ test('Shelf Check: the Series line and Follow for a Series not followed; offline
   await page.goto('/check');
   await check(page, onePiece56);
   await expect(page.getByText('Already in your Library', { exact: true })).toBeVisible();
-  await expect(page.getByText('You have 1 of 113 · 54 missing')).toBeVisible();
+  // Not followed: no Missing Volume (glossary), so no "missing" count.
+  await expect(page.getByText('You have 1 of 113', { exact: true })).toBeVisible();
 
   // Follow: the Series is followed in this Edition Line, so the device keeps
-  // its line for Shelf Check offline. The line stays, Follow goes.
+  // its line for Shelf Check offline. The line stays and now counts the
+  // Missing Volumes; Follow goes.
   await page.getByRole('button', { name: 'Follow' }).click();
   await expect(page.getByRole('button', { name: 'Follow' })).toBeHidden();
   await expect(page.getByText('You have 1 of 113 · 54 missing')).toBeVisible();

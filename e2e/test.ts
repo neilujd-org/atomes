@@ -6,10 +6,9 @@ export { expect };
 
 export const test = base.extend<{ signIn: (other?: string) => Promise<void>; devServerPage: void }>({
   // Signs this browser in as the reader of this spec file, with no PDS
-  // (/dev/sign-in-as, CORE-71). Through a request, not a page: opening the
-  // Library it lands on would start a session check that the next page.goto
-  // cuts, and the cut check sends WebKit to the sign-in screen. `other`: as a
-  // second reader of this spec file instead (readerDid).
+  // (/dev/sign-in-as, CORE-71). Through a request, not a page: the cookie
+  // must lose its Secure flag (below), and no Library page loads for nothing.
+  // `other`: as a second reader of this spec file instead (readerDid).
   signIn: async ({ page, baseURL }, use, testInfo) => {
     await use(async (other?: string) => {
       const did = readerDid(testInfo.project.name, testInfo.file, other);

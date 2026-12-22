@@ -51,7 +51,8 @@ const desktop = '(min-width: 960px)';
 // so the way back from a Book or a Series finds the Library as it was. Other
 // keys of the entry stay.
 const entry = (): Record<string, unknown> => (typeof history.state === 'object' && history.state !== null ? (history.state as Record<string, unknown>) : {});
-const savedState = () => savedLibraryState(entry().library);
+// A new entry starts from its address: the "Add dates" link of Statistics sets "No date".
+const savedState = () => savedLibraryState(entry().library, location.search);
 const remember = (part: Partial<LibraryState>) => history.replaceState({ ...entry(), library: { ...savedState(), ...part } }, '');
 // Phone: the page scrolls. Desktop: the panel of AppShell does.
 const panel = () => document.querySelector('[data-frame="panel"]');
@@ -388,6 +389,12 @@ function Controls({ query, found, change }: ControlsProps) {
           ))}
         </div>
       )}
+      {/* "No date" (ATO-144): its count shows even with no filter on, as it is not the Library itself; with none to date, no row. */}
+      {(found.undated > 0 || query.undated) && (
+        <div class="library-chips" role="group" aria-label={t('library.dates')}>
+          <Chip name={t('library.undated')} count={found.undated} pressed={query.undated} onClick={() => change({ undated: !query.undated })} />
+        </div>
+      )}
       {query.label && <HiddenSwitch kind="label" id={query.label} name={() => found.labels.find(({ label }) => label === query.label)?.name ?? ''} />}
     </div>
   );
@@ -397,7 +404,7 @@ function Controls({ query, found, change }: ControlsProps) {
 // `show`: its button, which says how many books or Series show.
 function Sheet({ query, found, change, show }: ControlsProps & { show: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null].filter(Boolean).length;
+  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated].filter(Boolean).length;
   return (
     <>
       {/* An icon, as the other buttons of the row; the badge counts the filters on. */}

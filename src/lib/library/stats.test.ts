@@ -9,6 +9,7 @@ import type { Loan } from './loan';
 import type { Library } from './model';
 import type { ReadingStatus, Status } from './reading-status';
 import type { Saved } from './records';
+import { allBooks, browse, libraryBooks } from './browse';
 import { periodYear, statistics, type StatsInput } from './stats';
 
 // 18 November 2026 on the reader's device.
@@ -127,6 +128,43 @@ describe('reads with no date', () => {
     const found = stats(library, books, { query: { period: 2025, label: null, ownedOnly: false } });
 
     expect([found.read, found.years]).toEqual([0, [2026]]);
+  });
+});
+
+describe('with no date: books, as the "No date" filter of the Library counts them (ATO-144)', () => {
+  const both = edition('One Piece 1');
+  const tome1 = edition('Lanfeust 1');
+  const tome2 = edition('Lanfeust 2');
+  const twice = edition('Dune');
+  const fine = edition('Fondation');
+  const books = [both, tome1, tome2, twice, fine];
+  const library = {
+    copies: [
+      // Read with no finish day and a Copy with no day: one book, counted with the reads.
+      copy([both]),
+      // An omnibus with no day: two books.
+      copy([tome1, tome2]),
+      // Two Copies with no day of one Work: one book.
+      copy([twice]),
+      { ...copy([twice]), rkey: 'second' },
+      copy([fine], { acquiredAt: day('2026-02-01') }),
+    ],
+    readingStatuses: [read(both), read(fine, '2026-03-01')],
+  };
+
+  test('a book counts once: with the reads when its read has no day, else with the Copies', () => {
+    expect(stats(library, books).undated).toEqual({ reads: 1, copies: 3 });
+  });
+
+  test('the foot line adds up to the count of the "No date" filter, under the same Label and "owned only"', () => {
+    const labels = [label('3lbsf', 'SF', [both, tome1])];
+    const editions = new Map(books.map((each) => [each.isbn, each]));
+    const full = { follows: [], loans: [], toBuy: [], ...library };
+    for (const query of [{ label: null, ownedOnly: false }, { label: '3lbsf', ownedOnly: true }]) {
+      const { undated } = stats(library, books, { labels, query: { period: 'all', ...query } });
+      const filter = browse(libraryBooks(full, editions, labels), labels, { ...allBooks, label: query.label, owned: query.ownedOnly || null }, 'fr').undated;
+      expect(undated.reads + undated.copies).toBe(filter);
+    }
   });
 });
 
