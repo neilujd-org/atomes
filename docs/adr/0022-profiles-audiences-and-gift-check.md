@@ -1,6 +1,6 @@
 # Profiles with three Audiences, Gift Check, and import of an export
 
-Status: accepted (2026-11-28). Amends ADR 0003, ADR 0008, ADR 0016 and ADR 0020. To be built in milestone "M15 · Profiles". ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted (2026-11-28). Amends ADR 0003, ADR 0008, ADR 0016 and ADR 0020. To be built in milestone "M15 · Profiles". Amended 2026-12-22 (own records on the PDS, ATO-75). ADR 0024 (proposed, 2026-12-07) would amend it.
 
 Today a reader can only copy some categories of their Library to the public repo of their AT Protocol Account (ADR 0003). No other reader of the instance can see anything, a reader with no AT Protocol Account can show nothing, a friend cannot learn whether a book is already owned before they buy it as a gift, and a reader cannot bring their export to another instance. A handoff on data ownership (2026-11-28) asked for a profile, a choice of hosting, privacy levels and a profile page. Decision (grilling of 2026-11-27 and 2026-11-28, rounds 1 to 7): **a reader can have a Profile with one Audience: Private, Shared or Public. What it shows is the same for every Audience. Gift Check is an option on every Audience. Only a Public Profile can also be published on the reader's AT Protocol Account. A reader can import an Atomes export into their Library.**
 
@@ -79,3 +79,15 @@ Today a reader can only copy some categories of their Library to the public repo
 - Keep the PDS records of readers who share today: rejected. Every reader starts Private, so nothing is public by an old choice.
 - Import only into an empty Library, or refuse the whole file for one bad record: rejected. A reader who already started on the new instance must be able to bring the rest.
 - Encryption on the device: postponed, see Consequences.
+
+## Amendment 2026-12-22: an instance writes over and deletes only its own records on the PDS
+
+The sync made the published collections on the PDS equal to what the instance wants, and deleted every other record there, whoever wrote it. Two instances signed in with the same AT Protocol Account (staging and production) then deleted the records of each other (ATO-75). Another writer could also change a record between the read of the sync and its write, and the write replaced that change with no check (ATO-198).
+
+- **Each instance keeps the records it wrote** (`pds_record`: collection, record key and the CID of its last write). The sync, a record change, switching off, leaving Public and deleting the Account overwrite or delete only those. A record another writer made stays on the PDS, and so does a record of this instance that another writer changed since.
+- **Each write names the version it replaces** (`swapRecord` of `com.atproto.repo.putRecord` and `deleteRecord`): the CID of the last write here, or null for a new record. When the record changed since, the PDS refuses the write (`InvalidSwap`). The sync then reads the record again and decides once more with the same rule. Refused a second time, it stops there and the reader stays pending.
+- **A write whose answer is lost still counts.** Before each put, the instance keeps the content it sends. When the PDS applies the write and every answer is lost, the next sync finds a record with that content and takes it as written here, so leaving Public still deletes it.
+- **A record of another writer at a key this instance wants**, with other content (the Profile record has the same key on every instance), is not written. The sync writes all the other records and the reader stays pending. With the same content, there is nothing to write.
+- **Records published before this change**: an Account that published before the list existed takes every record of the published collections on its PDS as its own, once, at its next sync (the rule before this change). While sharing by category still has to delete its records for an Account (`sharing_pending`), publishing takes the Reading Statuses and Follows on the PDS as its own, as before, so a Hidden Work never stays public. From then on, the list decides.
+- Consequence: when an instance stops publishing, the records another instance published stay public. Each instance unpublishes its own.
+- Rejected: staging never writes to a real PDS (a staging test of publishing then needs its own AT Protocol Account anyway), and one AT Protocol Account publishes from one instance only (said in the docs, but nothing stops the second instance).
