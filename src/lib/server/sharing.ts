@@ -9,7 +9,8 @@
 // formerly Shared collections and then clears the mark. It is safe to run again
 // after a partial failure. A reader whose OAuth session has ended, or whose
 // scope lacks the collections, stays pending: it is tried again at the next
-// start of the server (`syncPending`) and at the next sign-in (`signedIn`).
+// start of the server and every few minutes after (`syncPending`,
+// retry-pending.ts), and at the next sign-in (`signedIn`).
 // While a Public Profile is published for the Account, it owns the Reading
 // Status and Follow collections (publishing.ts deletes what it does not want),
 // so the Labels only are deleted and the mark stays until the Profile ends.
@@ -21,7 +22,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { errorLogText, type AccountId, type Did } from './accounts';
 import { retiredLabelCollection, retiredSharedCollections } from '../sharing/retired';
-import type { PublicRepo } from './public-repo';
+import { RateLimitedError, type PublicRepo } from './public-repo';
 
 export interface RepoAccess {
   // The reader's public repo, or undefined when their OAuth session may not
@@ -54,7 +55,10 @@ export interface Sharing {
   close(): void;
 }
 
+// A PDS limit reached is no failure: the reader stays pending and the next
+// run goes on (retry-pending.ts).
 export function logFailure(step: string, error: unknown) {
+  if (error instanceof RateLimitedError) return;
   console.warn(`Sharing ${step} failed: ${errorLogText(error)}`);
 }
 
