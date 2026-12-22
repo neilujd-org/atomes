@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Edition } from '../catalog/catalog';
-import { profileCollection, profileLexicons } from '../library/profile-record';
+import { profileCollection, profileLexicons, publishedProfile } from '../library/profile-record';
 import type { AccountId, Did } from './accounts';
 import { createHidden, type Hidden } from './hidden';
 import { createLibraryStore, type LibraryStore } from './library-store';
@@ -187,15 +187,18 @@ describe('publishing', () => {
     expect(unpublished).toEqual([owner]);
   });
 
-  test('switching off deletes everything, whoever wrote it in the published collections', async () => {
+  test('a record of a published collection that this instance did not write stays after a sync and after switching off (ATO-75)', async () => {
     fillLibrary();
     publicProfile();
     await publishing.setPublished(owner, true);
-    pds.records.set('app.atomes.copy/stray', { $type: 'app.atomes.copy' });
+    // Another instance on the same AT Protocol Account.
+    pds.records.set('app.atomes.copy/other', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
 
-    await publishing.setPublished(owner, false);
+    expect(await publishing.sync(owner)).toMatchObject({ pending: false });
+    expect(keys()).toContain('app.atomes.copy/other');
 
-    expect(keys()).toEqual([]);
+    expect(await publishing.setPublished(owner, false)).toMatchObject({ published: false, pending: false });
+    expect(keys()).toEqual(['app.atomes.copy/other']);
   });
 
   test('a failure leaves the reader pending, and the next change tries again', async () => {
@@ -334,6 +337,193 @@ describe('publishing', () => {
     expect(publishedLeft).toBe(false);
     expect(keys()).toEqual([]);
     expect(db.prepare('select count(*) as n from pds_publish').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('another writer on the same AT Protocol Account (ATO-75, ATO-198)', () => {
+  const statusKey = 'app.atomes.readingStatus/wd:Q1';
+  const theirs = { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'abandoned', updatedAt: '2026-12-01T00:00:00.000Z' };
+  // The other writer changes the record between the read of the sync and its write.
+  const changeBeforeOurWrite = () => {
+    let once = true;
+    pds.network.beforeWrite = (collection, rkey) => {
+      if (once && `${collection}/${rkey}` === statusKey) pds.records.set(statusKey, theirs);
+      once &&= `${collection}/${rkey}` !== statusKey;
+    };
+  };
+  const readingNow = () => library.put(owner, 'app.atomes.readingStatus', 'wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'reading', updatedAt: at });
+
+  test('a record changed between the list and the put is not overwritten: the PDS refuses the put, the sync reads it again, and the reader stays pending', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    readingNow();
+    changeBeforeOurWrite();
+    pds.calls.length = 0;
+
+    const state = await publishing.sync(owner);
+
+    expect(pds.records.get(statusKey)).toEqual(theirs);
+    expect(pds.calls.filter((call) => call.includes('putRecord') || call.includes('getRecord'))).toEqual(['POST /xrpc/com.atproto.repo.putRecord', 'GET /xrpc/com.atproto.repo.getRecord']);
+    expect(state).toMatchObject({ published: true, pending: true });
+
+    // It is no longer this instance's record: switching off leaves it, and deletes the rest.
+    expect(await publishing.setPublished(owner, false)).toMatchObject({ published: false, pending: false });
+    expect(keys()).toEqual([statusKey]);
+  });
+
+  test('a record change does the same, with no list first', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    readingNow();
+    changeBeforeOurWrite();
+    pds.calls.length = 0;
+
+    await publishing.recordChanged(owner, 'app.atomes.readingStatus', 'wd:Q1');
+
+    expect(pds.records.get(statusKey)).toEqual(theirs);
+    expect(pds.calls.filter((call) => call.includes('listRecords'))).toEqual([]);
+    expect(pds.calls.filter((call) => call.includes('getRecord'))).toHaveLength(1);
+    expect(publishing.active(owner)).toBe(true);
+    expect(await publishing.state(owner)).toMatchObject({ pending: true });
+  });
+
+  test('a delete of a record another writer changed is refused, and the record stays', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    changeBeforeOurWrite();
+
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([statusKey]);
+    expect(pds.records.get(statusKey)).toEqual(theirs);
+  });
+
+  test('a Profile record of another instance at the same key is not overwritten; the other records are written and the reader stays pending', async () => {
+    fillLibrary();
+    publicProfile();
+    const other = publishedProfile('Staging', allPartsOff, new Date(at));
+    pds.records.set('app.atomes.profile/self', other);
+
+    const state = await publishing.setPublished(owner, true);
+
+    expect(pds.records.get('app.atomes.profile/self')).toEqual(other);
+    expect(keys()).toHaveLength(6);
+    expect(state).toMatchObject({ published: true, pending: true });
+  });
+
+  test('a record of another writer with the same content needs no write, and is not taken as written here', async () => {
+    fillLibrary();
+    publicProfile();
+    const same = publishedProfile('Julien', allParts, new Date('2026-01-01T00:00:00.000Z'));
+    pds.records.set('app.atomes.profile/self', same);
+
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: false });
+    expect(pds.records.get('app.atomes.profile/self')).toEqual(same);
+
+    await publishing.setPublished(owner, false);
+    expect(keys()).toEqual(['app.atomes.profile/self']);
+  });
+
+  test('an Account delete deletes only what this instance wrote', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    pds.records.set('app.atomes.copy/other', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
+
+    expect(await publishing.forget(owner)).toEqual({ publishedLeft: false });
+    expect(keys()).toEqual(['app.atomes.copy/other']);
+    expect(db.prepare('select count(*) as n from pds_record').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('records this instance wrote, whatever the PDS answered', () => {
+  test('a write that reaches half of the PDS limit is remembered, so switching off deletes it', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.limit = { points: 6, used: 0 };
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: true });
+    expect(keys()).toHaveLength(4);
+
+    pds.network.limit = undefined;
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([]);
+  });
+
+  test('a write applied whose answer was lost is tried again, and switching off deletes it', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.lostAnswers = 1;
+
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: false });
+    expect(pds.calls.filter((call) => call.startsWith('lost'))).toHaveLength(1);
+
+    await publishing.setPublished(owner, false);
+    expect(keys()).toEqual([]);
+  });
+
+  test('a new record applied whose every answer was lost is still deleted by switching off', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.lostAnswers = 99;
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: true });
+    expect(keys().length).toBeGreaterThan(0);
+
+    pds.network.lostAnswers = 0;
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([]);
+  });
+
+  test('a change applied whose every answer was lost is still deleted by switching off', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    pds.network.lostAnswers = 99;
+    library.put(owner, 'app.atomes.readingStatus', 'wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'reading', updatedAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.readingStatus', 'wd:Q1');
+    expect(pds.records.get('app.atomes.readingStatus/wd:Q1')).toMatchObject({ status: 'reading' });
+
+    pds.network.lostAnswers = 0;
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([]);
+  });
+
+  test('an Account that published before this instance kept its records takes every record on the PDS as its own, once', async () => {
+    fillLibrary();
+    publicProfile();
+    // As the migration leaves it: published, with records on the PDS and no list of them.
+    db.prepare('insert into pds_publish (account, enabled, pending, claim) values (?, 1, 0, 1)').run(owner);
+    pds.records.set('app.atomes.copy/c1', { $type: 'app.atomes.copy', isbn: isbn1, works: ['wd:Q1'], createdAt: at });
+    pds.records.set('app.atomes.copy/gone', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
+
+    await publishing.recordChanged(owner, 'app.atomes.copy', 'c2');
+
+    expect(keys()).not.toContain('app.atomes.copy/gone');
+    expect(keys()).toHaveLength(6);
+    // From now on, the list decides.
+    pds.records.set('app.atomes.copy/other', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
+    await publishing.setPublished(owner, false);
+    expect(keys()).toEqual(['app.atomes.copy/other']);
+  });
+
+  test('while sharing by category still has to delete its records, publishing takes those as its own: a Hidden Work does not stay public', async () => {
+    fillLibrary();
+    publicProfile();
+    hidden.set(owner, 'work', 'wd:Q1', true);
+    db.prepare('insert into sharing_pending (account) values (?)').run(owner);
+    // Written by sharing by category, before Profiles.
+    pds.records.set('app.atomes.readingStatus/wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'read', updatedAt: at });
+    pds.records.set('app.atomes.copy/other', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
+
+    await publishing.setPublished(owner, true);
+
+    expect(keys()).not.toContain('app.atomes.readingStatus/wd:Q1');
+    expect(keys()).toContain('app.atomes.copy/other');
   });
 });
 

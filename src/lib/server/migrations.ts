@@ -357,6 +357,28 @@ const libraryV19: Step = (db) =>
 // mail to a new Guest (ADR 0022, guest-mail.ts): no Account language is stored.
 const libraryV20: Step = (db) => db.exec('alter table guest_request add column language text');
 
+// The records this instance wrote to the PDS of each Account (publishing.ts,
+// ATO-75): the sync overwrites and deletes only these, with the CID of its last
+// write as `swapRecord` (ATO-198); a record another writer made stays.
+// `intent`: the content of a write sent and not yet answered (an answer can be
+// lost after the PDS applied it); a record with that content is this
+// instance's too. `claim`: the Account published before this list existed, so its next
+// complete sync takes every record of the published collections on the PDS as
+// written here, once. Not reader records: out of the export.
+const libraryV21: Step = (db) =>
+  db.exec(`
+    create table pds_record (
+      account text not null,
+      collection text not null,
+      rkey text not null,
+      cid text,
+      intent text,
+      primary key (account, collection, rkey)
+    );
+    alter table pds_publish add column claim integer not null default 0;
+    update pds_publish set claim = 1;
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -379,5 +401,6 @@ export const librarySteps: readonly Step[] = [
   libraryV18,
   libraryV19,
   libraryV20,
+  libraryV21,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

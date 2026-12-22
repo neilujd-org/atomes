@@ -11,19 +11,32 @@
 // `visibleLibrary`), and each record is rebuilt field by field. Sharing a
 // Follow with `dismissed` or `otherEditions` cannot happen here.
 //
-// As in the old sharing by category (sharing.ts, now delete-only), the PDS follows the instance: `sync` puts every wanted
-// record and deletes every other record of the published collections (Atomes
-// owns `app.atomes.*`, ADR 0004), so it is safe to run again; `pending` says it
-// must. A change tries at once; a failure, or the PDS write limit (public-repo.ts),
-// leaves the reader pending, and the next change, the next look at Settings
-// (`state`), the next sign-in (`signedIn`) and the next run every few minutes
-// (`syncPending`, retry-pending.ts) try again. Unpublishing is the same sync with nothing wanted: it
-// runs when the switch goes off and when the Audience leaves Public.
+// The PDS follows the instance, for the records this instance wrote only
+// (`pds_record`, ATO-75): `sync` puts every wanted record and deletes every
+// other record it wrote, so it is safe to run again; `pending` says it must.
+// Another instance on the same AT Protocol Account, or another app, may write
+// the same collections: a record this instance did not write, or that changed
+// since its last write, is never overwritten or deleted. Each write names the
+// CID it replaces (`swapRecord`, ATO-198); when the PDS refuses it, the record
+// is read again and decided once more, once. Before each put, its content is
+// kept (`intent`): when the PDS applies it and every answer is lost, the next
+// sync still knows the record by that content. A record another writer holds at a
+// key this instance wants, with other content, leaves the reader pending; the
+// other records still go. A change tries at once; a failure, or the PDS write
+// limit (public-repo.ts), leaves the reader pending, and the next change, the
+// next look at Settings (`state`), the next sign-in (`signedIn`) and the next
+// run every few minutes (`syncPending`, retry-pending.ts) try again.
+// Unpublishing is the same sync with nothing wanted: it runs when the switch
+// goes off and when the Audience leaves Public.
 //
 // A reader whose old Shared categories still wait for a delete (sharing.ts) is
-// published here: while this service owns the Reading Status and Follow
+// published here: while this service holds the Reading Status and Follow
 // collections (`active`), that delete leaves them alone, and runs again when
-// the row ends (`afterUnpublish`).
+// the row ends (`afterUnpublish`). Meanwhile those records were written here,
+// so the sync takes them as its own (`sharing_pending`), as it does once with
+// every record on the PDS of an Account that published before `pds_record`
+// existed (`claim`).
+//
 // One row in `library.sqlite` for each Account (`pds_publish`). Each call is
 // limited to one Account (ADR 0016). Never logs a record value.
 import type { DatabaseSync } from 'node:sqlite';
@@ -38,7 +51,8 @@ import type { AccountId, Did } from './accounts';
 import type { Hidden } from './hidden';
 import type { LibraryStore } from './library-store';
 import type { Profiles } from './profile';
-import type { PublicRepo } from './public-repo';
+import { isInvalidSwap, type PresentRecord, type PublicRepo } from './public-repo';
+import { retiredSharedCollections } from '../sharing/retired';
 import { logFailure, NeedsConsentError, type RepoAccess } from './sharing';
 
 export { NeedsConsentError };
@@ -78,7 +92,7 @@ export interface Publishing {
   syncPending(): Promise<void>;
   // The row exists: the switch is on, or the PDS still holds what must go.
   active(account: AccountId): boolean;
-  // The Account is deleted: deletes the published records, then the row.
+  // The Account is deleted: deletes the records this instance published, then the rows.
   forget(account: AccountId): Promise<{ publishedLeft: boolean }>;
   close(): void;
 }
@@ -86,6 +100,7 @@ export interface Publishing {
 interface Row {
   enabled: number;
   pending: number;
+  claim: number;
 }
 
 type Wanted = Map<string, Map<string, object>>;
@@ -140,13 +155,33 @@ export function createPublishing({
     const did = didOf(account);
     return did && access.repoOf(did);
   };
-  const rowOf = (account: AccountId) => db.prepare('select enabled, pending from pds_publish where account = ?').get(account) as Row | undefined;
+  const rowOf = (account: AccountId) => db.prepare('select enabled, pending, claim from pds_publish where account = ?').get(account) as Row | undefined;
   const save = (account: AccountId, enabled: boolean, pending: boolean) =>
     db
       .prepare('insert into pds_publish (account, enabled, pending) values (?, ?, ?) on conflict (account) do update set enabled = excluded.enabled, pending = excluded.pending')
       .run(account, enabled ? 1 : 0, pending ? 1 : 0);
   const markPending = (account: AccountId) => {
     db.prepare('update pds_publish set pending = 1 where account = ?').run(account);
+  };
+
+  // The keys of the records this instance wrote.
+  const writtenOf = (account: AccountId, collection: string) =>
+    (db.prepare('select rkey from pds_record where account = ? and collection = ?').all(account, collection) as { rkey: string }[]).map(({ rkey }) => rkey);
+  // The CID of the last write here, and the content of a write sent and not yet answered.
+  const written = (account: AccountId, collection: string, rkey: string) =>
+    db.prepare('select cid, intent from pds_record where account = ? and collection = ? and rkey = ?').get(account, collection, rkey) as { cid: string | null; intent: string | null } | undefined;
+  // `cid` undefined: this instance no longer holds that record.
+  const remember = (account: AccountId, collection: string, rkey: string, cid: string | undefined) => {
+    if (cid === undefined) db.prepare('delete from pds_record where account = ? and collection = ? and rkey = ?').run(account, collection, rkey);
+    else db.prepare('insert into pds_record (account, collection, rkey, cid) values (?, ?, ?, ?) on conflict do update set cid = excluded.cid, intent = null').run(account, collection, rkey, cid);
+  };
+  // Before a write: when its answer is lost, the next sync knows the record by its content.
+  const intend = (account: AccountId, collection: string, rkey: string, record: object) =>
+    db.prepare('insert into pds_record (account, collection, rkey, intent) values (?, ?, ?, ?) on conflict do update set intent = excluded.intent').run(account, collection, rkey, JSON.stringify(record));
+  // The collections whose records on the PDS were all written here (see the top of the file).
+  const claimed = (account: AccountId): readonly string[] => {
+    if (rowOf(account)?.claim) return publishedCollections;
+    return db.prepare('select 1 from sharing_pending where account = ?').get(account) ? retiredSharedCollections : [];
   };
 
   const queues = new Map<string, Promise<unknown>>();
@@ -196,14 +231,53 @@ export function createPublishing({
     return wanted;
   }
 
-  async function syncWith(account: AccountId, repo: PublicRepo) {
-    const wanted = wantedOf(account);
-    for (const [collection, records] of wanted) {
-      const present = new Map((await repo.list(collection)).map(({ rkey, value }) => [rkey, value]));
-      for (const [rkey, record] of records) if (!present.has(rkey) || !sameRecord(present.get(rkey), record)) await repo.put(collection, rkey, record);
-      for (const rkey of present.keys()) if (!records.has(rkey)) await repo.delete(collection, rkey);
+  // Brings one record of the PDS in line with `want` (undefined: no record) and
+  // says whether it is. `present`: what the PDS holds. Only a record whose CID
+  // is the one of the last write here is overwritten or deleted. A write the
+  // PDS refuses (InvalidSwap: the record changed since `present`) reads the
+  // record again and decides once more; refused again, it stays not in line.
+  async function settle(account: AccountId, repo: PublicRepo, collection: string, rkey: string, want: object | undefined, present: PresentRecord | undefined, again = true): Promise<boolean> {
+    const mine = written(account, collection, rkey);
+    const ours = present !== undefined && mine !== undefined && (present.cid === mine.cid || (mine.intent !== null && sameRecord(present.value, JSON.parse(mine.intent))));
+    // Gone, or changed by another writer: no longer this instance's record.
+    if (mine !== undefined && !ours) remember(account, collection, rkey, undefined);
+    if (present !== undefined && !ours) return want === undefined || sameRecord(present.value, want);
+    try {
+      if (want === undefined) {
+        if (present !== undefined) await repo.delete(collection, rkey, present.cid);
+        remember(account, collection, rkey, undefined);
+      } else if (present === undefined || !sameRecord(present.value, want)) {
+        intend(account, collection, rkey, want);
+        remember(account, collection, rkey, await repo.put(collection, rkey, want, present?.cid ?? null));
+      } else remember(account, collection, rkey, present.cid);
+      return true;
+    } catch (error) {
+      if (!isInvalidSwap(error)) throw error;
+      return again && settle(account, repo, collection, rkey, want, await repo.get(collection, rkey), false);
     }
   }
+
+  // Whether every record is in line.
+  async function syncWith(account: AccountId, repo: PublicRepo): Promise<boolean> {
+    const wanted = wantedOf(account);
+    const claim = claimed(account);
+    let inLine = true;
+    for (const [collection, records] of wanted) {
+      const present = new Map((await repo.list(collection)).map(({ rkey, value, cid }) => [rkey, { value, cid }]));
+      if (claim.includes(collection)) for (const [rkey, { cid }] of present) remember(account, collection, rkey, cid);
+      for (const rkey of new Set([...records.keys(), ...present.keys(), ...writtenOf(account, collection)])) {
+        if (!(await settle(account, repo, collection, rkey, records.get(rkey), present.get(rkey)))) inLine = false;
+      }
+    }
+    db.prepare('update pds_publish set claim = 0 where account = ?').run(account);
+    return inLine;
+  }
+
+  // The row ends: the PDS holds nothing this instance wrote.
+  const forgetRows = (account: AccountId) => {
+    db.prepare('delete from pds_publish where account = ?').run(account);
+    db.prepare('delete from pds_record where account = ?').run(account);
+  };
 
   async function ended(account: AccountId) {
     try {
@@ -226,10 +300,11 @@ export function createPublishing({
       leaveWhenNotPublic(account);
       const target = repo ?? (await repoOf(account));
       if (!target) return markPending(account);
-      await syncWith(account, target);
-      if (rowOf(account)?.enabled) save(account, true, false);
+      const inLine = await syncWith(account, target);
+      if (rowOf(account)?.enabled) save(account, true, !inLine);
+      else if (!inLine) markPending(account);
       else {
-        db.prepare('delete from pds_publish where account = ?').run(account);
+        forgetRows(account);
         await ended(account);
       }
     } catch (error) {
@@ -309,15 +384,16 @@ export function createPublishing({
           const relevant = [...changes.values()].filter(([each]) => each !== profileCollection && (each === 'app.atomes.label' || publishedCollections.includes(each)));
           if (!row || relevant.length === 0) return;
           const labelChanged = relevant.some(([each]) => each === 'app.atomes.label');
-          if (row.pending || !row.enabled || labelChanged || relevant.length > 1) return await trySync(account);
+          if (row.pending || !row.enabled || row.claim || labelChanged || relevant.length > 1) return await trySync(account);
           leaveWhenNotPublic(account);
           if (!rowOf(account)?.enabled) return await trySync(account);
           const repo = await repoOf(account);
           if (!repo) return markPending(account);
+          // No list first: the record is taken to be as this instance last wrote it, and the PDS refuses the write when it is not.
           const [[only, key]] = relevant as [[string, string]];
-          const record = wantedOf(account).get(only)?.get(key);
-          if (record) await repo.put(only, key, record);
-          else await repo.delete(only, key);
+          const mine = written(account, only, key)?.cid;
+          const inLine = await settle(account, repo, only, key, wantedOf(account).get(only)?.get(key), mine ? { cid: mine, value: undefined } : undefined);
+          if (!inLine) markPending(account);
         } catch (error) {
           logFailure('publishing', error);
           try {
@@ -343,14 +419,15 @@ export function createPublishing({
         if (rowOf(account)) {
           try {
             const repo = await repoOf(account);
-            if (!repo) publishedLeft = true;
-            else for (const collection of publishedCollections) for (const { rkey } of await repo.list(collection)) await repo.delete(collection, rkey);
+            // Switched off, the sync wants nothing: it deletes what this instance wrote.
+            save(account, false, true);
+            publishedLeft = !repo || !(await syncWith(account, repo));
           } catch (error) {
             logFailure('publishing delete', error);
             publishedLeft = true;
           }
         }
-        db.prepare('delete from pds_publish where account = ?').run(account);
+        forgetRows(account);
         return { publishedLeft };
       }),
     close: () => db.close(),
