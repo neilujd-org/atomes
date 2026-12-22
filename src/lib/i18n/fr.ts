@@ -1040,7 +1040,7 @@ Ce que cette instance garde : ${privacy}`,
   'privacy.stores-heading': 'Ce que l’instance garde',
   'privacy.stores':
     'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, étiquettes, séries suivies et liste À acheter. Votre profil : son nom affiché, son audience, ses lecteurs autorisés, ses éléments masqués et le réglage de la vérification cadeau. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
-  // ATO-34 : brouillon, à approuver par le propriétaire dans la pull request.
+  // ATO-34.
   'privacy.stores-photos':
     'Vos photos de couverture : une photo que vous ajoutez comme couverture d’un livre pour lequel le catalogue n’en a pas. Elle reste sur cette instance avec votre bibliothèque, et vous seul la voyez : jamais sur votre profil, jamais sur votre PDS. Elle est dans votre export, et elle est supprimée avec son dernier exemplaire et avec votre compte.',
   // M13 (ADR 0020, CORE-167) : brouillon, à approuver par le propriétaire dans la pull request.

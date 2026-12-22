@@ -1064,7 +1064,7 @@ What this instance keeps: ${privacy}`,
   'privacy.stores-heading': 'What the instance keeps',
   'privacy.stores':
     'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Labels, Followed Series and To Buy. Your Profile: its display name, Audience, Guests, Hidden marks and Gift Check setting. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
-  // ATO-34: draft, to be approved by the owner in the pull request.
+  // ATO-34.
   'privacy.stores-photos':
     'Your Cover Photos: a photo you add as the cover of a book the Catalog has no cover for. It stays on this instance with your Library, and only you see it: never on your Profile, and never on your PDS. It is in your export, and it is deleted with its last Copy and with your Account.',
   // M13 (ADR 0020, CORE-167): draft, to be approved by the owner in the pull request.
