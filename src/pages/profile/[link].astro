@@ -208,8 +208,8 @@ const numbers = (
             <h2 id="part-statistics">{t('profile.part-statistics')}</h2>
             {numbers.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <dl class="numbers">
-                {numbers.map(([name, value]) => (
-                  <div><dt>{t(`profile.stat-${name}`)}</dt><dd data-stat={name}>{value}</dd></div>
+                {numbers.map(([key, value]) => (
+                  <div><dt>{t(`profile.stat-${key}`)}</dt><dd data-stat={key}>{value}</dd></div>
                 ))}
               </dl>
             )}

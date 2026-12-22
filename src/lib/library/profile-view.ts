@@ -58,10 +58,15 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
     view.statistics = {
       ...(parts.statuses && { read: count.read, reading: count.reading }),
       ...(parts.owned && { added: count.added, ownedCopies: count.owned.copies }),
-      // A Loan counts through its Copy, which only Owned books give.
-      ...(parts.loans && parts.owned && { lentNow: count.loans.lentNow }),
+      // Counted here: statistics() needs the Copy of a Loan, and Loans can show with Owned books off.
+      ...(parts.loans && { lentNow: lentNow(library) }),
       ...(parts.follows && { followed: count.followed }),
     };
   }
   return view;
+}
+
+// Two devices may each have opened a Loan of one Copy: it is lent once.
+function lentNow({ loans }: Library): number {
+  return new Set(loans.flatMap(({ value }) => (value.returnedAt === undefined ? [value.copy] : []))).size;
 }

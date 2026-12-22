@@ -72,9 +72,16 @@ describe('the Profile page content', () => {
     expect(view('statistics').statistics).toEqual({});
     expect(view('statistics', 'statuses').statistics).toEqual({ read: 1, reading: 0 });
     expect(view('statistics', 'owned').statistics).toEqual({ added: 1, ownedCopies: 1 });
-    // A Loan is counted through its Copy: with Owned books off, no number.
-    expect(view('statistics', 'loans').statistics).toEqual({});
+    expect(view('statistics', 'loans').statistics).toEqual({ lentNow: 1 });
     expect(view('statistics', 'owned', 'loans').statistics).toEqual({ added: 1, ownedCopies: 1, lentNow: 1 });
+  });
+
+  test('"Lent now" counts a Copy once, and no returned Loan, with Owned books off (ATO-242)', () => {
+    const lent = library.loans[0].value;
+    const loans = [...library.loans, { rkey: 'l2', value: lent }, { rkey: 'l3', value: { ...lent, copy: 'c2', returnedAt: at } }];
+    const parts: Parts = { ...allPartsOff, loans: true, statistics: true };
+
+    expect(profileView(visibleLibrary({ ...library, loans }, parts), parts, editions, 'en', new Date()).statistics).toEqual({ lentNow: 1 });
   });
 
   test('a part that is on and empty counts 0 in Statistics (ATO-242)', () => {
