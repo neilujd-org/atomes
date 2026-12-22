@@ -91,6 +91,25 @@
     var(--shadow-cover-large);
 }
 
+/* The Series logo (ATO-60), on a light plate: its own proportions inside a fixed box, so nothing moves when it loads. */
+.series-logo {
+  flex: none;
+  box-sizing: border-box;
+  width: min(100%, var(--series-logo-width));
+  height: var(--series-logo-height);
+  padding: var(--space-12);
+  border-radius: var(--radius-card);
+  background: var(--logo-plate);
+  box-shadow: 0 0 0 var(--hairline) var(--line-card);
+}
+
+.series-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .series-text {
   flex: 1 1 var(--series-narrow);
   min-width: 0;
@@ -647,9 +666,9 @@ li.series-label-chip {
 }
 
 /*
- * A wide panel: the cover at the left; beside it the text, with "Where you
- * stand" and "Missing Volumes" side by side; under them the Volumes as wide as
- * the page. The head and its text give their parts to this grid, so the order
+ * A wide panel: the cover (or the Series logo) at the left; beside it the
+ * text, with "Where you stand" and "Missing Volumes" side by side; under them
+ * the Volumes as wide as the page. The head and its text give their parts to this grid, so the order
  * of the markup (and of the phone) stays. The last head row takes the rest of
  * the cover's height, so the text rows keep their own. The loaded page only:
  * the skeleton has no tone.
@@ -657,7 +676,7 @@ li.series-label-chip {
 @media (min-width: 1280px) {
   .series[data-tone] {
     display: grid;
-    grid-template-columns: var(--series-cover) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: repeat(6, auto) 1fr;
     grid-template-areas:
       'cover tags tags'
@@ -680,6 +699,12 @@ li.series-label-chip {
 
   .series[data-tone] .series-stage {
     grid-area: cover;
+  }
+
+  /* The Series logo (ATO-60) takes the place of the cover, at its own width. */
+  .series[data-tone] .series-logo {
+    grid-area: cover;
+    width: var(--series-logo-width);
   }
 
   .series[data-tone] .series-tags {

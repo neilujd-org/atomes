@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';
 import type { Edition, LineSummary } from '../lib/catalog/catalog';
-import { coverUrl, lookupVolumes } from '../lib/catalog/client';
+import { coverUrl, lookupVolumes, seriesLogoUrl } from '../lib/catalog/client';
 import { onDevice } from '../lib/catalog/device';
 import { inShops, isUpcoming } from '../lib/catalog/release';
 import type { ReportKind, ShownReport } from '../lib/catalog/release-reports';
@@ -442,13 +442,7 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
         <span class="glow-blob glow-b3 series-b3" />
       </div>
       <div class="series-head">
-        <div class="series-stage">
-          <span class="glow-halo" aria-hidden="true" />
-          <span class="glow-ring glow-r1" aria-hidden="true" />
-          <span class="glow-ring glow-r2" aria-hidden="true" />
-          <span class="glow-ring glow-r3" aria-hidden="true" />
-          <EditionCover class="series-cover" edition={cover} series={seriesTitle} />
-        </div>
+        <SeriesPicture logo={seriesLogoUrl(edition)} cover={cover} series={seriesTitle} />
         <div class="series-text">
           <p class="series-tags">
             <span class="chip series-tag">{following ? t('series.following') : follow ? t('series.dropped') : t('series.not-followed')}</span>
@@ -843,6 +837,29 @@ function OtherEditionChoices({
         })}
       </div>
     </fieldset>
+  );
+}
+
+// The header picture: the Series logo when Wikidata has one (ATO-60), also in
+// place of the latest Volume the reader owns; else, or when the logo does not
+// load, the cover, with its halo and rings. The title stays text: the logo is decorative.
+function SeriesPicture({ logo, cover, series }: { logo: string | null; cover: Edition; series: string }) {
+  const [failed, setFailed] = useState<string>();
+  if (logo && failed !== logo) {
+    return (
+      <div class="series-logo">
+        <img src={logo} alt="" decoding="async" onError={() => setFailed(logo)} />
+      </div>
+    );
+  }
+  return (
+    <div class="series-stage">
+      <span class="glow-halo" aria-hidden="true" />
+      <span class="glow-ring glow-r1" aria-hidden="true" />
+      <span class="glow-ring glow-r2" aria-hidden="true" />
+      <span class="glow-ring glow-r3" aria-hidden="true" />
+      <EditionCover class="series-cover" edition={cover} series={series} />
+    </div>
   );
 }
 
