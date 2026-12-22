@@ -25,7 +25,8 @@ export interface ProfileView {
   toBuy?: { title: string }[];
   loans?: { title: string | undefined; lentAt: string; returnedAt: string | undefined }[];
   follows?: { title: string }[];
-  statistics?: { read: number; added: number; ownedCopies: number; reading: number; lentNow: number; followed: number };
+  // A number of a part that is off is absent: it has no records to count, so 0 would be wrong.
+  statistics?: { read?: number; added?: number; ownedCopies?: number; reading?: number; lentNow?: number; followed?: number };
 }
 
 export function profileView(library: Library, parts: Parts, editions: Editions, language: Language, today: Date): ProfileView {
@@ -54,7 +55,13 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
   if (parts.follows) view.follows = library.follows.map(({ value }) => ({ title: editions.get(value.anchorIsbn)?.series?.title ?? value.series }));
   if (parts.statistics) {
     const count = statistics({ library, editions, labels: [], query: { period: 'all', label: null, ownedOnly: false }, language, today });
-    view.statistics = { read: count.read, added: count.added, ownedCopies: count.owned.copies, reading: count.reading, lentNow: count.loans.lentNow, followed: count.followed };
+    view.statistics = {
+      ...(parts.statuses && { read: count.read, reading: count.reading }),
+      ...(parts.owned && { added: count.added, ownedCopies: count.owned.copies }),
+      // A Loan counts through its Copy, which only Owned books give.
+      ...(parts.loans && parts.owned && { lentNow: count.loans.lentNow }),
+      ...(parts.follows && { followed: count.followed }),
+    };
   }
   return view;
 }
