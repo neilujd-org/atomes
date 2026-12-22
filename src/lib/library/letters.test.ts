@@ -15,6 +15,7 @@ const book = (title: string, change: Partial<LibraryBook> = {}): LibraryBook => 
   labels: [],
   addedAt: '2026-11-01T00:00:00.000Z',
   undated: null,
+  rating: undefined,
   ...change,
 });
 
@@ -81,6 +82,13 @@ describe('Letter groups', () => {
     const books = [book('Akira', { addedAt: '2026-11-02T00:00:00.000Z' }), book('Zazie dans le métro', { addedAt: '2026-11-03T00:00:00.000Z' }), book('1984', { addedAt: '2026-11-01T00:00:00.000Z' })];
 
     expect(shown(books, 'added')).toEqual(['null: Zazie dans le métro, Akira, 1984']);
+  });
+
+  test('"My rating" is one group with no letter, the highest first (ATO-234)', () => {
+    const books = [book('Akira', { rating: 4 }), book('Zazie dans le métro'), book('1984', { rating: 10 })];
+
+    expect(shown(books, 'rating')).toEqual(['null: 1984, Akira, Zazie dans le métro']);
+    expect(list(books, 'rating').index).toEqual([]);
   });
 
   test('no book, no group', () => {
