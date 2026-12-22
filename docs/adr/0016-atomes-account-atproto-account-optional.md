@@ -1,6 +1,6 @@
 # A reader has an Atomes Account; the AT Protocol account is optional
 
-Status: accepted (2026-11-13). Supersedes ADR 0001. Amends ADR 0003, ADR 0011, ADR 0012 and ADR 0013. Amended by ADR 0020 (2026-11-20), ADR 0022 (2026-11-28) and ADR 0025 (2026-12-07). Built in milestone "M9 · Accounts". ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted (2026-11-13). Supersedes ADR 0001. Amends ADR 0003, ADR 0011, ADR 0012 and ADR 0013. Amended by ADR 0020 (2026-11-20), ADR 0022 (2026-11-28), ADR 0025 (2026-12-07) and the amendment of 2026-12-22 (ATO-78). Built in milestone "M9 · Accounts". ADR 0024 (proposed, 2026-12-07) would amend it.
 
 Atomes must serve readers who are not technical. A code audit on 2026-11-13 showed what the PDS does today: it is the only way to sign in, and it receives an optional public copy of the **Shared** records. Every record already lives on the instance (ADR 0012), nothing is read back from a PDS, and a person with no AT Protocol account, or whose DID is not on the allow-list, cannot enter. So the requirement costs the target reader an account they do not have and gives them nothing. Decision: the instance is the permanent home of the Library, a reader signs in to an Atomes **Account**, and an **AT Protocol Account** is an optional link that gives a second way to sign in and the right to share.
 
@@ -69,3 +69,15 @@ ADR 0022 changes three points of this ADR, when milestone "M15 · Profiles" is b
 ## Amendment 2026-12-07: Access Requests
 
 ADR 0025 adds a third way to an Account, when an instance sets `ACCESS_REQUESTS=on`: a person sends an Access Request (an email address and an optional message) from `/request-access`, and an Admin approves it, which adds the Account as an Admin's add does. The form gives the same answer for every address and sends no mail. `SIGN_UP` stays `invite`.
+
+## Amendment 2026-12-22: the delete of an inactive Account (ATO-78)
+
+The instance stores an email address, so it must not keep an Account for ever. The 2 years and the warning follow the CNIL advice on inactive accounts.
+
+- **The rule**: an Account with no activity for 2 years is deleted with the same full delete as "Delete my account". The 2 years count from its last active day (ADR 0020), else from its sign-up day: a browser session lasts 180 days, so the last sign-in would be too old for a person who uses the app.
+- **The warning**: an Account with an email address gets one mail, in English and French (no Account language is stored), 30 days before the delete. The delete comes at 2 years and at least 30 days after the day the mail server took the mail; a failed mail deletes nothing and is tried again the next run. Any activity after the mail keeps the Account and ends the warning.
+- **No email address**: an Account with an AT Protocol Account only is deleted at 2 years with no mail. Settings and the Privacy notice say so, and Settings offers to add an email address.
+- **Never an Admin**, as in the admin panel. Each delete writes an Admin Log line with no Admin (`admin: null`) and the detail `inactive`.
+- **Where it runs**: inside the server, at its first health check and then every 24 hours (`src/lib/server/inactive-accounts.ts`), because the full delete needs the OAuth client and the stores of the running server. No step on Coolify; a self-hosted instance does it too. A run again after a restart changes nothing.
+- **Limits**: at most 20 warnings and 20 deletes a run, the oldest first, so a bug or a wrong clock cannot delete every Account in one night. A last active day, warning day or sign-up day that is empty, malformed or after today stops everything for that Account. Each Account is read again just before its delete.
+- **Backups**: a restore can bring back a deleted Account with its old dates. The next run deletes it again if it is still due: at 2 years with no email address, else when its warning in the backup is at least 30 days old, or 30 days after a new warning.

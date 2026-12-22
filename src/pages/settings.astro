@@ -86,6 +86,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
           <div>
             <p class="row-label">{t('settings.add-email')}</p>
             <p class="row-hint">{t('settings.add-email-hint')}</p>
+            {/* The row shows only to an Account with no email address: no mail can warn it before the delete (ATO-78). */}
+            <p class="row-hint">{t('settings.add-email-inactive')}</p>
           </div>
           <button class="button" type="button" data-add-email-open aria-expanded="false" aria-controls="add-email">{t('settings.add-email')}</button>
         </div>
