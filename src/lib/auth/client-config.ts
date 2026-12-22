@@ -3,10 +3,16 @@
 import { retiredSharedCollections } from '../sharing/retired';
 import { publishedCollections } from '../sharing/published';
 
-// Create, update and delete on the record collections only: no Space scope, no
-// blob scope, no published lexicon needed (spike 0003, section 3). Labels stay
-// in it so that a session signed in before can delete what sharing wrote
-// (sharing.ts); nothing writes Labels to the PDS.
+// What a sign-in asks for when the server writes nothing on the reader's PDS:
+// the identity only (ATO-76, ADR 0013 "Scopes").
+export const identityScope = 'atproto';
+
+// The write scope, asked only when the server must write on the PDS (auth.ts),
+// and declared in the client metadata: a request may only ask for what the
+// metadata declares. Create, update and delete on the record collections only:
+// no Space scope, no blob scope, no published lexicon needed (spike 0003,
+// section 3). Labels stay in it so that a session signed in before can delete
+// what sharing wrote (sharing.ts); nothing writes Labels to the PDS.
 export const oauthScope =
   'atproto repo?collection=app.atomes.readingStatus&collection=app.atomes.label&collection=app.atomes.follow&collection=app.atomes.copy&collection=app.atomes.toBuy&collection=app.atomes.profile';
 
