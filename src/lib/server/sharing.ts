@@ -11,9 +11,10 @@
 // scope lacks the collections, stays pending: it is tried again at the next
 // start of the server and every few minutes after (`syncPending`,
 // retry-pending.ts), and at the next sign-in (`signedIn`).
-// While a Public Profile is published for the Account, it owns the Reading
-// Status and Follow collections (publishing.ts deletes what it does not want),
-// so the Labels only are deleted and the mark stays until the Profile ends.
+// While a Public Profile is published for the Account, it takes the Reading
+// Statuses and Follows on the PDS as its own while this mark stays (publishing.ts
+// deletes what it does not want), so the Labels only are deleted and the mark
+// stays until the Profile ends.
 //
 // Atomes owns the `app.atomes.*` namespace (ADR 0004), so the delete removes
 // any record of those collections, whoever wrote it. Each call is limited to
