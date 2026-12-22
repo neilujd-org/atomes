@@ -101,7 +101,8 @@ export function shelfCheck(isbn: string, edition: Checked | undefined, library: 
 
 // Undefined for a book of no Series, or a line with no numbered Volume.
 // Search shows it on a Series row too (CORE-187). `others`: the Volumes from
-// another edition of the line, owned as on the Series page.
+// another edition of the line, owned as on the Series page. A Volume is
+// Missing only in a Followed Series (glossary): else `missing` is 0.
 export function seriesLine(series: Series | null | undefined, line: Edition[], library: Library, others?: OtherEditions): SeriesLine | undefined {
   if (!series) return undefined;
   const standing = seriesStanding(line, library, others);
@@ -112,7 +113,7 @@ export function seriesLine(series: Series | null | undefined, line: Edition[], l
   return {
     owned: standing.owned,
     read: standing.read,
-    missing: standing.missing.length,
+    missing: followOf({ series }, library) ? standing.missing.length : 0,
     ownedVolumes: numbers('owned', 'read'),
     readVolumes: numbers('read', 'read-not-owned'),
     total,
@@ -225,7 +226,7 @@ function followedAnchors(library: Library): string[] {
   return [...new Set(library.follows.filter(({ value }) => value.status === 'following').map(({ value }) => value.anchorIsbn))];
 }
 
-function followOf(edition: Checked | undefined, library: Library) {
+function followOf(edition: Pick<Checked, 'series'> | undefined, library: Library) {
   const series = edition?.series;
   return library.follows.find(({ rkey, value }) => isSeries(series, rkey) && value.status === 'following');
 }
