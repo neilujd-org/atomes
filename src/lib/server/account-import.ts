@@ -245,7 +245,7 @@ const reply = (status: number, body: unknown) => Response.json(body, { status, h
 
 // Reads the body up to `limit` bytes, and stops reading as soon as it passes:
 // a body with no `content-length` (chunked) is never held whole.
-async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
+export async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

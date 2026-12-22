@@ -127,3 +127,18 @@ export function repoAccess(client: NodeOAuthClient, grants: (scope: string) => b
     },
   };
 }
+
+// The DID and PDS of a handle or DID, for reading public records with no
+// session (bookhive.ts). The library resolves the handle both ways and checks
+// the DID document. Undefined when nothing answers or no PDS is named.
+export function pdsOf(client: NodeOAuthClient): (identifier: string) => Promise<{ did: string; pds: string } | undefined> {
+  return async (identifier) => {
+    try {
+      const { did, didDoc } = await client.oauthResolver.resolveIdentity(identifier);
+      const service = didDoc.service?.find(({ id, type }) => id.endsWith('#atproto_pds') && type === 'AtprotoPersonalDataServer');
+      return typeof service?.serviceEndpoint === 'string' ? { did, pds: service.serviceEndpoint } : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}

@@ -1,6 +1,7 @@
 ---
 import Icon from '../components/Icon.astro';
 import type { IconName } from '../components/icons';
+import BookImport from '../islands/BookImport';
 import Experimental from '../islands/Experimental';
 import GuestMail from '../islands/GuestMail';
 import Profile from '../islands/Profile';
@@ -285,6 +286,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
         </div>
         <div class="import-report" data-import-report role="status" hidden></div>
         <p class="row-error" data-import-error role="alert" hidden></p>
+        <!-- Import from BookHive (ATO-196): src/islands/BookImport.tsx. -->
+        <BookImport client:only="preact" />
         <div class="row">
           <div>
             <p class="row-label">{t('settings.delete')}</p>
@@ -799,7 +802,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     text-wrap: pretty;
   }
 
-  .import-report {
+  /* Also the report of Import from BookHive (an island): nothing while it is empty. */
+  .settings :global(.import-report:not(:empty)) {
     display: grid;
     gap: var(--space-4);
     padding: var(--space-8) var(--space-12);
