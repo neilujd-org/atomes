@@ -25,7 +25,14 @@ export type AdminAction =
   // had the address already; decline names no one.
   | 'request.approve'
   | 'request.approve-exists'
-  | 'request.decline';
+  | 'request.decline'
+  // Series Corrections on Inventaire (ATO-202): no target; the detail is the ISBN and the URI changed, never a title or a username.
+  | 'correction.send'
+  | 'correction.send-failed'
+  | 'correction.done'
+  | 'correction.dismiss'
+  | 'inventaire.link'
+  | 'inventaire.unlink';
 
 export interface LogLine {
   at: number;

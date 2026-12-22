@@ -36,9 +36,24 @@
 //                                 with the mail in the language of the request.
 //   POST /api/admin/requests/decline { id } -> 200 | 409 NoRequest. No mail.
 //                                 The three answer 404 on an instance with ACCESS_REQUESTS off.
+//   GET  /api/admin/corrections   { link: { username } | null, corrections: CorrectionRow[] }: the Series Corrections
+//                                 (ATO-202), newest first, never with their author. Asks Inventaire nothing.
+//   POST /api/admin/inventaire/link { username, password } -> 200 { username } | 400 BadLogin | 422 WrongLogin
+//                                 | 429 TooMany (5 tries in 15 minutes) | 503 Unavailable. The password goes to
+//                                 Inventaire once; only the session cookie stays, sealed, for this Admin only.
+//   POST /api/admin/inventaire/unlink -> 200. Deletes our copy of the session.
+//   POST /api/admin/corrections/preview { isbn } -> 200 { plan, token } | 409 NoCorrection | 503 Unavailable
+//   POST /api/admin/corrections/send { isbn, token, series? } -> 200 { sent } | 200 { failed } | 409 NoLink
+//                                 | 409 NoCorrection | 409 Changed | 409 NotSendable | 409 NeedsSeries | 503 Unavailable.
+//                                 Makes the preview again; `series`: 'create' or a candidate URI of the preview.
+//   POST /api/admin/corrections/done { isbn, token } -> 200 | 409 …: a Wikidata change made by hand.
+//   POST /api/admin/corrections/dismiss { isbn } -> 200 | 409 NoCorrection
 // An answer names a reader by Account Reference only; an Admin by identity.
 import { createHash } from 'node:crypto';
 import type { Catalog } from '../catalog/catalog';
+import { previewOf, sendCorrection } from './admin-corrections';
+import { inventaireLogin, type InventaireFetch } from './inventaire';
+import type { InventaireLinks } from './inventaire-link';
 import type { ReviewedReport } from '../catalog/release-reports';
 import type { LoggedRun, WatchLog } from '../catalog/watch';
 import { languages, type Language } from '../i18n/i18n';
@@ -63,7 +78,9 @@ export interface AdminDeps extends AdminGateDeps {
   roles: Roles;
   accounts: Pick<Accounts, 'identitiesOf'>;
   admin: AdminStore;
-  catalog: Pick<Catalog, 'correctionCounts' | 'reports'>;
+  catalog: Pick<Catalog, 'correctionCounts' | 'reports' | 'sends' | 'stored'>;
+  // Inventaire (ATO-202): the fixed host, and the link of each Admin to their own account there.
+  inventaire: { fetch: InventaireFetch; links: InventaireLinks };
   // The origin of the instance, for an Invite link (settings.ts), never of the request.
   site: string;
   sendMail: SendMail;
@@ -265,7 +282,106 @@ async function bodyOf(request: Request): Promise<Record<string, unknown>> {
 
 type Route = (request: Request, deps: AdminDeps, admin: AccountId) => Response | Promise<Response>;
 
+const linkLimit = { max: 5, windowMs: 15 * 60_000 };
+const isbnOf = (value: unknown) => (typeof value === 'string' && /^97[89]\d{10}$/.test(value) ? value : undefined);
+const correctionsOf = (deps: AdminDeps) => ({ catalog: deps.catalog, inventaire: deps.inventaire.fetch });
+
+// A Series Correction the Admin acts on: it must be listed, with its Correction.
+const hasCorrection = (deps: AdminDeps, isbn: string | undefined) =>
+  isbn !== undefined && deps.catalog.sends.list().some((row) => row.isbn === isbn && row.state !== 'removed');
+
+const correctionRoutes: Record<string, { permission: Permission; run: Route }> = {
+  'GET /api/admin/corrections': {
+    permission: 'corrections.read',
+    run: (_, deps, admin) => {
+      const link = deps.inventaire.links.get(admin);
+      return answer({ link: link ? { username: link.username } : null, corrections: deps.catalog.sends.list() });
+    },
+  },
+  'POST /api/admin/inventaire/link': {
+    permission: 'corrections.send',
+    async run(request, deps, admin) {
+      const { username, password } = await bodyOf(request);
+      if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password || username.length > 200 || password.length > 500)
+        return refused(400, 'BadLogin');
+      if (!deps.limits.allow(`inventaire-link:${createHash('sha256').update(admin).digest('hex')}`, linkLimit.max, linkLimit.windowMs)) return refused(429, 'TooMany');
+      const login = await inventaireLogin(deps.inventaire.fetch, username.trim(), password);
+      if ('refused' in login) return refused(422, 'WrongLogin');
+      if ('unavailable' in login) return refused(503, 'Unavailable');
+      deps.inventaire.links.set(admin, login.session);
+      deps.admin.write({ admin, action: 'inventaire.link', target: null, detail: null });
+      return answer({ username: login.session.username });
+    },
+  },
+  'POST /api/admin/inventaire/unlink': {
+    permission: 'corrections.send',
+    run(_, deps, admin) {
+      if (deps.inventaire.links.remove(admin)) deps.admin.write({ admin, action: 'inventaire.unlink', target: null, detail: null });
+      return answer({});
+    },
+  },
+  'POST /api/admin/corrections/preview': {
+    permission: 'corrections.send',
+    async run(request, deps) {
+      const isbn = isbnOf((await bodyOf(request)).isbn);
+      if (!isbn || !hasCorrection(deps, isbn)) return refused(409, 'NoCorrection');
+      const preview = await previewOf(isbn, correctionsOf(deps));
+      if ('noCorrection' in preview) return refused(409, 'NoCorrection');
+      if ('unavailable' in preview) return refused(503, 'Unavailable');
+      return answer(preview);
+    },
+  },
+  'POST /api/admin/corrections/send': {
+    permission: 'corrections.send',
+    async run(request, deps, admin) {
+      const { isbn: typed, token, series } = await bodyOf(request);
+      const isbn = isbnOf(typed);
+      if (!isbn || !hasCorrection(deps, isbn)) return refused(409, 'NoCorrection');
+      const session = deps.inventaire.links.get(admin);
+      if (!session) return refused(409, 'NoLink');
+      const outcome = await sendCorrection(isbn, token, series, session, correctionsOf(deps));
+      if ('refusal' in outcome) return refused(outcome.refusal === 'Unavailable' ? 503 : 409, outcome.refusal);
+      if ('failed' in outcome) {
+        // Inventaire ended the session: the section asks for the link again.
+        if (outcome.failed.reason === 'session-ended') deps.inventaire.links.remove(admin);
+        deps.admin.write({ admin, action: 'correction.send-failed', target: null, detail: `${isbn} ${outcome.failed.reason}` });
+        return answer(outcome);
+      }
+      const { uri, created } = outcome.sent;
+      deps.admin.write({ admin, action: 'correction.send', target: null, detail: [isbn, uri, created].filter(Boolean).join(' ') });
+      return answer(outcome);
+    },
+  },
+  'POST /api/admin/corrections/done': {
+    permission: 'corrections.send',
+    async run(request, deps, admin) {
+      const { isbn: typed, token } = await bodyOf(request);
+      const isbn = isbnOf(typed);
+      if (!isbn || !hasCorrection(deps, isbn)) return refused(409, 'NoCorrection');
+      const preview = await previewOf(isbn, correctionsOf(deps));
+      if ('unavailable' in preview) return refused(503, 'Unavailable');
+      if ('noCorrection' in preview) return refused(409, 'NoCorrection');
+      if (preview.token !== token) return refused(409, 'Changed');
+      if (preview.plan.kind !== 'wikidata') return refused(409, 'NotWikidata');
+      deps.catalog.sends.record(isbn, { state: 'done', uri: preview.plan.work });
+      deps.admin.write({ admin, action: 'correction.done', target: null, detail: `${isbn} ${preview.plan.work}` });
+      return answer({});
+    },
+  },
+  'POST /api/admin/corrections/dismiss': {
+    permission: 'corrections.send',
+    async run(request, deps, admin) {
+      const isbn = isbnOf((await bodyOf(request)).isbn);
+      if (!isbn || !hasCorrection(deps, isbn)) return refused(409, 'NoCorrection');
+      deps.catalog.sends.record(isbn, { state: 'dismissed' });
+      deps.admin.write({ admin, action: 'correction.dismiss', target: null, detail: isbn });
+      return answer({});
+    },
+  },
+};
+
 const routes: Record<string, { permission: Permission; run: Route }> = {
+  ...correctionRoutes,
   'GET /api/admin/accounts': {
     permission: 'accounts.read',
     run: (request, deps, admin) => answer(accountsView(deps, { you: admin, flagged: new URL(request.url).searchParams.get('flagged') === '1' })),

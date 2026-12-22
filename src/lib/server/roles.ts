@@ -25,6 +25,8 @@ export const permissions = [
   'watch.read',
   'requests.read',
   'requests.answer',
+  'corrections.read',
+  'corrections.send',
 ] as const;
 export type Permission = (typeof permissions)[number];
 
@@ -73,6 +75,8 @@ export function createRoles(db: DatabaseSync): Roles {
     revoke: (account, by, now = Date.now()) =>
       inTransaction(db, () => {
         const { changes } = db.prepare("delete from account_role where account = ? and role = 'admin'").run(account);
+        // Its link to Inventaire (ATO-202): only an Admin sends.
+        db.prepare('delete from inventaire_link where account = ?').run(account);
         if (changes === 1) writeLog(db, { admin: by, action: 'role.revoke', target: account, detail: null }, now);
         return changes === 1;
       }),
