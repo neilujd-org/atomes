@@ -64,7 +64,8 @@ test('Cover Photo: add a photo to a typed book, see it after a reload and in the
 test('Cover Photo: a typed book moves to its Catalog Work with its photo', async ({ page, signIn, baseURL }) => {
   const isbn = '9782723478991';
   const typed = `isbn:${isbn}`;
-  await signIn();
+  // Its own reader: the first journey of this file runs at the same time.
+  await signIn('m');
   const headers = { origin: new URL(baseURL!).origin };
   const put = async (collection: string, rkey: string, data: object) =>
     expect((await page.request.put(`/api/library/${collection}/${encodeURIComponent(rkey)}`, { headers, data: { $type: collection, ...data } })).ok()).toBe(true);
