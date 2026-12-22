@@ -94,6 +94,18 @@ const choices = [
           </nav>
         </div>
 
+        <!-- A typed book whose ISBN the Catalog knows now (ATO-35): the reader moves it to the Catalog Work.
+             The typed details stay in the Copy. -->
+        <section class="group card catalog-knows" aria-labelledby="catalog-knows-title" data-catalog-knows hidden>
+          <h2 class="small-heading" id="catalog-knows-title">{t('book.catalog-knows')}</h2>
+          <p class="strong" data-catalog-title></p>
+          <p class="hint">{t('book.catalog-knows-text')}</p>
+          <button class="button button-main" type="button" data-use-catalog>
+            <Icon name="check" />
+            <span>{t('book.use-catalog')}</span>
+          </button>
+        </section>
+
         <section class="group card" aria-labelledby="status-title">
           <h2 class="small-heading" id="status-title">{t('book.reading-status')}</h2>
           <span class="status-chip">
@@ -267,6 +279,9 @@ const choices = [
   import { saveLoan } from '../lib/library/loan';
   import { bookHref, bookIsbns, bookPage, dayCorrection, earlierReadChange, lend, readAgain, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
   import { followOnRead } from '../lib/library/onboarding';
+  import { catalogWorkOf, planMove, saveMove } from '../lib/library/move-typed';
+  import { listLabels } from '../lib/library/label';
+  import { moveHiddenMark } from '../islands/Hidden';
   import { removeCopy, type Removed } from '../lib/library/remove-copy';
   import { saveReadingStatus, statuses, type ReadingStatus } from '../lib/library/reading-status';
   import { seriesHref, seriesNeighbours, suggestsDrop } from '../lib/library/series';
@@ -291,6 +306,8 @@ const choices = [
   const finishedClear = article.querySelector<HTMLButtonElement>('[data-finished-clear]')!;
   const copyList = article.querySelector<HTMLUListElement>('[data-copies]')!;
   const copyTemplate = document.querySelector<HTMLTemplateElement>('[data-copy-template]')!;
+  const catalogNotice = article.querySelector<HTMLElement>('[data-catalog-knows]')!;
+  const useCatalog = catalogNotice.querySelector<HTMLButtonElement>('[data-use-catalog]')!;
 
   const work = new URLSearchParams(location.search).get('work') ?? '';
   // An Edition of the Work, for a Work not in the Library (a New Volume, bookHref).
@@ -357,6 +374,12 @@ const choices = [
   function render() {
     const shown = page;
     page = bookPage(work, library, editions, pageLanguage(), named);
+    // A typed book moved to its Catalog Work (ATO-35), or an old link to it: open the Catalog Work.
+    const target = catalogWorkOf(work, editions);
+    if (!page && target && bookPage(target, library, editions)) {
+      location.replace(bookHref(target));
+      return;
+    }
     if (!page) {
       showNotFound(shown?.isbn ?? (isEditionWork(work) ? work.slice('isbn:'.length) : undefined));
       return;
@@ -369,6 +392,9 @@ const choices = [
       article.prepend(stage);
     }
     article.hidden = false;
+    catalogNotice.hidden = !target;
+    const learnt = target && editions.get(page.isbn);
+    if (learnt) catalogNotice.querySelector('[data-catalog-title]')!.textContent = [learnt.title, learnt.volume ? t('book.volume', learnt.volume) : ''].filter(Boolean).join(' · ');
     pageBox.dataset.tone = page.copies.length > 0 ? 'owned' : 'not-owned';
 
     document.title = `${page.title} · Atomes`;
@@ -782,6 +808,29 @@ const choices = [
     });
   }
 
+  // "Use the Catalog details" (ATO-35): the Hidden mark moves first, so a
+  // Hidden book stays Hidden; with no answer from the server (offline), the
+  // book does not move. Then the records move through the write queue, and
+  // the page of the Catalog Work takes the place of this one (render()).
+  useCatalog.addEventListener('click', () => {
+    const target = catalogWorkOf(work, editions);
+    if (!page || !target) return;
+    const title = editions.get(page.isbn)?.title ?? page.title;
+    void save(
+      async () => {
+        try {
+          await moveHiddenMark(work, target, title);
+        } catch {
+          toast(t('book.move-needs-network'), { error: true });
+          return undefined;
+        }
+        const labels = await listLabels(space);
+        return saveMove(space, work, planMove(work, target, library, labels.records));
+      },
+      useCatalog,
+    );
+  });
+
   async function start() {
     if (!isWorkId(work)) return showNotFound(undefined, { title: t('book.not-found'), text: t('book.bad-link') });
     const own = await openOwnSpace();
@@ -791,7 +840,9 @@ const choices = [
     listing = freshListing(
       async () => {
         const loaded = await loadLibrary(space);
-        const missing = [...new Set([...bookIsbns(work, loaded.library), ...(named ? [named] : [])])].filter((isbn) => !editions.has(isbn));
+        // The ISBN of an `isbn:` Work too: after the move, it names the Catalog Work to open (render()).
+        const own = isEditionWork(work) ? [work.slice('isbn:'.length)] : [];
+        const missing = [...new Set([...bookIsbns(work, loaded.library), ...own, ...(named ? [named] : [])])].filter((isbn) => !editions.has(isbn));
         for (const [isbn, edition] of await lookupEditions(missing)) editions.set(isbn, edition);
         return { ...loaded, waiting: await waitingCount(space) };
       },

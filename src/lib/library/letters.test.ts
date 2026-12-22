@@ -15,6 +15,7 @@ const book = (title: string, change: Partial<LibraryBook> = {}): LibraryBook => 
   labels: [],
   addedAt: '2026-11-01T00:00:00.000Z',
   undated: null,
+  catalogKnows: false,
   ...change,
 });
 

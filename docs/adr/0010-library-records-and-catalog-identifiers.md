@@ -270,3 +270,16 @@ Decisions of the owner, 2026-12-02:
 ## Amendment 2026-12-22: `earlierReads` on the Reading Status (ATO-235)
 
 `app.atomes.readingStatus` gets one optional field, `earlierReads`: a list of at most 100 `#read` objects, each with an optional `startedAt` and `finishedAt` (datetime, a calendar day as for the current read). It holds the Earlier Reads of the Work (ADR 0019, amendment 2026-12-22). The change is backward compatible: a record with no list is valid, and an older app that does not know the field keeps the record as it is. The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).
+
+## Amendment 2026-12-22 (2): the reader moves a typed book to its Catalog Work (ATO-35)
+
+A typed book has the Work `isbn:<isbn>`. When the Catalog later knows its ISBN with another Work, the reader records still name `isbn:<isbn>`, so the book shows apart from its Series, and Shelf Check and the Profile see two Works.
+
+Decisions of the owner, 2026-12-22:
+
+- **The reader starts the move, for one book.** The Book page of an `isbn:` Work whose ISBN the Catalog now answers with another Work shows "The Catalog knows this book now" and the button "Use the Catalog details". The app never moves a book on its own. This is the second exception to "reader records are never rewritten" (the first is the one-off repair of 2026-11-14), and the only one a reader starts. The Library has a chip that lists these books; Home shows nothing. An ISBN the Catalog itself gives the Work `isbn:<isbn>` (amendment 2026-11-14) shows no notice.
+- **What changes:** in each Copy, the entry `isbn:<isbn>` of `works` becomes the Catalog Work (no duplicate); the Copy keeps its rkey, so its Loans do not change. In each Label, the same. The Reading Status moves to the record of the Catalog Work: when both exist, the newer status stays and the reads join (Earlier Reads, amendment above). The old Reading Status is deleted last.
+- **Order:** the Catalog Work gets its data first, the delete comes last. A refused write (a stale record) stops the move before the delete; the next tap plans the move again and finishes it.
+- **The typed details stay in the Copy.** After the move the Catalog gives the title, authors, Series and Volume; the typed details show only where the Catalog has no answer. On an `isbn:` Work the typed title wins; on a Catalog Work the Catalog title wins.
+- **Hidden stays Hidden.** The Hidden mark of `isbn:<isbn>` moves to the Catalog Work before any record moves. When the device cannot reach the server for that, no record moves: the reader tries again online.
+- **No device memory of a miss.** The Catalog server keeps a "not found" for a day, so a Library page that asks again for a typed ISBN within a day calls no source.

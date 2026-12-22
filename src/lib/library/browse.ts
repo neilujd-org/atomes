@@ -4,6 +4,7 @@
 import { compareText, t, type Language } from '../i18n/i18n';
 import { labelsAtoZ, onSeries, type Label } from './label';
 import { bookPage, copiesOf, ownsWork, readingStatusOf, workEdition, type Editions, type Library } from './model';
+import { catalogWorkOf } from './move-typed';
 import { statuses, type Status } from './reading-status';
 import type { Saved } from './records';
 
@@ -29,6 +30,9 @@ export interface LibraryBook {
   // One book counts once: the "No date" filter and the foot line of
   // Statistics (stats.ts) both count these books.
   undated: 'read' | 'copy' | null;
+  // A typed book on its `isbn:` Work whose ISBN the Catalog knows now (ATO-35):
+  // the reader can move it from its Book page.
+  catalogKnows: boolean;
 }
 
 // The Volume of a book as every mode writes it, "Volume 9"; empty for a book with no Volume.
@@ -66,6 +70,7 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
           : owned.some(({ value }) => value.acquiredAt === undefined)
             ? 'copy'
             : null,
+      catalogKnows: catalogWorkOf(work, editions) !== undefined,
     };
   });
 }
@@ -88,9 +93,11 @@ export interface LibraryQuery {
   owned: boolean | null;
   // "No date": only the books with a read or a Copy with no day.
   undated: boolean;
+  // "Catalog knows": only the typed books the Catalog knows now (ATO-35).
+  catalogKnows: boolean;
 }
 
-export const allBooks: LibraryQuery = { text: '', searchIn: 'all', sort: 'title', author: null, series: null, status: null, label: null, owned: null, undated: false };
+export const allBooks: LibraryQuery = { text: '', searchIn: 'all', sort: 'title', author: null, series: null, status: null, label: null, owned: null, undated: false, catalogKnows: false };
 
 // Clear all keeps the order the reader picked: it is not a filter.
 export function clearAll(query: LibraryQuery): LibraryQuery {
@@ -119,6 +126,8 @@ export interface Browsed {
   labels: { label: string | null; name: string; count: number }[];
   // The books with no date the other filters leave.
   undated: number;
+  // The typed books the Catalog knows now that the other filters leave.
+  catalogKnows: number;
 }
 
 export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: LibraryQuery, language: Language): Browsed {
@@ -134,7 +143,7 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
   );
   const searched = (book: LibraryBook) => found.has(book);
   // Every filter but `skip`, so a chip can count what choosing it would give.
-  const kept = (skip?: 'status' | 'owned' | 'label' | 'undated') =>
+  const kept = (skip?: 'status' | 'owned' | 'label' | 'undated' | 'catalogKnows') =>
     books.filter(
       (book) =>
         searched(book) &&
@@ -143,17 +152,18 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
         (skip === 'status' || query.status === null || book.status === query.status) &&
         (skip === 'owned' || query.owned === null || book.owned === query.owned) &&
         (skip === 'label' || query.label === null || book.labels.includes(query.label)) &&
-        (skip === 'undated' || !query.undated || book.undated !== null),
+        (skip === 'undated' || !query.undated || book.undated !== null) &&
+        (skip === 'catalogKnows' || !query.catalogKnows || book.catalogKnows),
     );
 
   const forStatus = kept('status');
   const forOwned = kept('owned');
   const forLabel = kept('label');
-  const { text, author, series, status, label, owned, undated } = query;
+  const { text, author, series, status, label, owned, undated, catalogKnows } = query;
   return {
     books: kept().sort(order(query.sort, compare)),
     total: books.length,
-    filtered: text.trim() !== '' || undated || [author, series, status, label, owned].some((each) => each !== null),
+    filtered: text.trim() !== '' || undated || catalogKnows || [author, series, status, label, owned].some((each) => each !== null),
     authors: [...new Set(books.flatMap((book) => book.authors))].sort(compare),
     series: [...new Set(books.flatMap((book) => book.series ?? []))].sort(compare),
     statuses: [null, ...statuses].map((each) => ({
@@ -169,6 +179,7 @@ export function browse(books: LibraryBook[], labels: Saved<Label>[], asked: Libr
       ...labelsAtoZ(labels, language).map(({ rkey, value }) => ({ label: rkey, name: value.name, count: forLabel.filter((book) => book.labels.includes(rkey)).length })),
     ],
     undated: kept('undated').filter((book) => book.undated !== null).length,
+    catalogKnows: kept('catalogKnows').filter((book) => book.catalogKnows).length,
   };
 }
 

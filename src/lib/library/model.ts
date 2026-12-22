@@ -7,6 +7,7 @@ import { bcp47 } from '../catalog/languages.ts';
 import { pageLanguage, translator, type Language } from '../i18n/i18n.ts';
 import type { Copy } from './copy';
 import { dayOf, storedDay } from './day.ts';
+import { isEditionWork } from './ids.ts';
 import type { Follow } from './follow';
 import type { Loan } from './loan';
 import type { ReadingStatus } from './reading-status';
@@ -123,14 +124,16 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
   if (isbn === undefined) return undefined;
 
   // The Catalog's Edition (workEdition), else what the reader typed on a
-  // Copy. A typed title wins: it is the reader's own.
+  // Copy. On an `isbn:` Work a typed title wins: it is the reader's own. On a
+  // Catalog Work (a typed book moved there, ATO-35) the Catalog title wins.
   const edition = workEdition(work, library, editions) ?? fromCatalog;
   const details = copies.find(({ value }) => value.details)?.value.details;
+  const typedTitle = isEditionWork(work) ? details?.title : undefined;
 
   return {
     work,
     isbn,
-    title: details?.title ?? edition?.title ?? translator(language)('book.isbn', isbn),
+    title: typedTitle ?? edition?.title ?? details?.title ?? translator(language)('book.isbn', isbn),
     volumeTitle: edition?.volumeTitle ?? null,
     authors: edition?.authors ?? details?.authors ?? [],
     series: edition?.series?.title ?? details?.series ?? null,

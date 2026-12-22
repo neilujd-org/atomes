@@ -90,6 +90,7 @@ describe('Library books', () => {
         addedAt: '2026-11-04T00:00:00.000Z',
         // Its Copy has no day.
         undated: 'copy',
+        catalogKnows: false,
       },
     ]);
   });
@@ -329,6 +330,42 @@ describe('No date (ATO-144)', () => {
   });
 });
 
+describe('Catalog knows (ATO-35)', () => {
+  // A book typed by hand sits on its `isbn:` Work until the reader moves it.
+  const typed = (each: Edition, rkey = each.isbn): Saved<Copy> => ({
+    rkey,
+    value: { isbn: each.isbn, works: [`isbn:${each.isbn}`], createdAt: '2026-11-01T00:00:00.000Z', details: { title: `${each.title} (typed)` } },
+  });
+  const unknown = '9791099999993';
+  const typedReader = library({
+    copies: [
+      typed(dune),
+      typed(horde),
+      copy(asterix, '2026-11-01T00:00:00.000Z'),
+      { rkey: unknown, value: { isbn: unknown, works: [`isbn:${unknown}`], createdAt: '2026-11-01T00:00:00.000Z', details: { title: 'Fanzine' } } },
+    ],
+    readingStatuses: [{ rkey: `isbn:${horde.isbn}`, value: { work: `isbn:${horde.isbn}`, isbn: horde.isbn, status: 'reading', updatedAt: '2026-11-01T00:00:00.000Z' } }],
+  });
+  const typedBooks = libraryBooks(typedReader, editions, []);
+  const look = (change: Partial<LibraryQuery>) => browse(typedBooks, [], { ...allBooks, ...change }, 'fr');
+
+  test('keeps the typed books whose ISBN the Catalog knows now, not a Catalog book or a book it does not know', () => {
+    const found = look({ catalogKnows: true });
+
+    expect(names(found.books)).toEqual(['Dune (typed)', 'La Horde du Contrevent (typed)']);
+    expect(found.filtered).toBe(true);
+  });
+
+  test('its chip counts the books the other filters leave', () => {
+    expect(look({}).catalogKnows).toBe(2);
+    expect(look({ status: 'reading' }).catalogKnows).toBe(1);
+  });
+
+  test('Clear all turns it off', () => {
+    expect(clearAll({ ...allBooks, catalogKnows: true })).toEqual(allBooks);
+  });
+});
+
 describe('Count and Clear all', () => {
   test('with no search and no filter, every book shows', () => {
     expect([find({}).books.length, find({}).total, find({}).filtered]).toEqual([6, 6, false]);
@@ -342,7 +379,7 @@ describe('Count and Clear all', () => {
   });
 
   test('Clear all drops the search, Search in and every filter, and keeps the sort', () => {
-    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false, undated: true };
+    const query: LibraryQuery = { text: 'oda', searchIn: 'author', sort: 'added', author: 'Eiichirō Oda', series: 'One Piece', status: 'read', label: '3lbma', owned: false, undated: true, catalogKnows: true };
 
     expect(clearAll(query)).toEqual({ ...allBooks, sort: 'added' });
     expect(find(clearAll(query)).filtered).toBe(false);
