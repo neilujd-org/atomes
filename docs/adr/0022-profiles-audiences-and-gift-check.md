@@ -28,7 +28,7 @@ Today a reader can only copy some categories of their Library to the public repo
 - The reader turns six parts on or off: Owned books, Reading Statuses, To Buy, Loans, Followed Series, Statistics. All dates show (acquired, started, finished, lent, returned).
 - A Loan never shows the borrower's name: it names a third person, as the reader typed it.
 - Label names never show. A **Hidden** Work, Series or Label stays off the Profile. Hiding a Series or a Label hides each of its Works.
-- The server sends a visitor only the records that the visitor may see. Statistics are computed only from those records (ADR 0019), so the numbers never count Hidden books.
+- The server sends a visitor only the records that the visitor may see. Statistics are computed only from those records (ADR 0019), so the numbers never count Hidden books. *(Changed on 2026-12-22: see the amendment "Statistics count the whole Library".)*
 
 ## Gift Check
 
@@ -102,4 +102,22 @@ A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decis
 
 ## Amendment 2026-12-22: Statistics leave out the numbers of the parts that are off (ATO-242)
 
-Statistics count only the records of the parts that are on, so a part that was off gave 0, and a visitor read it as "no book read". The number of a part that is off is now left out; a part that is on and empty still gives 0. "Read" and "Reading" need Reading Statuses, "Copies added" and "Owned" need Owned books, "Lent now" needs Loans (it counts the Copies of the Loans the page lists, with Owned books on or off), and "Followed Series" needs Followed Series. With no number left, Statistics say that there is nothing to show yet. The Settings hint says that Statistics count only the parts shown.
+*(Replaced the same day: see the amendment of ATO-244 below.)* Statistics count only the records of the parts that are on, so a part that was off gave 0, and a visitor read it as "no book read". The number of a part that is off is now left out; a part that is on and empty still gives 0. "Read" and "Reading" need Reading Statuses, "Copies added" and "Owned" need Owned books, "Lent now" needs Loans (it counts the Copies of the Loans the page lists, with Owned books on or off), and "Followed Series" needs Followed Series. With no number left, Statistics say that there is nothing to show yet. The Settings hint says that Statistics count only the parts shown.
+
+## Amendment 2026-12-22: the Rating on a Profile and in an import (ATO-234)
+
+A Reading Status now holds the Rating of the Work (ADR 0010, amendment 2026-12-22). Decision of the owner, 2026-12-22:
+
+- **Profile.** The Reading Statuses part shows the Rating of each Work, and its switch becomes "Reading Statuses and ratings". There is no new switch. The PDS record of a Public Profile holds the Rating when the part is on, and never when it is off. A Hidden Work stays off the Profile with its Rating.
+- **Two Reading Statuses of one Work meet** (an import, or `scripts/repair-shared-works.ts`). The newer gives the Rating; when it has none, the Rating of the older stays. On equal dates, the existing one stays, as for the rest of the record.
+- Accepted limit: a Rating the reader removed can come back from an older export that still holds it, because a record with no Rating cannot tell "removed" from "never given".
+
+## Amendment 2026-12-22: Statistics count the whole Library (ATO-244)
+
+This replaces the amendment of ATO-242 above. With Statistics on and another part off, a Profile first showed 0 for the numbers of that part, then left them out. Both hide numbers that the reader wants to show.
+
+- **New rule.** With the Statistics part on, its six numbers (read, Copies added, owned, reading, lent, Followed Series) count the whole Library of the reader, whatever the other parts.
+- **Hidden stays out.** The numbers are computed after the Hidden marks apply: a Hidden Work, and each Work of a Hidden Series or Label, is in no number.
+- **What a visitor learns.** Statistics alone tell a visitor how many books the reader owns, reads, lends and follows, even with those parts off. They never tell which books. Settings say so next to the switches.
+- **Records.** Nothing else changes: the server still sends a visitor only the records of the parts that are on, and the PDS record of a Public Profile holds no number.
+- **The page.** The books show as covers in one card with a tab per part that is on. The Volumes of a Series in Owned books are one tile that opens. Each list goes by Series, then Volume number, then title. A cover is one the Catalog already stores: a visitor makes it ask no source.

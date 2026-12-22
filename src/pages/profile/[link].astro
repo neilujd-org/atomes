@@ -2,11 +2,14 @@
 // A Profile page (ADR 0022): the parts a reader turned on, for a visitor who
 // has the link. Checked on the server on every request, outside the client
 // `gate()`: a Public Profile needs no Account (src/lib/server/profile.ts,
-// `openProfile`). The visitor gets only the records they may see, and the
-// numbers are computed from those records only. Never the email address, the
+// `openProfile`). The visitor gets only the records they may see; Statistics
+// count the whole Library without what the reader Hid. Never the email address, the
 // Account Reference, a borrower or a Label name. `no-store`; `noindex` unless
 // the reader allowed search engines on a Public Profile; the service worker
 // keeps none of it (public/sw.js).
+// The books are one card with a tab per part. Tabs, the Reading Status chips,
+// a Series that opens, "Show more" and the find field are links and one GET
+// form: the server draws each list, so all of it works before any script runs.
 import '@fontsource-variable/schibsted-grotesk';
 import '../../styles/theme.css';
 import PageHead from '../../components/PageHead.astro';
@@ -18,12 +21,13 @@ import { copyCollection, type Copy } from '../../lib/library/copy';
 import { followCollection, type Follow } from '../../lib/library/follow';
 import { loanCollection, type Loan } from '../../lib/library/loan';
 import type { Library } from '../../lib/library/model';
-import { profileView } from '../../lib/library/profile-view';
+import { statuses } from '../../lib/library/statuses';
+import { coverName } from '../../lib/cover';
+import { foundBooks, profileView, seriesTiles, type ProfileBook } from '../../lib/library/profile-view';
 import { readingStatusCollection, type ReadingStatus } from '../../lib/library/reading-status';
 import { toBuyCollection, type ToBuy } from '../../lib/library/to-buy';
 import { withoutHidden } from '../../lib/library/hidden';
 import { labelCollection, type Label } from '../../lib/library/label';
-import { visibleLibrary } from '../../lib/library/visible';
 import { readerOf } from '../../lib/server/auth';
 import { authDeps, guestStore, hiddenStore, libraryStore, profileStore } from '../../lib/server/instance';
 import { askToSee, openProfile } from '../../lib/server/profile';
@@ -68,8 +72,8 @@ if (profile) {
     const edition = catalog().stored(isbn);
     if (edition) editions.set(isbn, edition);
   }
-  // What the reader Hid never shows, whatever the parts: then the parts filter.
-  const library: Library = visibleLibrary(withoutHidden(everything, hiddenStore().marks(profile.account), saved<Label>(labelCollection), editions), profile.parts);
+  // What the reader Hid never shows, whatever the parts: profileView then keeps the parts that are on.
+  const library = withoutHidden(everything, hiddenStore().marks(profile.account), saved<Label>(labelCollection), editions);
   view = profileView(library, profile.parts, editions, requestLanguage(Astro.request), new Date());
 }
 
@@ -80,17 +84,68 @@ const t = translator(language);
 const indexable = !('x-robots-tag' in opened.headers);
 const name = profile?.name ?? locked?.name ?? '';
 const stats = view?.statistics;
-// Only the numbers of the parts that are on.
-const numbers = (
-  [
-    ['read', stats?.read],
-    ['added', stats?.added],
-    ['owned', stats?.ownedCopies],
-    ['reading', stats?.reading],
-    ['lent', stats?.lentNow],
-    ['followed', stats?.followed],
-  ] as const
-).filter(([, value]) => value !== undefined);
+
+// The Books card: the tab, and what the visitor asked of its list.
+const tabs = (['owned', 'statuses', 'toBuy', 'loans', 'follows'] as const).filter((part) => view?.[part]);
+const asked = Astro.url.searchParams;
+const tab = tabs.find((part) => part === asked.get('part')) ?? tabs[0];
+const text = (asked.get('q') ?? '').slice(0, 100);
+const openSeries = tab === 'owned' ? asked.get('series') : null;
+const statusCounts = tab === 'statuses' ? statuses.map((each) => ({ status: each, count: view!.statuses!.filter(({ status }) => status === each).length })).filter(({ count }) => count > 0) : [];
+const status = statusCounts.find((each) => each.status === asked.get('status'))?.status;
+const here = { part: tab, series: openSeries, status, q: text || null };
+const href = (query: Record<string, string | null | undefined>) => `?${new URLSearchParams(Object.entries(query).flatMap(([name, value]) => (value ? [[name, value]] : [])))}#books`;
+
+// One tile: a cover, a name, and the lines under it.
+interface Tile {
+  cover: string | null;
+  series: string | null;
+  name: string;
+  onCover: string;
+  href?: string;
+  lines: string[];
+  earlier: string[];
+}
+const pageSize = 24;
+const tile = (book: ProfileBook, lines: (string | undefined | false)[] = [], earlier: string[] = []): Tile => {
+  const title = book.title ?? t('profile.unnamed-book');
+  const volume = book.volumes.length > 0 ? t('book.volumes', book.volumes) : book.volume ? t('book.volume', book.volume) : '';
+  return {
+    cover: book.cover,
+    series: book.series,
+    name: title,
+    onCover: coverName({ title, series: book.series, volumeTitle: book.volumeTitle, volume }),
+    lines: [volume, ...lines].filter((line): line is string => Boolean(line)),
+    earlier,
+  };
+};
+let tiles: Tile[] = [];
+if (view && tab === 'owned') {
+  const found = foundBooks(view.owned!.filter(({ series }) => !openSeries || series === openSeries), text);
+  tiles = (openSeries ? found : seriesTiles(found)).map((each) =>
+    'count' in each
+      ? { cover: each.cover, series: null, name: each.series, onCover: each.series, href: href({ part: tab, series: each.series }), lines: [t('profile.volumes', each.count)], earlier: [] }
+      : tile(each, [each.acquiredAt && t('profile.acquired', each.acquiredAt)]),
+  );
+} else if (view && tab === 'statuses') {
+  tiles = foundBooks(view.statuses!, text)
+    .filter((each) => !status || each.status === status)
+    .map((each) =>
+      tile(
+        each,
+        [t(`status.${each.status}`), each.rating !== undefined && t('rating.stars', each.rating / 2), each.startedAt && t('profile.started', each.startedAt), each.finishedAt && t('profile.finished', each.finishedAt)],
+        each.earlierReads.map((read) =>
+          [t('profile.earlier-read'), read.startedAt && t('profile.started', read.startedAt), read.finishedAt && t('profile.finished', read.finishedAt), !read.startedAt && !read.finishedAt && t('profile.no-day')].filter(Boolean).join(' · '),
+        ),
+      ),
+    );
+} else if (view && tab === 'loans') {
+  tiles = foundBooks(view.loans!, text).map((each) => tile(each, [t('profile.lent', each.lentAt), each.returnedAt && t('profile.returned', each.returnedAt)]));
+} else if (view && tab) {
+  tiles = foundBooks(view[tab]!, text).map((each) => tile(each));
+}
+const shown = asked.has('all') ? tiles : tiles.slice(0, pageSize);
+const rail = giftCheck || stats !== undefined;
 ---
 
 <html lang={language}>
@@ -100,9 +155,11 @@ const numbers = (
     </PageHead>
   </head>
   <body>
-    <main class="profile">
-      <h1>{name}</h1>
-      <p class="quiet">{t('profile.of', name)}</p>
+    <main class:list={['profile', { 'profile-rail': rail && tab }]}>
+      <header class="profile-head">
+        <h1>{name}</h1>
+        <p class="quiet">{t('profile.of', name)}</p>
+      </header>
 
       {
         locked && (
@@ -119,114 +176,94 @@ const numbers = (
         )
       }
 
-      {giftCheck && <GiftCheck client:only="preact" link={link} />}
-
       {
-        view?.owned && (
-          <section aria-labelledby="part-owned">
-            <h2 id="part-owned">{t('profile.part-owned')}</h2>
-            {view.owned.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
-              <ul>
-                {view.owned.map(({ title, volume, acquiredAt }) => (
-                  <li>
-                    {title}
-                    {volume && <span class="quiet"> · {volume}</span>}
-                    {acquiredAt && <span class="quiet"> · {t('profile.acquired', acquiredAt)}</span>}
-                  </li>
-                ))}
-              </ul>
+        rail && (
+          <div class="profile-side">
+            {giftCheck && (
+              <div class="card">
+                <GiftCheck client:only="preact" link={link} />
+              </div>
             )}
-          </section>
+            {stats && (
+              <section class="card" aria-labelledby="part-statistics">
+                <h2 id="part-statistics">{t('profile.part-statistics')}</h2>
+                <dl class="numbers">
+                  <div><dt>{t('profile.stat-read')}</dt><dd data-stat="read">{stats.read}</dd></div>
+                  <div><dt>{t('profile.stat-added')}</dt><dd data-stat="added">{stats.added}</dd></div>
+                  <div><dt>{t('profile.stat-owned')}</dt><dd data-stat="owned">{stats.ownedCopies}</dd></div>
+                  <div><dt>{t('profile.stat-reading')}</dt><dd data-stat="reading">{stats.reading}</dd></div>
+                  <div><dt>{t('profile.stat-lent')}</dt><dd data-stat="lent">{stats.lentNow}</dd></div>
+                  <div><dt>{t('profile.stat-followed')}</dt><dd data-stat="followed">{stats.followed}</dd></div>
+                </dl>
+              </section>
+            )}
+          </div>
         )
       }
 
       {
-        view?.statuses && (
-          <section aria-labelledby="part-statuses">
-            <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
-            {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
-              <ul>
-                {view.statuses.map(({ title, volume, status, startedAt, finishedAt, earlierReads }) => (
-                  <li>
-                    {title}
-                    {volume && <span class="quiet"> · {volume}</span>}
-                    <span class="quiet"> · {t(`status.${status}`)}</span>
-                    {startedAt && <span class="quiet"> · {t('profile.started', startedAt)}</span>}
-                    {finishedAt && <span class="quiet"> · {t('profile.finished', finishedAt)}</span>}
-                    {earlierReads.map((read) => (
-                      <span class="quiet earlier-read">
-                        {t('profile.earlier-read')}
-                        {read.startedAt && ` · ${t('profile.started', read.startedAt)}`}
-                        {read.finishedAt && ` · ${t('profile.finished', read.finishedAt)}`}
-                        {!read.startedAt && !read.finishedAt && ` · ${t('profile.no-day')}`}
-                      </span>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      }
-
-      {
-        view?.toBuy && (
-          <section aria-labelledby="part-to-buy">
-            <h2 id="part-to-buy">{t('profile.part-toBuy')}</h2>
-            {view.toBuy.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
-              <ul>
-                {view.toBuy.map(({ title, volume }) => (
-                  <li>
-                    {title}
-                    {volume && <span class="quiet"> · {volume}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      }
-
-      {
-        view?.loans && (
-          <section aria-labelledby="part-loans">
-            <h2 id="part-loans">{t('profile.part-loans')}</h2>
-            {view.loans.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
-              <ul>
-                {view.loans.map(({ title, volume, lentAt, returnedAt }) => (
-                  <li>
-                    {title ?? t('profile.unnamed-book')}
-                    {volume && <span class="quiet"> · {volume}</span>}
-                    <span class="quiet"> · {t('profile.lent', lentAt)}</span>
-                    {returnedAt && <span class="quiet"> · {t('profile.returned', returnedAt)}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      }
-
-      {
-        view?.follows && (
-          <section aria-labelledby="part-follows">
-            <h2 id="part-follows">{t('profile.part-follows')}</h2>
-            {view.follows.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.follows.map(({ title }) => <li>{title}</li>)}</ul>}
-          </section>
-        )
-      }
-
-      {
-        stats && (
-          <section aria-labelledby="part-statistics">
-            <h2 id="part-statistics">{t('profile.part-statistics')}</h2>
-            {numbers.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
-              <dl class="numbers">
-                {numbers.map(([key, value]) => (
-                  <div><dt>{t(`profile.stat-${key}`)}</dt><dd data-stat={key}>{value}</dd></div>
-                ))}
-              </dl>
-            )}
+        tab && (
+          <section class="card profile-books" id="books" aria-labelledby="books-title">
+            <h2 id="books-title">{t('profile.books')}</h2>
+            <nav class="profile-tabs" aria-label={t('profile.books')}>
+              {tabs.map((part) => (
+                <a class="chip" href={href({ part })} aria-current={part === tab ? 'page' : undefined}>
+                  {t(`profile.part-${part}`)} <span class="count">{view![part]!.length}</span>
+                </a>
+              ))}
+            </nav>
+            <section class="profile-list" aria-label={t(`profile.part-${tab}`)}>
+              <form class="profile-find" method="get" action="#books" role="search">
+                <input type="hidden" name="part" value={tab} />
+                {openSeries && <input type="hidden" name="series" value={openSeries} />}
+                {status && <input type="hidden" name="status" value={status} />}
+                <input class="field" type="search" name="q" value={text} maxlength="100" aria-label={t('profile.find-book')} placeholder={t('profile.find-book')} />
+                <button class="button" type="submit">{t('profile.find-book-go')}</button>
+              </form>
+              {statusCounts.length > 1 && (
+                <p class="profile-filter">
+                  <a class="chip" href={href({ ...here, status: null })} aria-current={status ? undefined : 'true'}>{t('profile.all-statuses')}</a>
+                  {statusCounts.map((each) => (
+                    <a class="chip" href={href({ ...here, status: each.status })} aria-current={each.status === status ? 'true' : undefined}>
+                      {t(`status.${each.status}`)} <span class="count">{each.count}</span>
+                    </a>
+                  ))}
+                </p>
+              )}
+              {openSeries && (
+                <p class="profile-series">
+                  <a class="button button-quiet" href={href({ part: tab })}>‹ {t('profile.part-owned')}</a>
+                  <strong>{openSeries}</strong>
+                </p>
+              )}
+              {tiles.length === 0 ? <p class="quiet">{view![tab]!.length === 0 ? t('profile.empty') : t('profile.none-found')}</p> : (
+                <ul class="profile-tiles">
+                  {shown.map(({ cover, series, name, onCover, href: opens, lines, earlier }) => {
+                    const Box = opens ? 'a' : 'div';
+                    return (
+                      <li>
+                        <Box class="profile-tile" href={opens}>
+                          <span class="book-cover" data-cover="default" data-src={cover} data-series={series} data-name={onCover}>
+                            <span class="book-cover-default" aria-hidden="true">
+                              {series && <span class="book-cover-series">{series}</span>}
+                              <span class="book-cover-picture" />
+                              <span class="book-cover-name">{onCover}</span>
+                              <span class="book-cover-lines"><span /><span /><span /></span>
+                            </span>
+                          </span>
+                          <span class="profile-tile-name">{name}</span>
+                        </Box>
+                        {lines.map((line) => <span class="quiet">{line}</span>)}
+                        {earlier.map((line) => <span class="quiet earlier-read">{line}</span>)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {shown.length < tiles.length && (
+                <a class="button profile-more" href={href({ ...here, all: '1' })}>{t('profile.show-more', tiles.length - shown.length)}</a>
+              )}
+            </section>
           </section>
         )
       }
@@ -234,14 +271,26 @@ const numbers = (
   </body>
 </html>
 
+<script>
+  // The covers the Catalog stores load here; one that fails goes back to the default cover.
+  import { showCover } from '../../lib/cover';
+
+  for (const box of document.querySelectorAll<HTMLElement>('.profile .book-cover[data-src]')) {
+    const name = box.dataset.name ?? '';
+    showCover(box, { src: box.dataset.src!, title: name, series: box.dataset.series ?? null, volumeTitle: name, volume: '' });
+  }
+</script>
+
 <style is:global>
   .profile {
-    max-width: 40rem;
+    --profile-rail-width: 300px;
+    --profile-tile: 96px;
+    max-width: var(--page-wide);
     margin-inline: auto;
     padding: var(--space-24) var(--space-20);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-24);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-20);
   }
 
   .profile h1,
@@ -254,15 +303,110 @@ const numbers = (
 
   .profile h2 {
     font-size: var(--type-heading);
-    margin-bottom: var(--space-8);
+    margin-bottom: var(--space-12);
   }
 
-  .profile ul {
-    list-style: none;
-    padding: 0;
+  .profile-side,
+  .profile-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-16);
+    min-width: 0;
+  }
+
+  /* Desktop: the books on the left, Gift Check and Statistics in a rail that stays in view. */
+  @media (min-width: 960px) {
+    .profile {
+      --profile-tile: 112px;
+    }
+
+    .profile-rail {
+      grid-template-columns: minmax(0, 1fr) var(--profile-rail-width);
+      align-items: start;
+    }
+
+    .profile-rail > :not(.profile-side, .profile-books) {
+      grid-column: 1 / -1;
+    }
+
+    .profile-rail .profile-books {
+      grid-column: 1;
+      grid-row: 3;
+    }
+
+    .profile-rail .profile-side {
+      grid-column: 2;
+      grid-row: 3;
+      position: sticky;
+      top: var(--space-20);
+      max-height: calc(100vh - var(--space-20) * 2);
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .profile-rail .numbers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .profile-tabs,
+  .profile-filter,
+  .profile-series,
+  .profile-find {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  .profile-tabs {
+    margin-bottom: var(--space-16);
+  }
+
+  .profile a.chip {
+    text-decoration: none;
+  }
+
+  .profile a.chip[aria-current] {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .profile-find .field {
+    flex: 1;
+  }
+
+  .profile .profile-tiles {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--profile-tile), 1fr));
+    gap: var(--space-20) var(--space-12);
+  }
+
+  .profile-tiles li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    font-size: var(--type-small);
+    overflow-wrap: anywhere;
+  }
+
+  .profile-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .profile-tile-name {
+    font-weight: 700;
+  }
+
+  .profile-more {
+    align-self: center;
   }
 
   .profile-ask {
@@ -289,6 +433,13 @@ const numbers = (
     flex-direction: column;
     gap: var(--space-4);
     flex: 1;
+    /* The field shrinks in the narrow rail: the button stays in the card. */
+    min-width: 0;
+  }
+
+  .gift-check-field .field {
+    min-width: 0;
+    width: 100%;
   }
 
   .gift-check-answer {
@@ -323,6 +474,11 @@ const numbers = (
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-12);
+  }
+
+  .profile .numbers dt {
+    color: var(--text-quiet);
+    font-size: var(--type-small);
   }
 
   .profile .numbers div {
