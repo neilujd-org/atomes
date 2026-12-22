@@ -379,6 +379,20 @@ const libraryV21: Step = (db) =>
     update pds_publish set claim = 1;
   `);
 
+// Cover Photos (cover-photos.ts, ATO-34): the reader's own JPEG for a book of
+// their Library with no Catalog cover, one per Account and ISBN. A reader record
+// in the export, not on the PDS.
+const libraryV22: Step = (db) =>
+  db.exec(`
+    create table cover_photo (
+      account text not null,
+      isbn text not null,
+      bytes blob not null,
+      version text not null,
+      primary key (account, isbn)
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -402,5 +416,6 @@ export const librarySteps: readonly Step[] = [
   libraryV19,
   libraryV20,
   libraryV21,
+  libraryV22,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

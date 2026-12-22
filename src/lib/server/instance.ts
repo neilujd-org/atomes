@@ -17,6 +17,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { devOutbox, smtpSender, type SendMail } from './mail';
 import { openDatabase, openFile } from './migrate';
 import { createHidden, type Hidden } from './hidden';
+import { createCoverPhotos, type CoverPhotos } from './cover-photos';
 import { createGuestMailSwitch, mailNewGuest, type GuestMailSwitch } from './guest-mail';
 import { createGuests, type Guests } from './guests';
 import { createGiftChecks, type GiftChecks } from './gift-checks';
@@ -44,6 +45,7 @@ let experimental: Experimental | undefined;
 let sharingNoticeStore: SharingNotice | undefined;
 let profiles: Profiles | undefined;
 let hidden: Hidden | undefined;
+let coverPhotos: CoverPhotos | undefined;
 let guests: Guests | undefined;
 let guestMailSwitch: GuestMailSwitch | undefined;
 let giftChecks: GiftChecks | undefined;
@@ -135,6 +137,12 @@ export function profileStore(): Profiles {
 export function hiddenStore(): Hidden {
   hidden ??= createHidden(open('library.sqlite'));
   return hidden;
+}
+
+// The Cover Photos (ATO-34), in `library.sqlite`.
+export function coverPhotoStore(): CoverPhotos {
+  coverPhotos ??= createCoverPhotos(open('library.sqlite'));
+  return coverPhotos;
 }
 
 // The Guests of Private Profiles (ADR 0022), in `library.sqlite`.

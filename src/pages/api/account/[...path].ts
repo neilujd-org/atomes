@@ -5,7 +5,7 @@ import { catalog } from '../../../lib/catalog/instance';
 import { handleAccountRequest } from '../../../lib/server/account-data';
 import { readerOf, signedOut } from '../../../lib/server/auth';
 import { logFailure } from '../../../lib/server/sharing';
-import { accountStore, authDeps, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryStore, profileStore, pushSubscriptions, publishingService, sharingService } from '../../../lib/server/instance';
+import { accountStore, authDeps, coverPhotoStore, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryStore, profileStore, pushSubscriptions, publishingService, sharingService } from '../../../lib/server/instance';
 
 export const ALL: APIRoute = async ({ request }) => {
   const deps = await authDeps();
@@ -34,5 +34,6 @@ export const ALL: APIRoute = async ({ request }) => {
     hidden: hiddenStore(),
     guests: guestStore(),
     giftChecks: giftCheckStore(),
+    photos: coverPhotoStore(),
   });
 };
