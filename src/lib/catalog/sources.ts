@@ -10,7 +10,8 @@ import type { Facts } from './facts.ts';
 import { volumeNumbers } from './facts.ts';
 import { isbns, publishedYear, recordFor, unimarcFacts, unimarcRecords } from './unimarc.ts';
 
-export type SourceFetch = (url: string) => Promise<Response>;
+// `init`: the writes of the admin panel to Inventaire (ATO-202); the Catalog only reads.
+export type SourceFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export const sourceUrls = {
   // An old BnF record holds only the ISBN-10 of a 978 ISBN, and BnF does not
@@ -273,14 +274,14 @@ export async function fetchFacts(fetch: SourceFetch, isbn: string, { quiet = fal
 // `timeoutMs`: the record script waits longer, for a slow day of BnF.
 export function politeFetch(userAgent: string, { gapMs = 1100, timeoutMs = 10_000, maxWaitMs = 15_000 } = {}): SourceFetch {
   const nextSlot = new Map<string, number>();
-  return async (url) => {
+  return async (url, init) => {
     const host = new URL(url).host;
     const now = Date.now();
     const slot = Math.max(now, nextSlot.get(host) ?? 0);
     if (slot - now > maxWaitMs) throw new Error(`${host} queue full: ${Math.ceil((slot - now) / gapMs)} calls waiting`);
     nextSlot.set(host, slot + gapMs);
     if (slot > now) await new Promise((resolve) => setTimeout(resolve, slot - now));
-    return fetch(url, { headers: { 'user-agent': userAgent }, signal: AbortSignal.timeout(timeoutMs) });
+    return fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'user-agent': userAgent }, signal: AbortSignal.timeout(timeoutMs) });
   };
 }
 

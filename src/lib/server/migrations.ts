@@ -393,6 +393,18 @@ const libraryV22: Step = (db) =>
     );
   `);
 
+// The link of an Admin to their Inventaire account (ATO-202): the session
+// cookie sealed with SESSION_ENCRYPTION_KEY, never the password.
+const libraryV23: Step = (db) =>
+  db.exec(`
+    create table inventaire_link (
+      account text primary key,
+      username text not null,
+      cookie text not null,
+      linked_at integer not null
+    );
+  `);
+
 export const librarySteps: readonly Step[] = [
   libraryV0,
   libraryV1,
@@ -417,5 +429,6 @@ export const librarySteps: readonly Step[] = [
   libraryV20,
   libraryV21,
   libraryV22,
+  libraryV23,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

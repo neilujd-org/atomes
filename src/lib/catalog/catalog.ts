@@ -27,6 +27,7 @@ import {
 } from './lines.ts';
 import { inTransaction, migrate, openFile } from '../server/migrate.ts';
 import { catalogSteps, type DidAccounts } from './migrations.ts';
+import { createCorrectionSends, type CorrectionSends } from './correction-sends.ts';
 import { createReleaseReports, type ReleaseReports } from './release-reports.ts';
 import { dropSharedWorks, losesWork } from './shared-works.ts';
 import {
@@ -232,6 +233,8 @@ export interface Catalog {
   // Release Reports (ADR 0023): "It's out" and "Announced", Unconfirmed until
   // BnF or the Admin confirms them.
   reports: ReleaseReports;
+  // The Series Corrections of the admin panel and their send to Inventaire (ATO-202).
+  sends: CorrectionSends;
   // The Series Corrections of each author, and those made since `since`
   // (admin panel, ADR 0020): counts only.
   correctionCounts(since: Date): Map<string, { total: number; recent: number }>;
@@ -1143,6 +1146,7 @@ export function createCatalog(options: {
   }
 
   const reports = createReleaseReports(db, now);
+  const sends = createCorrectionSends(db, now);
 
   function forgetAuthor(account: string) {
     db.prepare('update series_correction set account = null where account = ?').run(account);
@@ -1218,6 +1222,7 @@ export function createCatalog(options: {
     choose,
     correct,
     uncorrect,
+    sends,
     correctionAccount,
     forgetAuthor,
     reports,

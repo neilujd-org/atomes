@@ -3,6 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
 import { afterEach, describe, expect, test } from 'vitest';
 import { answerCover } from './api';
@@ -42,16 +43,13 @@ function setup(bnf: (url: string) => Response | Promise<Response>) {
     asked.push(url);
     return bnf(url);
   };
-  const catalog = createCatalog({
-    file: join(dir, 'catalog.sqlite'),
-    fetch,
-    host: 'catalog.test',
-    accounts: { findDid: () => undefined },
-    now: () => clock.now,
-    shrinkCover,
-  });
-  open.push(catalog);
-  return { catalog, asked, clock };
+  const file = join(dir, 'catalog.sqlite');
+  const reopen = () => {
+    const catalog = createCatalog({ file, fetch, host: 'catalog.test', accounts: { findDid: () => undefined }, now: () => clock.now, shrinkCover });
+    open.push(catalog);
+    return catalog;
+  };
+  return { catalog: reopen(), reopen, file, asked, clock };
 }
 
 describe('BnF covers', () => {
@@ -72,6 +70,21 @@ describe('BnF covers', () => {
     // Once kept, the BnF is not asked again, and the next step has nothing to do.
     expect(await catalog.checkBnfCover()).toBe('idle');
     expect(asked).toEqual([bnfCover]);
+  });
+
+  test('a Catalog at the step before `bnfCovers` gets the table when it upgrades, and its Editions get BnF covers', async () => {
+    const { catalog, reopen, file } = setup(() => picture());
+    await catalog.lookup(spyFamily16);
+    open.pop()?.close(); // closed here, so not again after the test
+    // The file as the Catalog before this step left it: no bnf_cover table, one step back.
+    const old = new DatabaseSync(file);
+    const { user_version: version } = old.prepare('pragma user_version').get() as { user_version: number };
+    old.exec(`drop table bnf_cover; pragma user_version = ${version - 1}`);
+    old.close();
+
+    const upgraded = reopen();
+    expect(await upgraded.checkBnfCover()).toBe('checked');
+    expect(upgraded.stored(spyFamily16)?.coverSource).toEqual({ source: 'BnF', day: '2026-12-22' });
   });
 
   test('an Edition with an Inventaire cover keeps it, and the BnF is not asked', async () => {
