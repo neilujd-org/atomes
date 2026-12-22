@@ -142,6 +142,18 @@ describe('publishing', () => {
     expect(pds.records.get('app.atomes.profile/self')).toMatchObject({ parts: { owned: false, toBuy: false } });
   });
 
+  test('a Dropped Series is not published, and dropping one deletes its record there (ATO-240)', async () => {
+    fillLibrary();
+    publicProfile({ ...allPartsOff, follows: true });
+    await publishing.setPublished(owner, true);
+    expect(keys()).toEqual(['app.atomes.follow/wd:S1', 'app.atomes.profile/self']);
+
+    library.put(owner, 'app.atomes.follow', 'wd:S1', { $type: 'app.atomes.follow', series: 'wd:S1', anchorIsbn: isbn1, status: 'dropped', updatedAt: at });
+    await publishing.changed(owner);
+
+    expect(keys()).toEqual(['app.atomes.profile/self']);
+  });
+
   test('a record change follows, one record at a time', async () => {
     fillLibrary();
     publicProfile();

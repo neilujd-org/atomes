@@ -12,6 +12,7 @@ test('A accepts the request of B to see a Private Profile', async ({ page, signI
   await page.goto('/settings');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
+  await profile.getByRole('switch', { name: 'Owned books' }).check();
   await profile.getByRole('switch', { name: 'Statistics' }).check();
   await profile.getByRole('button', { name: 'Save the Profile' }).click();
   await expect(profile.getByText('Profile saved.')).toBeVisible();
@@ -45,5 +46,7 @@ test('A accepts the request of B to see a Private Profile', async ({ page, signI
   await page.goto(profileUrl);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.locator('[data-stat="owned"]')).toHaveText('0');
+  // Reading Statuses are off: no number for them.
+  await expect(page.locator('[data-stat="read"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ask to see' })).toHaveCount(0);
 });
