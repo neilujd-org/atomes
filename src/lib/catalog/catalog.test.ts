@@ -466,6 +466,26 @@ describe('POST /api/catalog/editions', () => {
     // The refresh starts after the answer.
     await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
   });
+
+  // A typed book's Book page asks for its ISBN at each visit (ATO-35): the
+  // Catalog asks the sources again for an ISBN no source knew only a day later.
+  test('asks no source again for an ISBN no source knew, until a day has passed', async () => {
+    let clock = new Date('2026-12-22T10:00:00.000Z');
+    const sources = recordedFetch();
+    const catalog = createCatalog({ file: ':memory:', fetch: sources.fetch, host: 'catalog.test', accounts: noAccounts, now: () => clock });
+    open.push(catalog);
+    const hour = 3600 * 1000;
+
+    expect(((await (await ask(catalog, { isbns: [unknown] })).json()) as { notFound: string[] }).notFound).toEqual([unknown]);
+    const asked = sources.calls.length;
+    clock = new Date(clock.getTime() + 23 * hour);
+    expect(((await (await ask(catalog, { isbns: [unknown] })).json()) as { notFound: string[] }).notFound).toEqual([unknown]);
+    expect(sources.calls).toHaveLength(asked);
+
+    clock = new Date(clock.getTime() + 2 * hour);
+    await ask(catalog, { isbns: [unknown] });
+    expect(sources.calls.length).toBeGreaterThan(asked);
+  });
 });
 
 describe('GET /api/catalog/editions/{isbn}/volumes', () => {
