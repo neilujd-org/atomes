@@ -133,7 +133,7 @@ if (view && tab === 'owned') {
     .map((each) =>
       tile(
         each,
-        [t(`status.${each.status}`), each.startedAt && t('profile.started', each.startedAt), each.finishedAt && t('profile.finished', each.finishedAt)],
+        [t(`status.${each.status}`), each.rating !== undefined && t('rating.stars', each.rating / 2), each.startedAt && t('profile.started', each.startedAt), each.finishedAt && t('profile.finished', each.finishedAt)],
         each.earlierReads.map((read) =>
           [t('profile.earlier-read'), read.startedAt && t('profile.started', read.startedAt), read.finishedAt && t('profile.finished', read.finishedAt), !read.startedAt && !read.finishedAt && t('profile.no-day')].filter(Boolean).join(' · '),
         ),

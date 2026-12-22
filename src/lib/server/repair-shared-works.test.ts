@@ -81,6 +81,17 @@ describe('the repair of one reader', () => {
     expect(kept.deletes).toEqual([{ collection: readingStatusCollection, rkey: dropped }]);
   });
 
+  // ATO-234: the rating of the older record stays when the newer has none.
+  test('when two Reading Statuses meet, the rating of the newer wins, else the older one stays', () => {
+    const there = `isbn:${volume2}`;
+    const older = { ...status(dropped, volume2), status: 'unread', rating: 6 };
+    const newer = { ...status(there, volume2, '2026-11-14T10:00:00.000Z'), status: 'reading' };
+    const plan = (value: object) => planRepair(reader({ readingStatuses: [{ rkey: there, value }, { rkey: dropped, value: older }] }), droppedWorks, workOf).puts;
+
+    expect(plan(newer)).toEqual([{ collection: readingStatusCollection, rkey: there, value: { ...newer, rating: 6 } }]);
+    expect(plan({ ...newer, rating: 2 })).toEqual([]);
+  });
+
   test("a Copy's dropped Work becomes the Work of the Copy's Edition; its other Works stay", () => {
     const repair = planRepair(
       reader({ copies: [{ rkey: '3l2copy', value: copy(volume3, [dropped]) }, { rkey: '3l2other', value: copy(volume1, [kept]) }] }),

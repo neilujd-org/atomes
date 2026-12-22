@@ -71,6 +71,13 @@ describe('the Profile page content', () => {
     expect(shown.statistics?.read).toBe(3);
   });
 
+  test('Reading Statuses show the rating of each Work, none when it has none (ATO-234)', () => {
+    const rated: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, rating: 7 } }] };
+
+    expect(profileView(rated, partsOn('statuses'), editions, 'en', new Date()).statuses?.[0].rating).toBe(7);
+    expect(view('statuses').statuses?.[0].rating).toBeUndefined();
+  });
+
   test('Statistics count the whole Library, whatever the other parts (ATO-244)', () => {
     const alone = view('statistics');
 

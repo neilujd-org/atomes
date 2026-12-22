@@ -3,7 +3,7 @@
 // a field added to a record later never leaks. A Loan loses its borrower (it
 // names a third person); no Label goes through, so no Label name can show.
 import type { Library } from './model';
-import { earlierReadsOf, withEarlierReads } from './reads';
+import { earlierReadsOf, ratingOf, withEarlierReads, withRating } from './reads';
 
 export const partNames = ['owned', 'statuses', 'toBuy', 'loans', 'follows', 'statistics'] as const;
 export type Part = (typeof partNames)[number];
@@ -21,7 +21,7 @@ export function visibleLibrary(library: Library, parts: Parts): Library {
     readingStatuses: parts.statuses
       ? library.readingStatuses.map(({ rkey, value }) => {
           const { work, isbn, status, startedAt, finishedAt, updatedAt } = value;
-          return { rkey, value: withEarlierReads({ work, isbn, status, startedAt, finishedAt, updatedAt }, earlierReadsOf(value)) };
+          return { rkey, value: withRating(withEarlierReads({ work, isbn, status, startedAt, finishedAt, updatedAt }, earlierReadsOf(value)), ratingOf(value)) };
         })
       : [],
     follows: parts.follows

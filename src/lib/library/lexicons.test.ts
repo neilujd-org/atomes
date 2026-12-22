@@ -78,3 +78,13 @@ test('a Reading Status holds at most 100 earlier reads, each with datetime days 
   expect(valid({ ...record, earlierReads: [{ finishedAt: 'last summer' }] })).toThrow();
   expect(valid({ ...record, earlierReads: 'twice' })).toThrow();
 });
+
+// ATO-234: the rating is optional, so a record saved before stays valid.
+test('a Reading Status rating is a whole number from 1 to 10', () => {
+  const record = { $type: readingStatusCollection, work: 'isbn:9782723478991', isbn: '9782723478991', status: 'unread', updatedAt: '2026-12-07T12:00:00.000Z' };
+  const valid = (rating: unknown) => () => lexicons.assertValidRecord(readingStatusCollection, { ...record, rating });
+
+  expect(valid(1)).not.toThrow();
+  expect(valid(10)).not.toThrow();
+  for (const bad of [0, 11, 3.5, '7']) expect(valid(bad)).toThrow();
+});
