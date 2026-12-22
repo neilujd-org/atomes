@@ -71,10 +71,51 @@ describe('Also publish on my AT Protocol Account', () => {
     expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(false);
   });
 
-  test('offers to sign in again when the session may not write', async () => {
-    const server = fakeServer({ ...linkedPublic, canPublish: false });
+  test('offers to sign in again when a published Profile lost the permission to write', async () => {
+    const server = fakeServer({ ...linkedPublic, published: true, canPublish: false });
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
     expect(server.signIns).toBe(1);
+  });
+
+  describe('a session signed in for the identity only (ATO-76)', () => {
+    afterEach(() => sessionStorage.clear());
+
+    test('turning on asks first, then sends the reader to their PDS for the permission', async () => {
+      const server = fakeServer({ ...linkedPublic, canPublish: false });
+      fireEvent.click(await screen.findByRole('switch'));
+      const dialog = screen.getByRole('dialog', { name: 'Publish on your AT Protocol Account?' });
+      expect(within(dialog).getByText(/asks you to allow Atomes to write/)).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+      expect(server.signIns).toBe(1);
+      expect(server.sets).toEqual([]);
+    });
+
+    test('back with the permission, it publishes with no second tap', async () => {
+      const server = fakeServer({ ...linkedPublic, canPublish: false });
+      fireEvent.click(await screen.findByRole('switch'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      cleanup();
+
+      const back = fakeServer(linkedPublic);
+      await waitFor(() => expect(back.sets).toEqual([true]));
+      await waitFor(() => expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true));
+      expect(server.sets).toEqual([]);
+    });
+
+    test('back without the permission (cancelled), it publishes nothing, and never later', async () => {
+      fakeServer({ ...linkedPublic, canPublish: false });
+      fireEvent.click(await screen.findByRole('switch'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      cleanup();
+
+      const cancelled = fakeServer({ ...linkedPublic, canPublish: false });
+      await screen.findByRole('switch');
+      cleanup();
+      const later = fakeServer(linkedPublic);
+      await screen.findByRole('switch');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect([...cancelled.sets, ...later.sets]).toEqual([]);
+    });
   });
 
   test('says when changes are pending, and tries again', async () => {

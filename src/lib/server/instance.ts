@@ -174,7 +174,12 @@ export function authDeps(): Promise<AuthDeps & { client: NodeOAuthClient }> {
       sharingService()
         .then((sharing) => sharing.signedIn(account))
         .catch((error: unknown) => logFailure('after sign-in', error));
-    return { oauth: oauthPort(client), store, accounts: accountStore(), appOrigin, client, onSignedIn };
+    // Publishing, or deletes that wait: the sign-in asks for write access again (ATO-76).
+    const writes = async (account: AccountId) => {
+      const [publishing, sharing] = await Promise.all([publishingService(), sharingService()]);
+      return publishing.active(account) || sharing.pending(account);
+    };
+    return { oauth: oauthPort(client), store, accounts: accountStore(), appOrigin, client, onSignedIn, writes };
   })(), () => (auth = undefined));
   return auth;
 }
