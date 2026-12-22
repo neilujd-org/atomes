@@ -172,6 +172,56 @@ describe('the reads of two Reading Statuses of one Work are joined', () => {
   });
 });
 
+// ATO-234, ADR 0022 amendment: one rating per Work; the newer record gives it, else the older one keeps it.
+describe('the rating of two Reading Statuses of one Work', () => {
+  const rating = () => (library.get(account, status, 'wd:Q1') as { rating?: unknown }).rating;
+
+  test('into an empty Library, the rating comes in', async () => {
+    const value = { ...statusValue(mid, 'unread'), rating: 9 };
+
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value }] }));
+
+    expect(library.get(account, status, 'wd:Q1')).toEqual(value);
+  });
+
+  test('the newer gives the rating', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(early), rating: 4 });
+
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(mid), rating: 8 } }] }));
+
+    expect(rating()).toBe(8);
+  });
+
+  test('when only the older has a rating, it stays on the newer, both ways', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(late, 'reading') });
+    const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(mid), rating: 6 } }] }));
+    expect(body.replaced).toBe(1);
+    expect(library.get(account, status, 'wd:Q1')).toMatchObject({ status: 'reading', updatedAt: late, rating: 6 });
+
+    library.put(account, status, 'wd:Q2', { ...statusValue(early), work: 'wd:Q2', rating: 3 });
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q2', value: { ...statusValue(mid, 'reading'), work: 'wd:Q2' } }] }));
+    expect(library.get(account, status, 'wd:Q2')).toMatchObject({ status: 'reading', rating: 3 });
+  });
+
+  test('with no rating on either, none comes; the same rated file twice changes nothing', async () => {
+    library.put(account, status, 'wd:Q1', statusValue(early));
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: statusValue(mid) }] }));
+    expect('rating' in (library.get(account, status, 'wd:Q1') as object)).toBe(false);
+
+    const file = exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(early), rating: 5 } }] });
+    await send(file);
+    const after = library.changesSince(account, 0);
+    expect((await send(file)).body).toMatchObject({ replaced: 0, kept: 1 });
+    expect(library.changesSince(account, 0)).toEqual(after);
+  });
+
+  test('a rating that is not a whole number from 1 to 10 skips its record, as any field against the lexicon', async () => {
+    const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(mid), rating: 11 } }] }));
+
+    expect(body).toMatchObject({ added: 0, skipped: 1 });
+  });
+});
+
 test('a Copy with the ISBN of an existing Copy under another key is kept and listed as a possible duplicate', async () => {
   library.put(account, copy, '3old', copyValue(early));
 

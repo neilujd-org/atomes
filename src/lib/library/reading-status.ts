@@ -22,6 +22,8 @@ export interface ReadingStatus {
   // The reads before the current one, of a reader who read the Work again
   // (ATO-235). Absent on a record with none, as on every record saved before.
   earlierReads?: Read[];
+  // 5 stars with halves, as a whole number from 1 to 10 (ATO-234). Absent: no rating.
+  rating?: number;
   updatedAt: string;
 }
 

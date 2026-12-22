@@ -68,6 +68,14 @@ describe('the Profile page content', () => {
     expect(shown.statistics?.read).toBe(3);
   });
 
+  test('Reading Statuses show the rating of each Work, none when it has none (ATO-234)', () => {
+    const rated: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, rating: 7 } }] };
+    const parts: Parts = { ...allPartsOff, statuses: true };
+
+    expect(profileView(visibleLibrary(rated, parts), parts, editions, 'en', new Date()).statuses?.[0].rating).toBe(7);
+    expect(view('statuses').statuses?.[0].rating).toBeUndefined();
+  });
+
   test('Statistics count only the records of the parts that are on', () => {
     expect(view('statistics').statistics).toMatchObject({ read: 0, ownedCopies: 0, lentNow: 0 });
     expect(view('statistics', 'owned', 'statuses', 'loans').statistics).toMatchObject({ read: 1, ownedCopies: 1, lentNow: 1 });

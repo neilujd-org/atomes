@@ -134,9 +134,10 @@ const stats = view?.statistics;
             <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
             {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <ul>
-                {view.statuses.map(({ title, status, startedAt, finishedAt, earlierReads }) => (
+                {view.statuses.map(({ title, status, rating, startedAt, finishedAt, earlierReads }) => (
                   <li>
                     {title} <span class="quiet">· {t(`status.${status}`)}</span>
+                    {rating && <span class="quiet"> · {t('rating.stars', rating / 2)}</span>}
                     {startedAt && <span class="quiet"> · {t('profile.started', startedAt)}</span>}
                     {finishedAt && <span class="quiet"> · {t('profile.finished', finishedAt)}</span>}
                     {earlierReads.map((read) => (

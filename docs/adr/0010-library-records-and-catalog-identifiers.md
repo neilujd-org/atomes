@@ -270,3 +270,7 @@ Decisions of the owner, 2026-12-02:
 ## Amendment 2026-12-22: `earlierReads` on the Reading Status (ATO-235)
 
 `app.atomes.readingStatus` gets one optional field, `earlierReads`: a list of at most 100 `#read` objects, each with an optional `startedAt` and `finishedAt` (datetime, a calendar day as for the current read). It holds the Earlier Reads of the Work (ADR 0019, amendment 2026-12-22). The change is backward compatible: a record with no list is valid, and an older app that does not know the field keeps the record as it is. The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).
+
+## Amendment 2026-12-22: `rating` on the Reading Status (ATO-234)
+
+`app.atomes.readingStatus` gets one optional field, `rating`: an integer from 1 to 10, the Rating of the Work as 5 stars with halves (1 is half a star, 10 is 5 stars). Absent means no Rating; there is no 0. There is no new collection: one Rating per Work, kept through every read, as the Earlier Reads are. Rating a Work with no Reading Status makes an *unread* one. The server checks the value against the lexicon, and code that reads a record ignores a value out of range. The change is backward compatible: an older app that does not know the field keeps the record as it is, and its own writes of the Reading Status drop the Rating (it rebuilds the record field by field). The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).

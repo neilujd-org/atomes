@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AccountId } from './accounts.ts';
-import { joinReads } from '../library/reads.ts';
+import { joinReadingStatuses } from '../library/reads.ts';
 import { createLibraryStore, type StoredRecord } from './library-store.ts';
 
 // The collections of src/lib/library, whose modules Node cannot load here.
@@ -68,8 +68,8 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
     const target = workNow(status.isbn);
     const there = statuses.get(target);
     const moved = { ...status, work: target };
-    // The newer stays, and the reads of the older join it (joinReads).
-    const next = !there ? moved : text(there.updatedAt) < text(status.updatedAt) ? joinReads(moved, there) : joinReads(there, moved);
+    // The newer stays, and the reads and the rating of the older join it (joinReadingStatuses).
+    const next = !there ? moved : text(there.updatedAt) < text(status.updatedAt) ? joinReadingStatuses(moved, there) : joinReadingStatuses(there, moved);
     if (next !== there) {
       statuses.set(target, next);
       const planned = puts.findIndex((put) => put.rkey === target);

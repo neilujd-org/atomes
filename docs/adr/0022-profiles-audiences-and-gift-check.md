@@ -99,3 +99,11 @@ A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decis
 - **Profile.** The Reading Statuses part shows the Earlier Reads of each Work with their days, with no new switch. The PDS record of a Public Profile holds them, and Profile Statistics count them. A Hidden Work stays off the Profile with all its reads.
 - **Two Reading Statuses of one Work meet** (an import, or the repair of a Work the Catalog dropped, `scripts/repair-shared-works.ts`). The newer gives the status and the current read; on equal dates, the existing one stays. The Earlier Reads of both records join, and the finished current read of the older record joins too. A read with the same start and finish days as one already there counts once, the current read that stays included. Of the reads with no day, the larger number of the two records stays, so the same file imported twice changes nothing. The report counts a joined record as replaced.
 - Accepted limit: a read the reader removed or corrected can come back from an old export.
+
+## Amendment 2026-12-22: the Rating on a Profile and in an import (ATO-234)
+
+A Reading Status now holds the Rating of the Work (ADR 0010, amendment 2026-12-22). Decision of the owner, 2026-12-22:
+
+- **Profile.** The Reading Statuses part shows the Rating of each Work, and its switch becomes "Reading Statuses and ratings". There is no new switch. The PDS record of a Public Profile holds the Rating when the part is on, and never when it is off. A Hidden Work stays off the Profile with its Rating.
+- **Two Reading Statuses of one Work meet** (an import, or `scripts/repair-shared-works.ts`). The newer gives the Rating; when it has none, the Rating of the older stays. On equal dates, the existing one stays, as for the rest of the record.
+- Accepted limit: a Rating the reader removed can come back from an older export that still holds it, because a record with no Rating cannot tell "removed" from "never given".
