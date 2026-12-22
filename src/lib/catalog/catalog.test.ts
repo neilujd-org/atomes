@@ -1085,8 +1085,8 @@ describe('Dragon Ball, the 1993 edition and the 2003 Original edition (ADR 0010,
     old.prepare('update edition set edition_line = ?, bnf_id = null where isbn in (?, ?)').run(line1993, original[6], original[8]);
     old.prepare('delete from edition where isbn = ?').run(pastel[8]);
     const { user_version: version } = old.prepare('pragma user_version').get() as { user_version: number };
-    // Back to before `fillAgainForEditions`, which the 4 steps of the nightly watch and `seriesLogos` follow.
-    old.exec(`pragma user_version = ${version - 6}`);
+    // Back to before `fillAgainForEditions`, which the 4 steps of the nightly watch, `seriesLogos` and `correctionSends` follow.
+    old.exec(`pragma user_version = ${version - 7}`);
     old.close();
 
     const migrated = reopen();

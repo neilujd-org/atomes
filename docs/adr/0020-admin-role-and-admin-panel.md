@@ -1,6 +1,6 @@
 # An Admin role and an admin panel, with pseudonymous monitoring
 
-Status: accepted (2026-11-20). Amends ADR 0013 and ADR 0016. Amended by ADR 0022 (2026-11-28), ADR 0023 (2026-11-30) and ADR 0025 (2026-12-07). Built in milestone "M13 · Admin panel". Research: spike 0006 (`docs/spikes/0006-admin-panel-roles-and-permission-libraries.md`).
+Status: accepted (2026-11-20). Amends ADR 0013 and ADR 0016. Amended by ADR 0022 (2026-11-28), ADR 0023 (2026-11-30), ADR 0025 (2026-12-07) and the Inventaire send (2026-12-22, ATO-202). Built in milestone "M13 · Admin panel". Research: spike 0006 (`docs/spikes/0006-admin-panel-roles-and-permission-libraries.md`).
 
 The operator of an instance manages Accounts from a shell today: `scripts/invite.ts` prints one Invite for each run, nothing adds an Account with no Invite, only the reader can delete their Account, and nothing shows how the Accounts use the instance. The code has no role: every signed-in Account is a reader, and the operator's power is shell access. Decision (grilling of 2026-11-20, Q1 to Q20): **an Account can hold the Admin role, and an Admin manages Invites and Accounts in an admin panel at `/admin` that shows each Account by a reference, never by its identity.**
 
@@ -81,3 +81,13 @@ ADR 0023 adds a "Release Reports" part: Unconfirmed reports first, with Approve 
 ## Amendment 2026-12-07: Access Requests
 
 ADR 0025 adds an "Access Requests" part, when the instance sets `ACCESS_REQUESTS=on`. It shows the email address, message, language and day of each pending request in plain text: a request is not an Account yet. Approve adds the Account (the add of this ADR, in the language of the request) and Decline deletes the request; each writes an Admin Log line with no address. The Accounts part shows "Access Request" as the start of an Account it added. The Admin link in Settings also shows the number of pending requests.
+
+## Amendment 2026-12-22: Series Corrections and the Inventaire link (ATO-202)
+
+A "Corrections" part lists the Series Corrections of the instance, newest first: the Edition (ISBN, title), the Series, Edition Line and Volume number before and after, the date and the send state (ADR 0017 amendment 2026-12-22). It never shows the Account that made a Correction. Two permissions: `corrections.read` and `corrections.send`, both of the Admin role.
+
+- **The Inventaire link is per Admin.** The Admin types their Inventaire username and password once. The server signs in, keeps only the session cookie, sealed with `SESSION_ENCRYPTION_KEY`, and never keeps the password. One Admin never uses, sees or unlinks another Admin's link. The link goes on "Unlink", on the delete of the Account, on the revoke of the Admin role, and when Inventaire ends the session (the part then asks again). Five login tries per Admin in 15 minutes.
+- **The cookie is signed by Inventaire, with no session on its side, for up to 180 days.** "Unlink" deletes only our copy; the part says so in one line. To end it, the Admin signs out on inventaire.io.
+- **The part says that edits are public**, and names the linked username.
+- **Admin Log.** Link, unlink, send, failed send, dismiss and "done on Wikidata" each write a line. The detail holds the ISBN, the Inventaire URI and a reason code: never a username, a title, a cookie or a text from Inventaire.
+- **The Inventaire host is fixed in code**, no redirect is followed, and the `/admin` load asks Inventaire nothing: only Preview, Send, Done and Link do.
