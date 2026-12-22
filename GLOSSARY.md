@@ -26,6 +26,11 @@ A physical item the reader owns, which is an instance of an Edition. One Copy ca
 _Avoid_: Book, item, possession
 _French_: Exemplaire
 
+**Cover Photo**:
+A photo the reader takes of a book the Catalog has no cover for, used as its cover on the reader's own screens. It belongs to an ISBN of the reader's Library: the Copies of that ISBN share it, and it goes with the last of them. It stays on the Atomes instance, private to the reader: a Profile, a Gift Check or a share picture never shows it, and it never goes to the PDS.
+_Avoid_: custom cover, user cover, picture
+_French_: Photo de couverture
+
 **Loan**:
 The lending of a Copy to someone, from the day it leaves until it comes back. A Copy with an open Loan is lent; past Loans stay as the Copy's history.
 _Avoid_: Lent To, borrowing
