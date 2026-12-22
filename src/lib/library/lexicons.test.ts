@@ -3,6 +3,7 @@ import { parseLexiconDoc } from '@atproto/lexicon';
 import { expect, test } from 'vitest';
 import { copyCollection } from './copy';
 import { followCollection } from './follow';
+import { goalCollection } from './goal';
 import { labelCollection } from './label';
 import { loanCollection } from './loan';
 import { lexicons } from './records';
@@ -27,7 +28,7 @@ test('every lexicon file is a valid lexicon whose id matches its path', async ()
 });
 
 // The server accepts these types only.
-const libraryTypes = [copyCollection, followCollection, labelCollection, loanCollection, readingStatusCollection, toBuyCollection].sort();
+const libraryTypes = [copyCollection, followCollection, goalCollection, labelCollection, loanCollection, readingStatusCollection, toBuyCollection].sort();
 
 test('the loaded lexicons are exactly the Library record types', async () => {
   const docs = (await lexiconFiles()).map(({ doc }) => doc).filter((doc) => doc.id !== profileCollection);
@@ -63,4 +64,17 @@ test('app.atomes.profile refuses a record with no display name or a too long one
   expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, displayName: '' })).toThrow();
   expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, displayName: 'x'.repeat(41) })).toThrow();
   expect(() => profileLexicons.assertValidRecord(profileCollection, { ...record, parts: undefined })).toThrow();
+});
+
+// ATO-235: earlier reads are optional, so a record saved before stays valid; the list has a bound.
+test('a Reading Status holds at most 100 earlier reads, each with datetime days only', () => {
+  const record = { $type: readingStatusCollection, work: 'isbn:9782723478991', isbn: '9782723478991', status: 'reading', updatedAt: '2026-12-07T12:00:00.000Z' };
+  const read = { startedAt: '2026-11-01T00:00:00.000Z', finishedAt: '2026-11-04T00:00:00.000Z' };
+  const valid = (value: object) => () => lexicons.assertValidRecord(readingStatusCollection, value);
+
+  expect(valid(record)).not.toThrow();
+  expect(valid({ ...record, earlierReads: [read, {}] })).not.toThrow();
+  expect(valid({ ...record, earlierReads: Array.from({ length: 101 }, () => read) })).toThrow();
+  expect(valid({ ...record, earlierReads: [{ finishedAt: 'last summer' }] })).toThrow();
+  expect(valid({ ...record, earlierReads: 'twice' })).toThrow();
 });

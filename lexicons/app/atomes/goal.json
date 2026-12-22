@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "app.atomes.goal",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "The Reading Goal of one year: how many books the reader wants to finish in it. Keyed by the year (\"2026\"), so there is one per year. Never Shared.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["year", "books", "createdAt", "updatedAt"],
+        "properties": {
+          "year": { "type": "integer", "minimum": 1000, "maximum": 9999, "description": "The calendar year of the goal; the same as the record key." },
+          "books": { "type": "integer", "minimum": 1, "maximum": 5000, "description": "How many reads with a finish day in the year the reader wants." },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

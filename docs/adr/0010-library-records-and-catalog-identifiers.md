@@ -1,6 +1,6 @@
 # Library records: five record types, Catalog identifiers and record keys
 
-Status: accepted. Amended by ADR 0017 (2026-11-14), ADR 0019 (2026-11-18) and ADR 0021 (2026-11-23).
+Status: accepted. Amended by ADR 0017 (2026-11-14), ADR 0019 (2026-11-18), ADR 0021 (2026-11-23) and the Reading Goal (2026-12-22).
 
 The Library is stored as five record types, published as lexicons in `lexicons/app/atomes/` and listed in the Library Space (`app.atomes.library`). They follow ADR 0004 (own namespace, Editions by ISBN, Series by Catalog identifier) and ADR 0008 (an indexer can read them later without migration): records hold only ISBNs, Catalog identifiers and what the reader said, never data copied from the Catalog and never anything the app can compute.
 
@@ -12,6 +12,7 @@ The Library is stored as five record types, published as lexicons in `lexicons/a
 | `app.atomes.toBuy` | Edition added by hand | ISBN-13 | ISBN |
 | `app.atomes.label` | Label | TID | Name, the Works that carry it |
 | `app.atomes.loan` | Loan (added by the 2026-11-09 amendment) | TID | Copy record key, borrower, lent date, return date once back |
+| `app.atomes.goal` | Reading Goal of a year (added by the 2026-12-22 amendment) | The year (`2026`) | Year, number of books |
 
 Each record type also has a `createdAt` or `updatedAt` datetime.
 
@@ -266,3 +267,17 @@ Decisions of the owner, 2026-12-02:
 - Rejected: an automatic rule by Volume number. The box-set line (BnF 39250101) and the Perfect Edition number their Volumes in other ways, so the same number is not the same book.
 - Rejected: one Work per Series, Volume number and book size in the Catalog. It has the same problem, and it would change the data of every reader for the choice of one.
 - Rejected: a flag on the Copy record. A Copy does not know its Series or the line the reader follows; the follow record does.
+
+## Amendment 2026-12-22: `earlierReads` on the Reading Status (ATO-235)
+
+`app.atomes.readingStatus` gets one optional field, `earlierReads`: a list of at most 100 `#read` objects, each with an optional `startedAt` and `finishedAt` (datetime, a calendar day as for the current read). It holds the Earlier Reads of the Work (ADR 0019, amendment 2026-12-22). The change is backward compatible: a record with no list is valid, and an older app that does not know the field keeps the record as it is. The owner publishes the changed lexicon (`scripts/publish-lexicons.ts`).
+
+## Amendment 2026-12-22: the Reading Goal of a year (ATO-200)
+
+Statistics (ADR 0019) show a reader's count of books read in a year against a goal they set. Decisions of the owner (ATO-200 triage):
+
+- **A new record type, `app.atomes.goal`**, keyed by the year (`"2026"`): one goal per year, so saving again replaces it and two devices need no merge. It holds `year` (the same number as its key), `books` (a whole number from 1 to 5,000), `createdAt` and `updatedAt`. Clearing the goal deletes the record. A record whose key is not its year is no goal.
+- **A Library record, never Shared.** Like Labels and Loans, it is never written to the PDS and is never in `publishedCollections`: no new OAuth scope, no new sign-in. It is saved on the device first (works offline), syncs through the server, which validates it against its lexicon for the signed-in Account only, and is in the export and the delete of ADR 0012.
+- **Import (ADR 0022):** the same year in both keeps the newer record, by `updatedAt`, as for every record keyed by its meaning.
+- **A goal in books only.** A goal in pages is out of scope.
+- The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).

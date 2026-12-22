@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { allPartsOff } from '../library/visible';
 import { importRequest, largestImport, type ImportReport } from './account-import';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
@@ -78,10 +78,27 @@ test.each([
 ] as const)('the same key: %s', async (_name, importedDate, outcome, remaining) => {
   library.put(account, status, 'wd:Q1', statusValue(mid, 'reading'));
 
-  const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: statusValue(importedDate) }] }));
+  const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: statusValue(importedDate, 'paused') }] }));
 
   expect(body[outcome]).toBe(1);
   expect((library.get(account, status, 'wd:Q1') as { updatedAt: string }).updatedAt).toBe(remaining);
+});
+
+// ATO-200: one Reading Goal per year, keyed by the year; the newer one stays.
+test('a Reading Goal of the same year: the newer stays; another year is added', async () => {
+  const goal = (books: number, createdAt: string, updatedAt: string, year = 2026) => ({ $type: 'app.atomes.goal', year, books, createdAt, updatedAt });
+  library.put(account, 'app.atomes.goal', '2026', goal(24, early, mid));
+
+  const { body } = await send(
+    exportOf({ 'app.atomes.goal': [{ rkey: '2026', value: goal(12, early, early) }, { rkey: '2025', value: goal(30, early, late, 2025) }] }),
+  );
+
+  expect(body).toMatchObject({ kept: 1, added: 1 });
+  expect(library.get(account, 'app.atomes.goal', '2026')).toEqual(goal(24, early, mid));
+  expect(library.get(account, 'app.atomes.goal', '2025')).toEqual(goal(30, early, late, 2025));
+
+  await send(exportOf({ 'app.atomes.goal': [{ rkey: '2026', value: goal(40, early, late) }] }));
+  expect(library.get(account, 'app.atomes.goal', '2026')).toEqual(goal(40, early, late));
 });
 
 test('a record that is not there is added, and the write goes through onWrite', async () => {
@@ -115,6 +132,61 @@ test('importing the same file twice changes nothing the second time', async () =
   expect(library.changesSince(account, 0)).toEqual(after);
   expect(hidden.marks(account)).toEqual(marks);
   expect(profiles.settings(account)).toEqual(profile);
+});
+
+// ATO-235, ADR 0022 amendment: two Reading Statuses of one Work join their reads.
+describe('the reads of two Reading Statuses of one Work are joined', () => {
+  const d = (date: string) => `${date}T00:00:00.000Z`;
+  const reads = () => (library.get(account, status, 'wd:Q1') as { earlierReads?: unknown }).earlierReads;
+
+  test('into an empty Library, every read comes in', async () => {
+    const value = { ...statusValue(mid), finishedAt: d('2026-05-01'), earlierReads: [{ finishedAt: d('2024-01-01') }, {}] };
+
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value }] }));
+
+    expect(library.get(account, status, 'wd:Q1')).toEqual(value);
+  });
+
+  test('the newer gives the status and the current read; the earlier reads of both and the finished read of the older join', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(late, 'reading'), startedAt: d('2026-11-01'), earlierReads: [{ finishedAt: d('2025-01-01') }] });
+    const older = { ...statusValue(mid), startedAt: d('2026-04-01'), finishedAt: d('2026-05-01'), earlierReads: [{ finishedAt: d('2024-01-01') }, { finishedAt: d('2025-01-01') }] };
+
+    const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: older }] }));
+
+    expect(body.replaced).toBe(1);
+    expect(library.get(account, status, 'wd:Q1')).toMatchObject({ status: 'reading', startedAt: d('2026-11-01'), updatedAt: late });
+    expect(reads()).toEqual([{ finishedAt: d('2025-01-01') }, { finishedAt: d('2024-01-01') }, { startedAt: d('2026-04-01'), finishedAt: d('2026-05-01') }]);
+  });
+
+  test('a read with the days of the current read that stays counts once', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(late), finishedAt: d('2026-05-01') });
+
+    const { body } = await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(mid, 'paused'), earlierReads: [{ finishedAt: d('2026-05-01') }] } }] }));
+
+    expect(body.kept).toBe(1);
+    expect('earlierReads' in (library.get(account, status, 'wd:Q1') as object)).toBe(false);
+  });
+
+  test('reads with no day: the larger number of the two records stays, the current read that stays counted once', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(mid), earlierReads: [{}] });
+
+    await send(exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(early, 'reading'), earlierReads: [{}, {}, {}] } }] }));
+
+    // The newer record is read with no day, and one earlier read with no day: two. The older has three.
+    expect(reads()).toEqual([{}, {}]);
+  });
+
+  test('the same file with earlier reads imported twice changes nothing the second time', async () => {
+    library.put(account, status, 'wd:Q1', { ...statusValue(late, 'reading'), earlierReads: [{ finishedAt: d('2025-01-01') }] });
+    const file = exportOf({ [status]: [{ rkey: 'wd:Q1', value: { ...statusValue(mid), finishedAt: d('2026-05-01'), earlierReads: [{}, {}] } }] });
+    await send(file);
+    const after = library.changesSince(account, 0);
+
+    const { body } = await send(file);
+
+    expect(body).toMatchObject({ added: 0, replaced: 0, kept: 1 });
+    expect(library.changesSince(account, 0)).toEqual(after);
+  });
 });
 
 test('a Copy with the ISBN of an existing Copy under another key is kept and listed as a possible duplicate', async () => {

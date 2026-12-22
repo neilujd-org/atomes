@@ -56,6 +56,18 @@ describe('the Profile page content', () => {
     expect(profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date()).statuses?.map(({ status }) => status)).toEqual(['paused', 'reading']);
   });
 
+  test('Reading Statuses list their earlier reads with their days, and Statistics count them (ATO-235)', () => {
+    const reread: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, earlierReads: [{ finishedAt: '2024-05-02T00:00:00.000Z' }, {}] } }] };
+    const parts: Parts = { ...allPartsOff, statuses: true, statistics: true };
+    const shown = profileView(visibleLibrary(reread, parts), parts, editions, 'en', new Date('2026-12-01T12:00:00Z'));
+
+    expect(shown.statuses?.[0].earlierReads).toEqual([
+      { startedAt: undefined, finishedAt: 'May 2, 2024' },
+      { startedAt: undefined, finishedAt: undefined },
+    ]);
+    expect(shown.statistics?.read).toBe(3);
+  });
+
   test('Statistics count only the records of the parts that are on', () => {
     expect(view('statistics').statistics).toMatchObject({ read: 0, ownedCopies: 0, lentNow: 0 });
     expect(view('statistics', 'owned', 'statuses', 'loans').statistics).toMatchObject({ read: 1, ownedCopies: 1, lentNow: 1 });

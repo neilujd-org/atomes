@@ -39,14 +39,24 @@ _French_: Catalogue
 ## Reading
 
 **Reading Status**:
-Where the reader stands with a Work: *unread*, *reading*, *paused* (French: *en pause*), *read* or *abandoned*. *Paused* is a book stopped for a while, not given up: it is not read now, and it keeps its start day. It belongs to the Work, not to a Copy, and it can exist without any Copy (borrowed, library, ebook, or a Copy the reader no longer has). It holds the day the reader started the Work and the day they finished it, when known.
+Where the reader stands with a Work: *unread*, *reading*, *paused* (French: *en pause*), *read* or *abandoned*. *Paused* is a book stopped for a while, not given up: it is not read now, and it keeps its start day. It belongs to the Work, not to a Copy, and it can exist without any Copy (borrowed, library, ebook, or a Copy the reader no longer has). It holds the day the reader started the Work and the day they finished it, when known (the current read), and its Earlier Reads.
 _Avoid_: Progress, state
 _French_: Statut de lecture
+
+**Earlier Read**:
+A finished read of a Work before the current one, kept in its Reading Status with its start and finish days, when known. "Read again" on the Book page makes the current read an Earlier Read and starts a new one. Each Earlier Read counts as one book read in Statistics, in the period of its finish day; one with no day counts in All time only.
+_Avoid_: Re-read record, read-through
+_French_: Lecture précédente
 
 **Label**:
 A word the reader attaches to Works or to a Series to group and filter them by theme or category (e.g. Sci-fi, Manga, To re-read). A Label on a Series applies to every Work of that Series, including Volumes added later. Labels are personal: a Profile never shows their names. The Catalog may suggest some from a Work's subjects.
 _Avoid_: Tag, genre, category, shelf
 _French_: Étiquette
+
+**Reading Goal**:
+The number of books a reader means to read in one year. Each read with a finish day in that year counts against it, the same count as "read" in Statistics. It is personal: a Profile never shows it.
+_Avoid_: Challenge, target, objective
+_French_: Objectif de lecture
 
 **Owned-Unread**:
 A Work the reader has at least one Copy of and whose Reading Status is *unread*.

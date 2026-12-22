@@ -11,6 +11,7 @@ import type { Label } from './label';
 import type { Loan } from './loan';
 import { readingStatusOf, workEdition, type Editions, type Library } from './model';
 import { statuses, type Status } from './reading-status';
+import { earlierReadsOf } from './reads';
 import type { Saved } from './records';
 
 // A calendar year, or All time.
@@ -36,6 +37,8 @@ export interface StatsInput {
   language: Language;
   // The moment on the device; its local day is today.
   today: Date;
+  // The Reading Goal of the year of the period, in books; none when it has none.
+  goal?: number;
 }
 
 export const dimensions = ['series', 'authors', 'labels', 'publishers'] as const;
@@ -49,7 +52,7 @@ export interface Ranked {
 }
 
 export interface Statistics {
-  // The lead number: the Works read in the period.
+  // The lead number: the reads finished in the period, earlier reads included (ATO-235).
   read: number;
   // The Copies the reader still has, got in the period. An omnibus counts once.
   added: number;
@@ -97,6 +100,18 @@ export interface Statistics {
   // The Followed Series of today, whatever the period and the filters (a
   // Follow has no Label): the share picture shows it.
   followed: number;
+  // The Reading Goal of the year shown; null in All time or with no goal.
+  goal: GoalProgress | null;
+}
+
+export interface GoalProgress {
+  books: number;
+  // The reads of the year: `read`, under the same filters.
+  read: number;
+  reached: boolean;
+  // Books ahead of the plan line (behind when below zero), only in the
+  // current year while the goal is not reached; else null.
+  ahead: number | null;
 }
 
 export interface AddedCopy {
@@ -108,7 +123,7 @@ export interface AddedCopy {
   day: string;
 }
 
-export function statistics({ library, editions, labels, query, today, language }: StatsInput): Statistics {
+export function statistics({ library, editions, labels, query, today, language, goal }: StatsInput): Statistics {
   // The Label and "owned only" filters of the Library browse, so both screens
   // keep the same books (a Label deleted since filters nothing).
   const every = libraryBooks(library, editions, labels);
@@ -127,9 +142,10 @@ export function statistics({ library, editions, labels, query, today, language }
   const groups = query.period === 'all' ? yearsFrom(years) : monthsOf(query.period);
   const inGroup = (at: string) => (stored: string | undefined) => stored?.startsWith(at) ?? false;
   const currentYear = year(dayOf(today));
+  const read = finishDays.filter(inPeriod).length;
 
   return {
-    read: finishDays.filter(inPeriod).length,
+    read,
     added: acquiredDays.filter(inPeriod).length,
     addedCopies: addedCopies(copies, books, inPeriod, language),
     reading: books.filter((book) => book.status === 'reading').length,
@@ -168,7 +184,21 @@ export function statistics({ library, editions, labels, query, today, language }
     years,
     defaultPeriod: years.includes(currentYear) ? currentYear : 'all',
     followed: library.follows.filter(({ value }) => value.status === 'following').length,
+    goal: query.period === 'all' || goal === undefined ? null : goalProgress(goal, read, query.period, today),
   };
+}
+
+// The plan line is the whole books due by the end of today: the goal times
+// the share of the year passed, rounded down. So a reader is never behind by
+// a fraction of a book, and on 1 January nothing is due.
+export function goalProgress(books: number, read: number, goalYear: number, today: Date): GoalProgress {
+  const reached = read >= books;
+  const day = dayOf(today);
+  if (reached || year(day) !== goalYear) return { books, read, reached, ahead: null };
+  const start = Date.UTC(goalYear, 0, 1);
+  const passed = (Date.parse(day) - start) / 86_400_000 + 1;
+  const days = (Date.UTC(goalYear + 1, 0, 1) - start) / 86_400_000;
+  return { books, read, reached, ahead: read - Math.floor((books * passed) / days) };
 }
 
 // The dated Copies of the period, the latest day first, then by title. An
@@ -227,12 +257,15 @@ function loanNumbers(loans: Loan[], inPeriod: (day: string) => boolean): Statist
   };
 }
 
-// A read is a Work read now, with its finish day if it has one. A day kept on
-// a Work marked back to another status (a bulk mark keeps it) counts nowhere.
+// A read is a Work read now, with its finish day if it has one, and each
+// earlier read of a Work read again, whatever its status now (ATO-235). A day
+// kept on a Work marked back to another status (a bulk mark keeps it) counts nowhere.
 function readsOf(books: LibraryBook[], library: Library): { book: LibraryBook; finishedAt: string | undefined }[] {
-  return books.flatMap((book) =>
-    book.status === 'read' ? [{ book, finishedAt: readingStatusOf(book.work, library)?.finishedAt }] : [],
-  );
+  return books.flatMap((book) => {
+    const record = readingStatusOf(book.work, library);
+    const earlier = record ? earlierReadsOf(record).map(({ finishedAt }) => ({ book, finishedAt })) : [];
+    return book.status === 'read' ? [...earlier, { book, finishedAt: record?.finishedAt }] : earlier;
+  });
 }
 
 function year(stored: string): number {
