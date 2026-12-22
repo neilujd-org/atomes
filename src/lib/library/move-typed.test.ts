@@ -3,7 +3,8 @@ import type { Edition } from '../catalog/catalog';
 import { copyCollection, type Copy } from './copy';
 import { withoutHidden } from './hidden';
 import { labelCollection, type Label } from './label';
-import type { Library } from './model';
+import { libraryBooks } from './browse';
+import { bookPage, type Library } from './model';
 import { memorySpace } from './memory-space.fake';
 import { catalogWorkOf, planMove, saveMove } from './move-typed';
 import { readingStatusCollection, type ReadingStatus } from './reading-status';
@@ -70,6 +71,16 @@ function applied(before: Library, labels: Saved<Label>[], plan: ReturnType<typeo
 }
 
 describe('the move of a typed book to its Catalog Work', () => {
+  // The Cover Photo is kept by ISBN (ATO-34), and the move keeps the ISBN of each Copy.
+  test('a Cover Photo stays with its Copy: the Book page of the Catalog Work, the Library and Home show it', () => {
+    const before = library({ copies: [copy('3m2a')], photos: new Map([[isbn, 'a1b2']]) });
+    const after = applied(before, [], planMove(typedWork, catalogWork, before, [])).library;
+    const photo = `/api/photos/${isbn}?v=a1b2`;
+
+    expect(bookPage(catalogWork, after, knows)?.photo).toEqual({ isbn, url: photo });
+    expect(libraryBooks(after, knows, []).map(({ work, cover }) => [work, cover])).toEqual([[catalogWork, photo]]);
+  });
+
   test('each Copy of the `isbn:` Work names the Catalog Work: same record key, typed details kept, other Works kept', () => {
     const before = library({
       copies: [copy('3m2a'), copy('3m2b', { works: [typedWork, 'wd:Q1'] }), copy('3m2c', { works: [typedWork, catalogWork] }), copy('3m2d', { isbn: '9782344025437', works: ['wd:Q2'] })],

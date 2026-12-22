@@ -23,6 +23,9 @@ export interface Library {
   loans: Saved<Loan>[];
   // The Editions added to To Buy by hand; the rest of To Buy is computed (to-buy.ts).
   toBuy: Saved<ToBuy>[];
+  // The reader's Cover Photos (ATO-34): version by ISBN (cover-photo.ts). Only
+  // the reader's own screens set it: a Profile or the Gift Check never shows one.
+  photos?: ReadonlyMap<string, string>;
 }
 
 // Catalog answers by ISBN. An ISBN missing here is unknown to the Catalog, or
@@ -40,9 +43,13 @@ export interface BookPage {
   volume: string | null;
   // The Catalog's Volumes of the Edition, several for an omnibus; none when it does not know them.
   volumes: number[];
-  // A path on the Atomes server.
+  // The Catalog cover: a path on the Atomes server.
   cover: string | null;
-  // The BnF and the day it gave the cover (ATO-248); none for the other sources.
+  // The reader's Cover Photo, for the first ISBN of their Copies that has one.
+  // It shows in front of the Catalog cover (coverOf).
+  photo?: { isbn: string; url: string };
+  // The BnF and the day it gave the cover (ATO-248), only when that cover is
+  // the one on the page: none for the other sources or behind a photo.
   coverSource: Edition['coverSource'];
   status: Status;
   // Calendar days (day.ts); undefined on a record saved with none.
@@ -133,6 +140,7 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
   const edition = workEdition(work, library, editions) ?? fromCatalog;
   const details = copies.find(({ value }) => value.details)?.value.details;
   const typedTitle = isEditionWork(work) ? details?.title : undefined;
+  const photo = photoOf(copies.map(({ value }) => value.isbn), library);
 
   return {
     work,
@@ -144,7 +152,8 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
     volume: edition && edition.volume !== null ? String(edition.volume) : (details?.volume ?? null),
     volumes: edition?.volumes ?? [],
     cover: edition ? coverUrl(edition) : null,
-    coverSource: edition?.coverSource,
+    photo,
+    coverSource: photo ? undefined : edition?.coverSource,
     status: readingStatus?.status ?? 'unread',
     startedAt: readingStatus?.startedAt,
     finishedAt: readingStatus?.finishedAt,
@@ -163,6 +172,22 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
       };
     }),
   };
+}
+
+// The reader's Cover Photo among these ISBNs (ATO-34). The version in the
+// address makes a new photo a new address, for the browser and the service worker.
+function photoOf(isbns: readonly string[], library: Library): { isbn: string; url: string } | undefined {
+  for (const isbn of isbns) {
+    const version = library.photos?.get(isbn);
+    if (version !== undefined) return { isbn, url: `/api/photos/${isbn}?v=${version}` };
+  }
+  return undefined;
+}
+
+// The cover of an Edition on the reader's own screens: their Cover Photo, which
+// stays until they remove it, else the Catalog cover.
+export function coverOf(edition: Edition, library: Library): string | null {
+  return photoOf([edition.isbn], library)?.url ?? coverUrl(edition);
 }
 
 // The Copies of a Work, the first one added first.

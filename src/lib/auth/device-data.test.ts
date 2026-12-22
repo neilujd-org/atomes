@@ -5,6 +5,7 @@ import { deviceCatalog } from '../catalog/device';
 import { memoryEditionStore } from '../catalog/edition-store.fake';
 import { memoryLocalCopy } from '../space/local-copy.fake';
 import { catalogCacheName, deviceData, oauthCacheName } from './device-data';
+import { photoCacheName } from '../library/cover-photo';
 
 const copyKey = 'atomes-instance:did:plc:reader/app.atomes.copy';
 
@@ -18,10 +19,10 @@ function memoryCaches(names: string[]) {
 }
 
 describe('data this device keeps for the reader', () => {
-  test('clearing it removes the local copy of the Library, the Catalog answers looked up and the old PDS metadata', async () => {
+  test('clearing it removes the local copy of the Library, the Catalog answers looked up, the Cover Photos and the old PDS metadata', async () => {
     const localCopy = memoryLocalCopy();
     await localCopy.write(copyKey, [{ rkey: 'a', value: { isbn: '9782723478991' } }]);
-    const { kept, caches } = memoryCaches([catalogCacheName, 'atomes-shell-abc', oauthCacheName]);
+    const { kept, caches } = memoryCaches([catalogCacheName, 'atomes-shell-abc', oauthCacheName, photoCacheName]);
 
     await deviceData(localCopy, caches).clear();
 
@@ -42,6 +43,7 @@ describe('data this device keeps for the reader', () => {
     const worker = readFileSync(new URL('../../../public/sw.js', import.meta.url), 'utf8');
 
     expect(worker).toContain(`const CATALOG_CACHE = '${catalogCacheName}';`);
+    expect(worker).toContain(`const PHOTO_CACHE = '${photoCacheName}';`);
     // The OAuth cache of older versions is only cleared now.
     expect(worker).not.toContain(oauthCacheName);
   });
