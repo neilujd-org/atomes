@@ -103,7 +103,7 @@ Atomes does not limit which PDS a reader uses. A self-hosted PDS needs no settin
 
 1. Open the sign-in screen of the instance and press "Bluesky or another AT Protocol account".
 2. Type your handle, for example `alice.pds.example.com`.
-3. Sign in on the page of your PDS and allow Atomes.
+3. Sign in on the page of your PDS and allow Atomes. It asks only who you are, and no permission to write, unless you publish your Profile (below).
 
 A new Account needs an Invite (`SIGN_UP=invite`), as with any other sign-in.
 
@@ -119,11 +119,11 @@ An Account has one AT Protocol Account. There is no unlink: once linked, the row
 ### Publish your Public Profile on it
 
 1. In Settings, set your Audience to Public and give a display name.
-2. Turn on "Also publish on my AT Protocol Account".
+2. Turn on "Also publish on my AT Protocol Account" and confirm. The first time, your PDS asks you to allow Atomes to write these records; then you come back to Settings and Atomes publishes.
 
 Atomes then writes what your Profile shows to these collections of your AT Protocol Account: `app.atomes.copy`, `app.atomes.readingStatus`, `app.atomes.follow`, `app.atomes.toBuy` and `app.atomes.profile`. Loans, Labels, Hidden marks, Guests and Gift Check settings never leave Atomes. These records are public: anyone can read them, also on your own PDS.
 
-When you leave Public or stop publishing, Atomes turns the switch off and asks your PDS to delete every record that it published. A delete is only a request: other apps may have kept a copy. If you signed in before publishing existed, Atomes asks you to sign in again: the new permission comes with a new sign-in.
+When you leave Public or stop publishing, Atomes turns the switch off and asks your PDS to delete every record that it published. A delete is only a request: other apps may have kept a copy. While you publish, each sign-in with your AT Protocol account asks for this permission again: a new sign-in replaces the permissions of the one before.
 
 Your PDS does not need the Atomes lexicons: it keeps records of a type it does not know. The owner publishes them so that other apps can read the records ([ADR 0010](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0010-library-records-and-catalog-identifiers.md)).
 

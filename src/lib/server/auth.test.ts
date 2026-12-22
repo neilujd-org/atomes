@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createAccounts, type AccountId, type Accounts, type Did } from './accounts';
-import { callback, inviteCookie, keepInvite, linkAtproto, session, sessionCookie, signIn, signInAs, signOut, type AuthDeps, type OAuthPort } from './auth';
+import { callback, inviteCookie, keepInvite, linkAtproto, session, sessionCookie, signIn, signInAs, signOut, type Access, type AuthDeps, type OAuthPort } from './auth';
 import { createAuthStore, type AuthStore } from './auth-store';
 import { inviteLifetimeMs, makeInvite } from './invites';
 import { openDatabase } from './migrate';
@@ -32,10 +32,13 @@ const app = 'https://atomes.test';
 // server under the OAuth `state`, given back by the callback.
 function fakeOAuth(store: AuthStore) {
   const revoked: string[] = [];
+  // The permission each authorize asked for, in order.
+  const asked: Access[] = [];
   const states = new Map<string, string>();
   const oauth: OAuthPort = {
     didOf: (handle) => Promise.resolve(`did:plc:${handle.split('.')[0]}` as Did),
-    authorize(handle, state) {
+    authorize(handle, state, access) {
+      asked.push(access);
       states.set('s', state);
       return Promise.resolve(new URL(`https://pds.test/oauth/authorize?login_hint=${handle}`));
     },
@@ -50,7 +53,7 @@ function fakeOAuth(store: AuthStore) {
       await store.sessions().del(did);
     },
   };
-  return { oauth, revoked };
+  return { oauth, revoked, asked };
 }
 
 let dir: string;
@@ -58,6 +61,7 @@ let file: string;
 let store: AuthStore;
 let deps: AuthDeps;
 let revoked: string[];
+let asked: Access[];
 let library: DatabaseSync;
 let accounts: Accounts;
 
@@ -74,6 +78,7 @@ beforeEach(() => {
   store = openStore();
   const fake = fakeOAuth(store);
   revoked = fake.revoked;
+  asked = fake.asked;
   deps = { oauth: fake.oauth, store, accounts, appOrigin: app };
 });
 
@@ -104,6 +109,27 @@ describe('sign-in', () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('https://pds.test/oauth/authorize?login_hint=owner.test');
+  });
+
+  test('asks only for the identity when the Account writes nothing on the PDS (ATO-76)', async () => {
+    deps = { ...deps, writes: () => Promise.resolve(false) };
+    await signInForm({ handle: 'owner.test' });
+    expect(asked).toEqual(['identity']);
+  });
+
+  test('asks for write access when the Account of the DID publishes or has PDS deletes that wait', async () => {
+    const writers: AccountId[] = [];
+    deps = { ...deps, writes: (account) => (writers.push(account), Promise.resolve(true)) };
+    await signInForm({ handle: 'owner.test' });
+    expect(asked).toEqual(['write']);
+    expect(writers).toEqual([accounts.ofDid(owner)]);
+  });
+
+  test('a DID with no Account asks only for the identity, and the form cannot ask for more', async () => {
+    const id = makeInvite(library).token;
+    deps = { ...deps, writes: () => Promise.resolve(true) };
+    await signInForm({ handle: 'newcomer.test', access: 'write', scope: 'atproto transition:generic' }, invited(id));
+    expect(asked).toEqual(['identity']);
   });
 
   test('a reader with an Account gets a browser session with a safe cookie, and nothing more', async () => {
@@ -435,7 +461,14 @@ describe('link an AT Protocol Account from Settings', () => {
     const started = await link('');
 
     expect(started.headers.get('location')).toContain('login_hint=did:plc:reader');
+    expect(asked).toEqual(['write']);
     expect(settingsResult(await finish(reader))).toBe('linked');
+  });
+
+  test('the first link asks only for the identity (ATO-76)', async () => {
+    deps = { ...deps, writes: () => Promise.resolve(false) };
+    await link('reader.test');
+    expect(asked).toEqual(['identity']);
   });
 
   test('signed out: back to the sign-in screen, and no PDS page', async () => {
