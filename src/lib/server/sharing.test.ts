@@ -32,7 +32,7 @@ beforeEach(() => {
   publishing = new Set();
   sharing = createSharing({
     db,
-    access: { repoOf: (did) => Promise.resolve(ended.has(accountOf(did)) ? undefined : publicRepo(pds.get(accountOf(did))!.handler, did, retiredSharedCollections)) },
+    access: { repoOf: (did) => Promise.resolve(ended.has(accountOf(did)) ? undefined : publicRepo(pds.get(accountOf(did))!.handler, did, retiredSharedCollections, { wait: () => Promise.resolve(), now: () => Date.now() })) },
     didOf: (account) => dids.get(account),
     deferTo: (account) => publishing.has(account),
   });

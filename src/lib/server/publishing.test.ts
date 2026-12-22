@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Edition } from '../catalog/catalog';
 import { profileCollection, profileLexicons } from '../library/profile-record';
 import type { AccountId, Did } from './accounts';
@@ -26,6 +26,9 @@ const editions = new Map([
   [isbn2, edition(isbn2, 'wd:Q2')],
 ]);
 const allParts: Parts = { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true };
+
+// The PDS pauses (public-repo.ts) do not wait in tests.
+const noWait = { wait: () => Promise.resolve(), now: () => Date.now() };
 
 let db: DatabaseSync;
 let library: LibraryStore;
@@ -55,7 +58,7 @@ beforeEach(() => {
     profiles,
     hidden,
     editions: (isbns) => (rebuilt += 1, new Map(isbns.flatMap((isbn) => (editions.has(isbn) ? [[isbn, editions.get(isbn)!] as const] : [])))),
-    access: { repoOf: () => Promise.resolve(noConsent ? undefined : publicRepo(pds.handler, did, ['app.atomes.copy', 'app.atomes.readingStatus', 'app.atomes.follow', 'app.atomes.toBuy', profileCollection])) },
+    access: { repoOf: () => Promise.resolve(noConsent ? undefined : publicRepo(pds.handler, did, ['app.atomes.copy', 'app.atomes.readingStatus', 'app.atomes.follow', 'app.atomes.toBuy', profileCollection], noWait)) },
     didOf: () => (linked ? did : undefined),
     now: () => new Date(at),
     afterUnpublish: (account) => {
@@ -210,6 +213,63 @@ describe('publishing', () => {
 
     expect(retried.pending).toBe(false);
     expect(keys()).toHaveLength(6);
+  });
+
+  test('a PDS that answers 429 twice, then 200, gets the record written, with no pending state', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.refuse = 2;
+
+    const state = await publishing.setPublished(owner, true);
+
+    expect(state).toMatchObject({ published: true, pending: false });
+    expect(keys()).toHaveLength(6);
+    expect(pds.calls.filter((call) => call.startsWith('refused'))).toHaveLength(2);
+  });
+
+  test('a PDS that keeps answering 429 leaves the reader pending with no error log, and the later run finishes without a sign-in', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.refuse = Infinity;
+    pds.network.resetIn = 3600;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ published: true, pending: true });
+    expect(keys()).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+
+    pds.network.refuse = 0;
+    await publishing.syncPending();
+
+    expect(keys()).toHaveLength(6);
+    expect(await publishing.state(owner)).toMatchObject({ published: true, pending: false });
+  });
+
+  test('a sync again writes nothing when the PDS already holds every record', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    const before = pds.calls.length;
+
+    await publishing.sync(owner);
+
+    expect(pds.calls.slice(before).filter((call) => call.startsWith('POST'))).toEqual([]);
+  });
+
+  test('a sync that reaches half of the PDS limit stops, and the later runs write the rest', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.limit = { points: 6, used: 0 };
+
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: true });
+    expect(keys()).toHaveLength(4);
+
+    pds.network.limit = { points: 6, used: 0 };
+    await publishing.syncPending();
+
+    expect(keys()).toHaveLength(6);
+    expect(await publishing.state(owner)).toMatchObject({ pending: false });
   });
 
   test('an unpublish that fails stays pending, and deletes later', async () => {
