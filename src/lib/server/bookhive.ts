@@ -20,6 +20,9 @@ const pageSize = 100;
 // 100 pages of 100: a library of at most 10 000 books.
 const mostPages = 100;
 const longestPage = 4 * 1024 * 1024;
+// Over all the pages: a PDS that sends big pages, or slow ones, stops early.
+const mostBytes = 40 * 1024 * 1024;
+const longestRead = 60_000;
 
 const statusOf: Record<string, ImportedStatus> = {
   'buzz.bookhive.defs#finished': 'read',
@@ -73,7 +76,10 @@ export async function readBookhive(identifier: string, deps: BookhiveDeps): Prom
   const books: ImportedBook[] = [];
   const seen = new Set<string>();
   let cursor: string | undefined;
+  let bytes = 0;
+  const deadline = Date.now() + longestRead;
   for (let page = 0; page < mostPages; page += 1) {
+    if (Date.now() > deadline) return { error: 'Unreachable' };
     const url = new URL('/xrpc/com.atproto.repo.listRecords', account.pds);
     url.search = new URLSearchParams({ repo: account.did, collection, limit: String(pageSize), ...(cursor && { cursor }) }).toString();
     let answer: { records?: unknown; cursor?: unknown };
@@ -82,11 +88,16 @@ export async function readBookhive(identifier: string, deps: BookhiveDeps): Prom
       if (!response.ok) return { error: 'Unreachable' };
       const body = await response.text();
       if (body.length > longestPage) return { error: 'Unreachable' };
+      bytes += body.length;
+      if (bytes > mostBytes) return { error: 'TooLarge' };
       answer = fieldsOf(JSON.parse(body));
     } catch {
       return { error: 'Unreachable' };
     }
-    for (const record of Array.isArray(answer.records) ? answer.records : []) {
+    const records = Array.isArray(answer.records) ? answer.records : [];
+    // More than asked: the 10 000-book limit would not hold.
+    if (records.length > pageSize) return { error: 'TooLarge' };
+    for (const record of records) {
       const book = bookOfRecord(fieldsOf(record).value);
       if (book) books.push(book);
     }

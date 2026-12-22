@@ -125,6 +125,22 @@ describe('readBookhive', () => {
     expect(calls).toBe(2);
   });
 
+  test('a page with more records than asked, or pages over 40 MB in all, is too large', async () => {
+    const crowded = fakeDeps([Array.from({ length: 101 }, (_, at) => record(book(), `3l${at}`))]);
+    expect(await readBookhive(did, crowded.deps)).toEqual({ error: 'TooLarge' });
+    let calls = 0;
+    const padding = 'x'.repeat(3 * 1024 * 1024);
+    const heavy: BookhiveDeps = {
+      resolve: () => Promise.resolve({ did, pds }),
+      fetch: () => {
+        calls += 1;
+        return Promise.resolve(Response.json({ records: [record(book({ padding }))], cursor: String(calls) }));
+      },
+    };
+    expect(await readBookhive(did, heavy)).toEqual({ error: 'TooLarge' });
+    expect(calls).toBe(14);
+  });
+
   test('a PDS that fails or answers no JSON gives unreachable; records of another shape are skipped', async () => {
     const failing = fakeDeps([], { fetch: () => Promise.reject(new TypeError('fetch failed')) });
     expect(await readBookhive(did, failing.deps)).toEqual({ error: 'Unreachable' });
@@ -142,7 +158,7 @@ describe('bookhiveRequest', () => {
     const linked = fakeDeps([[record(book())]]);
     const fromLinked = await bookhiveRequest(post({}), { ...linked.deps, linked: did, allow: () => true });
     expect(fromLinked.status).toBe(200);
-    expect(new URL(linked.calls[0]!.url).searchParams.get('repo')).toBe(did);
+    expect(new URL(linked.calls[0].url).searchParams.get('repo')).toBe(did);
     const typed = fakeDeps([[record(book())]]);
     expect((await bookhiveRequest(post({ handle: ' @Reader.Example.com ' }), { ...typed.deps, linked: undefined, allow: () => true })).status).toBe(200);
   });

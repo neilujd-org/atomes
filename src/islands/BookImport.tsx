@@ -3,7 +3,7 @@
 // Protocol Account or of one the reader types (src/lib/server/bookhive.ts),
 // asks the Catalog for their ISBNs in small batches, shows how many it found,
 // then sends the books to the source-neutral import (src/lib/server/book-import.ts).
-// Nothing is written to the AT Protocol Account. Titles come from outside:
+// The BookHive records never change. Titles come from outside:
 // Preact escapes them, and the Search link encodes them.
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../lib/i18n/i18n';
