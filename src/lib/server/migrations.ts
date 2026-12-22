@@ -393,9 +393,21 @@ const libraryV22: Step = (db) =>
     );
   `);
 
+// The link of an Admin to their Inventaire account (ATO-202): the session
+// cookie sealed with SESSION_ENCRYPTION_KEY, never the password.
+const libraryV23: Step = (db) =>
+  db.exec(`
+    create table inventaire_link (
+      account text primary key,
+      username text not null,
+      cookie text not null,
+      linked_at integer not null
+    );
+  `);
+
 // The day the warning mail before the delete of an inactive Account was sent
 // (inactive-accounts.ts, ATO-78): null with no warning, cleared by activity.
-const libraryV23: Step = (db) => db.exec('alter table account add column inactive_warning_day text');
+const libraryV24: Step = (db) => db.exec('alter table account add column inactive_warning_day text');
 
 export const librarySteps: readonly Step[] = [
   libraryV0,
@@ -422,5 +434,6 @@ export const librarySteps: readonly Step[] = [
   libraryV21,
   libraryV22,
   libraryV23,
+  libraryV24,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];

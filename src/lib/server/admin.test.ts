@@ -39,6 +39,8 @@ import { followCollection } from '../library/follow';
 import { newAndUpcomingOf } from './new-volumes-api';
 import { createWatchLog, type WatchLog } from '../catalog/watch';
 import { retiredSharedCollections } from '../sharing/retired';
+import { fakeAccount, fakeInventaire } from './inventaire.fake';
+import { createInventaireLinks } from './inventaire-link';
 
 const app = 'https://atomes.test';
 const alice: Did = 'did:plc:alice';
@@ -55,6 +57,9 @@ let codes: SignInCodes;
 let sharing: Sharing;
 // catalog.sqlite again, as the watch script opens it.
 let watchDb: DatabaseSync;
+// The fake Inventaire: no test calls the real one (ATO-202).
+let inventaire: ReturnType<typeof fakeInventaire>;
+let box: ReturnType<typeof secretBox>;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'atomes-admin-'));
@@ -78,6 +83,8 @@ beforeEach(() => {
   catalog = createCatalog({ file: join(dir, 'catalog.sqlite'), fetch: () => Promise.reject(new TypeError('offline')), host: 'catalog.test', accounts });
   watchDb = openFile(join(dir, 'catalog.sqlite'));
   repoOf = () => Promise.resolve(undefined);
+  inventaire = fakeInventaire();
+  box = secretBox(randomBytes(32));
   sharing = createSharing({
     db: openDatabase(file, librarySteps),
     access: { repoOf: (did) => repoOf(did) },
@@ -131,6 +138,7 @@ const deps = () => ({
   contact: 'ada@atomes.test',
   deletion: { accounts, library, sharing, publishing: { forget: () => Promise.resolve({ publishedLeft: false }) }, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined }, giftChecks: { forget: () => undefined }, photos: { forget: () => undefined } },
   watch: createWatchLog(watchDb),
+  inventaire: { fetch: inventaire.fetch, links: createInventaireLinks(db, box) },
 });
 
 function request(cookie: string | undefined, method: string, path: string, body?: unknown): Request {
@@ -151,6 +159,13 @@ describe('the gate', () => {
     ['POST', '/api/admin/reports/approve'],
     ['POST', '/api/admin/reports/delete'],
     ['GET', '/api/admin/watch'],
+    ['GET', '/api/admin/corrections'],
+    ['POST', '/api/admin/inventaire/link'],
+    ['POST', '/api/admin/inventaire/unlink'],
+    ['POST', '/api/admin/corrections/preview'],
+    ['POST', '/api/admin/corrections/send'],
+    ['POST', '/api/admin/corrections/done'],
+    ['POST', '/api/admin/corrections/dismiss'],
   ] as const;
 
   test('a visitor with no session gets a 404 at every admin route, with no redirect', async () => {
@@ -1271,5 +1286,144 @@ describe('Access Requests', () => {
     expect(createAdminStore(db).log()[0]).toMatchObject({ action: 'request.decline', target: null });
     const again = await callOn(cookie, 'POST', '/api/admin/requests/decline', { id });
     expect([again.status, await again.json()]).toEqual([409, { error: 'NoRequest' }]);
+  });
+});
+
+// Series Corrections sent to Inventaire (ATO-202): the fake Inventaire, the real Catalog on recorded answers.
+describe('Series Corrections', () => {
+  const rappa1 = '9782820355751';
+  let books: Catalog;
+  const world = () => {
+    const title = books.stored(rappa1)!.series!.title;
+    return fakeInventaire([
+      { uri: 'inv:ed-rappa1', type: 'edition', labels: {}, claims: { 'wdt:P212': ['978-2-8203-5575-1'], 'wdt:P629': ['inv:work-rappa1'] } },
+      { uri: 'inv:work-rappa1', type: 'work', labels: { fr: 'Rappa' }, claims: { 'wdt:P1545': ['1'] } },
+      { uri: 'inv:serie-rappa', type: 'serie', labels: { fr: title }, claims: {} },
+    ]);
+  };
+  const withBooks = () => ({ ...deps(), catalog: books });
+  const callOn = (cookie: string | undefined, method: string, path: string, body?: unknown) => handleAdminRequest(request(cookie, method, path, body), withBooks());
+  const link = (cookie: string, password = fakeAccount.password) =>
+    callOn(cookie, 'POST', '/api/admin/inventaire/link', { username: fakeAccount.username, password });
+
+  beforeEach(async () => {
+    books = createCatalog({ file: ':memory:', fetch: recordedFetch().fetch, host: 'catalog.test', accounts });
+    expect(await books.lookup(rappa1)).toHaveProperty('found');
+    await books.correct(rappa1, { anchor: rappa1, volume: 7 }, accounts.ofDid(bob));
+    inventaire = world();
+  });
+  afterEach(() => books.close());
+
+  test('the list shows the Correction, never its author, and no request leaves for Inventaire', async () => {
+    const cookie = asAdmin(alice);
+    const calls: string[] = [];
+    const watched = inventaire.fetch;
+    inventaire.fetch = (url, init) => (calls.push(url), watched(url, init));
+
+    const body = await json(await callOn(cookie, 'GET', '/api/admin/corrections'));
+
+    expect(body).toMatchObject({ link: null, corrections: [{ isbn: rappa1, state: 'not-sent', after: { volume: 7 } }] });
+    expect(JSON.stringify(body)).not.toContain(accounts.ofDid(bob));
+    expect(calls).toEqual([]);
+  });
+
+  test('a link keeps the session, never the password, and logs no username', async () => {
+    const cookie = asAdmin(alice);
+
+    expect(await json(await link(cookie))).toEqual({ username: fakeAccount.username });
+
+    expect(await json(await callOn(cookie, 'GET', '/api/admin/corrections'))).toMatchObject({ link: { username: fakeAccount.username } });
+    const stored = JSON.stringify(db.prepare('select * from inventaire_link').all());
+    expect(stored).not.toContain(fakeAccount.password);
+    expect(stored).not.toContain('inventaire:session=');
+    expect(logLines()).toContainEqual({ admin: accounts.ofDid(alice), action: 'inventaire.link', target: null, detail: null });
+    expect(JSON.stringify(logLines())).not.toContain(fakeAccount.username);
+  });
+
+  test('a role revoked while Inventaire signs in keeps no session', async () => {
+    const cookie = asAdmin(alice);
+    const signIn = inventaire.fetch;
+    inventaire.fetch = async (url, init) => {
+      const answer = await signIn(url, init);
+      roles.revoke(accounts.ofDid(alice), null);
+      return answer;
+    };
+
+    expect((await link(cookie)).status).toBe(404);
+    expect(db.prepare('select * from inventaire_link').all()).toEqual([]);
+  });
+
+  test('a wrong login is refused, and the sixth try in 15 minutes waits', async () => {
+    const cookie = asAdmin(alice);
+    const answers = [];
+    for (let i = 0; i < 6; i++) {
+      const response = await link(cookie, 'wrong');
+      answers.push([response.status, await response.text()]);
+    }
+    expect(answers.slice(0, 5).every(([status]) => status === 422)).toBe(true);
+    expect(answers[5][0]).toBe(429);
+    expect(JSON.stringify(answers)).not.toContain('wrong');
+    expect((await link(cookie)).status).toBe(429);
+  });
+
+  test('preview, then send: Inventaire gets the stored Correction, not the body, and the Admin Log lists it', async () => {
+    const cookie = asAdmin(alice);
+    await link(cookie);
+    const preview = (await json(await callOn(cookie, 'POST', '/api/admin/corrections/preview', { isbn: rappa1, volume: 99 }))) as { token: string; plan: Body };
+    expect(preview.plan).toMatchObject({ kind: 'send', work: 'inv:work-rappa1', newSeries: { candidates: [{ uri: 'inv:serie-rappa' }] } });
+
+    const sent = await json(await callOn(cookie, 'POST', '/api/admin/corrections/send', { isbn: rappa1, token: preview.token, series: 'inv:serie-rappa', volume: 99 }));
+
+    expect(sent).toEqual({ sent: { uri: 'inv:work-rappa1' } });
+    expect(inventaire.entity('inv:work-rappa1')?.claims).toMatchObject({ 'wdt:P1545': ['7'], 'wdt:P179': ['inv:serie-rappa'] });
+    expect(logLines()).toContainEqual({ admin: accounts.ofDid(alice), action: 'correction.send', target: null, detail: `${rappa1} inv:work-rappa1` });
+    expect(await json(await callOn(cookie, 'GET', '/api/admin/corrections'))).toMatchObject({ corrections: [{ state: 'sent', send: { uri: 'inv:work-rappa1' } }] });
+  });
+
+  test('a send with an old preview is refused and writes nothing', async () => {
+    const cookie = asAdmin(alice);
+    await link(cookie);
+
+    const response = await callOn(cookie, 'POST', '/api/admin/corrections/send', { isbn: rappa1, token: 'old', series: 'create' });
+
+    expect([response.status, await response.json()]).toEqual([409, { error: 'Changed' }]);
+    expect(inventaire.writes).toEqual([]);
+  });
+
+  test("one Admin never sends with another Admin's link, nor unlinks it", async () => {
+    const first = asAdmin(alice);
+    const second = asAdmin(bob);
+    await link(first);
+    const { token } = (await json(await callOn(second, 'POST', '/api/admin/corrections/preview', { isbn: rappa1 }))) as { token: string };
+
+    const response = await callOn(second, 'POST', '/api/admin/corrections/send', { isbn: rappa1, token, series: 'create' });
+    await callOn(second, 'POST', '/api/admin/inventaire/unlink');
+
+    expect([response.status, await response.json()]).toEqual([409, { error: 'NoLink' }]);
+    expect(await json(await callOn(second, 'GET', '/api/admin/corrections'))).toMatchObject({ link: null });
+    expect(await json(await callOn(first, 'GET', '/api/admin/corrections'))).toMatchObject({ link: { username: fakeAccount.username } });
+  });
+
+  test('an ended Inventaire session fails the send, removes the link and logs the reason', async () => {
+    const cookie = asAdmin(alice);
+    await link(cookie);
+    inventaire.endSessions();
+    const { token } = (await json(await callOn(cookie, 'POST', '/api/admin/corrections/preview', { isbn: rappa1 }))) as { token: string };
+
+    const outcome = await json(await callOn(cookie, 'POST', '/api/admin/corrections/send', { isbn: rappa1, token, series: 'inv:serie-rappa' }));
+
+    expect(outcome).toEqual({ failed: { reason: 'session-ended', written: [] } });
+    expect(await json(await callOn(cookie, 'GET', '/api/admin/corrections'))).toMatchObject({ link: null, corrections: [{ state: 'failed' }] });
+    expect(logLines()).toContainEqual({ admin: accounts.ofDid(alice), action: 'correction.send-failed', target: null, detail: `${rappa1} session-ended` });
+  });
+
+  test('dismiss is logged; an ISBN with no Correction is refused', async () => {
+    const cookie = asAdmin(alice);
+
+    expect((await callOn(cookie, 'POST', '/api/admin/corrections/dismiss', { isbn: '9791042021030' })).status).toBe(409);
+    await callOn(cookie, 'POST', '/api/admin/corrections/dismiss', { isbn: rappa1 });
+
+    expect(await json(await callOn(cookie, 'GET', '/api/admin/corrections'))).toMatchObject({ corrections: [{ state: 'dismissed' }] });
+    expect(logLines()).toContainEqual({ admin: accounts.ofDid(alice), action: 'correction.dismiss', target: null, detail: rappa1 });
   });
 });
