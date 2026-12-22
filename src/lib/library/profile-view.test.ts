@@ -33,7 +33,7 @@ const library: Library = {
 };
 const partsOn = (...on: (keyof Parts)[]): Parts => ({ ...allPartsOff, ...Object.fromEntries(on.map((name) => [name, true])) });
 const view = (...on: (keyof Parts)[]) => profileView(library, partsOn(...on), editions, 'en', new Date('2026-12-01T12:00:00Z'));
-const onePiece56 = { title: 'One Piece', series: 'One Piece', volume: '56', volumeTitle: null, cover: null };
+const onePiece56 = { title: 'One Piece', series: 'One Piece', volume: '56', volumes: [56], volumeTitle: null, cover: null };
 // A Library of Copies only: each book is `[ISBN, title, Series, Volume number]`.
 const shelf = (...books: [string, string, string | null, number | null][]) => ({
   library: { ...library, readingStatuses: [], loans: [], copies: books.map(([each]) => ({ rkey: each, value: { isbn: each, works: [`work:${each}`], createdAt: at } })) },
@@ -87,6 +87,27 @@ describe('the Profile page content', () => {
 
   test('a Loan of a Copy the page does not show has no title', () => {
     expect(view('loans').loans).toMatchObject([{ title: undefined, cover: null }]);
+  });
+
+  test('an omnibus gives all its Volumes; a number typed on a Copy shows only with Owned books on (ATO-241)', () => {
+    const omnibus: Editions = new Map([[isbn, { ...edition, volumes: [1, 2, 3], volume: 1 }]]);
+    const typed: Library = {
+      ...library,
+      copies: [{ rkey: 'c1', value: { isbn, works: ['wd:Q1'], details: { title: 'Fanzine', volume: '2' }, createdAt: at } }],
+    };
+
+    expect(profileView(library, partsOn('owned'), omnibus, 'en', new Date()).owned?.[0].volumes).toEqual([1, 2, 3]);
+    expect(profileView(typed, partsOn('owned'), new Map(), 'en', new Date()).owned).toMatchObject([{ title: 'Fanzine', volume: '2', volumes: [] }]);
+    expect(profileView(typed, partsOn('statuses'), new Map(), 'en', new Date()).statuses).toMatchObject([{ title: `ISBN ${isbn}`, volume: null, volumes: [] }]);
+  });
+
+  test('Followed Series list no Dropped Series, as many as Statistics count (ATO-240)', () => {
+    const follow = { series: 'wd:S1', anchorIsbn: isbn, status: 'following' as const, updatedAt: at };
+    const records: Library = { ...library, follows: [{ rkey: 'wd:S1', value: follow }, { rkey: 'wd:S2', value: { ...follow, series: 'wd:S2', status: 'dropped' } }] };
+    const shown = profileView(records, partsOn('follows', 'statistics'), editions, 'en', new Date());
+
+    expect(shown.follows?.map(({ title }) => title)).toEqual(['One Piece']);
+    expect(shown.statistics?.followed).toBe(1);
   });
 
   test('a list goes by Series, then Volume number, then title', () => {

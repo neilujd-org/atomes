@@ -25,7 +25,10 @@ export function visibleLibrary(library: Library, parts: Parts): Library {
         })
       : [],
     follows: parts.follows
-      ? library.follows.map(({ rkey, value: { series, anchorIsbn, status, updatedAt } }) => ({ rkey, value: { series, anchorIsbn, status, updatedAt } }))
+      ? library.follows
+          // A Dropped Series is no Followed Series: its record only stops the app from following it again.
+          .filter(({ value }) => value.status === 'following')
+          .map(({ rkey, value: { series, anchorIsbn, status, updatedAt } }) => ({ rkey, value: { series, anchorIsbn, status, updatedAt } }))
       : [],
     loans: parts.loans
       ? library.loans.map(({ rkey, value: { copy, lentAt, returnedAt, createdAt } }) => ({ rkey, value: { copy, borrower: '', lentAt, returnedAt, createdAt } }))

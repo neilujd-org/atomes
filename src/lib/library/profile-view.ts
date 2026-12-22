@@ -19,6 +19,8 @@ export interface ProfileBook {
   title: string | undefined;
   series: string | null;
   volume: string | null;
+  // Every Volume of the Edition itself: an omnibus has several. Empty when only a Copy gives the number.
+  volumes: number[];
   volumeTitle: string | null;
   cover: string | null;
 }
@@ -39,7 +41,7 @@ export interface ProfileView {
   statistics?: { read: number; added: number; ownedCopies: number; reading: number; lentNow: number; followed: number };
 }
 
-const unnamed: ProfileBook = { title: undefined, series: null, volume: null, volumeTitle: null, cover: null };
+const unnamed: ProfileBook = { title: undefined, series: null, volume: null, volumes: [], volumeTitle: null, cover: null };
 
 export function profileView(everything: Library, parts: Parts, editions: Editions, language: Language, today: Date): ProfileView {
   const library = visibleLibrary(everything, parts);
@@ -48,11 +50,11 @@ export function profileView(everything: Library, parts: Parts, editions: Edition
   const ofIsbn = (isbn: string): ProfileBook => {
     const edition = editions.get(isbn);
     if (!edition) return { ...unnamed, title: isbn };
-    return { title: edition.title, series: edition.series?.title ?? null, volume: edition.volume === null ? null : String(edition.volume), volumeTitle: edition.volumeTitle, cover: coverUrl(edition) };
+    return { title: edition.title, series: edition.series?.title ?? null, volume: edition.volume === null ? null : String(edition.volume), volumes: edition.volumes, volumeTitle: edition.volumeTitle, cover: coverUrl(edition) };
   };
   const ofWork = (work: string | undefined, isbn: string): ProfileBook => {
     const book = work === undefined ? undefined : books.get(work);
-    return book ? { title: book.title, series: book.series, volume: book.volume, volumeTitle: book.volumeTitle, cover: book.cover } : ofIsbn(isbn);
+    return book ? { title: book.title, series: book.series, volume: book.volume, volumes: editions.get(isbn)?.volumes ?? [], volumeTitle: book.volumeTitle, cover: book.cover } : ofIsbn(isbn);
   };
   const compare = compareText(language);
   const inOrder = <Book extends ProfileBook>(list: Book[]) =>

@@ -109,7 +109,7 @@ interface Tile {
 const pageSize = 24;
 const tile = (book: ProfileBook, lines: (string | undefined | false)[] = [], earlier: string[] = []): Tile => {
   const title = book.title ?? t('profile.unnamed-book');
-  const volume = book.volume ? t('book.volume', book.volume) : '';
+  const volume = book.volumes.length > 0 ? t('book.volumes', book.volumes) : book.volume ? t('book.volume', book.volume) : '';
   return {
     cover: book.cover,
     series: book.series,
