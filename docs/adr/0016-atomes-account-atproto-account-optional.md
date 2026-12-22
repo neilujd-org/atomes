@@ -72,7 +72,7 @@ ADR 0025 adds a third way to an Account, when an instance sets `ACCESS_REQUESTS=
 
 ## Amendment 2026-12-22: the delete of an inactive Account (ATO-78)
 
-The instance stores an email address, so it must not keep an Account for ever. The 2 years and the warning come from the CNIL advice as read in search extracts; the owner confirms the source before the merge.
+The instance stores an email address, so it must not keep an Account for ever. The 2 years and the warning follow the CNIL advice on inactive accounts.
 
 - **The rule**: an Account with no activity for 2 years is deleted with the same full delete as "Delete my account". The 2 years count from its last active day (ADR 0020), else from its sign-up day: a browser session lasts 180 days, so the last sign-in would be too old for a person who uses the app.
 - **The warning**: an Account with an email address gets one mail, in English and French (no Account language is stored), 30 days before the delete. The delete comes at 2 years and at least 30 days after the day the mail server took the mail; a failed mail deletes nothing and is tried again the next run. Any activity after the mail keeps the Account and ends the warning.
