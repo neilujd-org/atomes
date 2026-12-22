@@ -404,6 +404,7 @@ Ce que cette instance garde : ${privacy}`,
   'import.kind.readingStatus': 'Statut de lecture',
   'import.kind.follow': 'Série suivie',
   'import.kind.toBuy': 'À acheter',
+  'import.kind.goal': 'Objectif de lecture',
   'import.kind.hidden': 'Masqué',
   'import.kind.profile': 'Profil',
   'import.kind.other': 'Autre',
@@ -950,6 +951,22 @@ Ce que cette instance garde : ${privacy}`,
     return `${named} ${many ? 'n’ont' : 'n’a'} pas de date. ${many ? 'Ils comptent' : 'Il compte'} dans les totaux, pas par mois.`;
   },
   'stats.add-dates': 'Ajouter des dates',
+  'stats.goal.set': 'Fixer un objectif de lecture',
+  'stats.goal.title': (books: number) => `Objectif : ${number(books)} ${books > 1 ? 'livres' : 'livre'}`,
+  'stats.goal.change': 'Modifier',
+  'stats.goal.books-in': (year: string) => `Livres à lire en ${year}`,
+  'stats.goal.problem': (most: number) => `Saisissez un nombre entier de 1 à ${number(most)}.`,
+  'stats.goal.save': 'Enregistrer',
+  'stats.goal.cancel': 'Annuler',
+  'stats.goal.clear': 'Supprimer l’objectif',
+  'stats.goal.line': (read: number, books: number, reached: boolean, ahead: number | null) => {
+    const count = `${number(read)} sur ${number(books)}`;
+    if (reached) return `Objectif atteint : ${count}`;
+    if (ahead === null) return count;
+    if (ahead === 0) return `${count}, dans les temps`;
+    const gap = Math.abs(ahead);
+    return `${count}, ${number(gap)} ${gap > 1 ? 'livres' : 'livre'} ${ahead > 0 ? 'd’avance' : 'de retard'}`;
+  },
   'stats.empty':
     'Aucun livre lu n’a encore de jour de fin : aucune lecture ne s’affiche par mois. Marquez un livre comme lu sur sa page et Atomes garde le jour ; pour un livre lu avant, tapez-y le jour où vous l’avez fini.',
 
@@ -958,6 +975,7 @@ Ce que cette instance garde : ${privacy}`,
   'picture.read': (count: number) => (count > 1 ? 'lus' : 'lu'),
   'picture.added': (count: number) => `${count > 1 ? 'ajoutés' : 'ajouté'} à ma bibliothèque`,
   'picture.followed': (count: number) => (count > 1 ? 'Séries suivies' : 'Série suivie'),
+  'picture.goal': (read: number, books: number, reached: boolean) => `${reached ? 'Objectif atteint' : 'Objectif'} : ${number(read)} sur ${number(books)}`,
   'picture.made-with': 'Fait avec Atomes',
   'picture.filters': (filters: string[]) => filters.join(' · '),
   'picture.alt': (read: number, year: string | undefined, added: number, followed: number, names: string[], filters: string[]) =>

@@ -43,6 +43,12 @@ describe('the records a visitor may see', () => {
     expect('earlierReads' in visibleLibrary(library, on('statuses')).readingStatuses[0].value).toBe(false);
   });
 
+  test('a Dropped Series does not show (ATO-240)', () => {
+    const dropped = { rkey: 'f2', value: { ...library.follows[0].value, series: 'wd:S2', status: 'dropped' as const } };
+
+    expect(visibleLibrary({ ...library, follows: [...library.follows, dropped] }, on('follows')).follows.map(({ rkey }) => rkey)).toEqual(['f1']);
+  });
+
   test('a Follow keeps no private mark', () => {
     expect(JSON.stringify(visibleLibrary(library, on('follows')))).not.toContain('dismissed');
     expect(JSON.stringify(visibleLibrary(library, on('follows')))).not.toContain('otherEditions');

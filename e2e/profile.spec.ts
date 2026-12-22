@@ -37,7 +37,7 @@ test('A shares a Profile with Owned books and Statistics, and B finds it by name
   await expect(page).toHaveURL(/\/profile\//);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Owned books' }).getByRole('listitem')).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Owned books' }).getByRole('listitem')).toContainText('One Piece');
+  await expect(page.getByRole('region', { name: 'Owned books' }).getByRole('listitem')).toContainText('One Piece · Volume 56');
   await expect(page.locator('[data-stat="owned"]')).toHaveText('1');
   // Parts left off do not show.
   await expect(page.getByRole('region', { name: 'Loans' })).toHaveCount(0);
