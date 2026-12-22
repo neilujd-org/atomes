@@ -27,7 +27,7 @@ ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target read
 ## Opt-in and opt-out
 
 - Settings, group "Your data". A reader whose AT Protocol Account is on a PDS with Spaces sees "Copy to my Space". A reader with no linked AT Protocol Account sees one line: "Link an AT Protocol Account to also keep your Library in your own Space." A reader whose PDS has no Spaces sees nothing.
-- The sign-in scope does not change. The `space:app.atomes.library` permission is asked only after the button, with a new AT Protocol sign-in.
+- The sign-in scope does not change. The `space:app.atomes.library` permission is asked only after the button, with a new AT Protocol sign-in. Since ATO-76 (ADR 0013, amendment 2026-12-22) a sign-in asks for `atproto` only, plus write access while the Account publishes: a new sign-in replaces the scopes of the one before, so the Space sign-in, and each sign-in after it, must ask again for every permission the server still uses.
 - Before that sign-in, a sheet gives 3 facts: the Library is copied to the reader's Space on <host>; <host> can read it; Atomes keeps its copy for alerts, Gift Check and the Profile.
 - The copy runs on the server in the background (`applyWrites` in batches, within the host rate limits), and it continues after a restart. Settings shows its progress. Writes made during the copy reach the Space after it. The reader can close the app.
 - "Stop using my Space": the server stops sending. The records stay in the Space, because it is the reader's own PDS. The sheet offers "Also delete my Space data" (`deleteSpace`).

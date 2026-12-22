@@ -51,3 +51,14 @@ ADR 0020 adds an admin panel at `/admin`, when milestone "M13 · Admin panel" is
 - **The service worker keeps no admin page and no admin answer**, and admin answers are `no-store`.
 
 The cookie, the CSRF check and the security headers are unchanged.
+
+## Amendment 2026-12-22: write access only for readers who publish (ATO-76)
+
+The "Scopes" point above asks every sign-in for write access. Since ADR 0022 a reader writes on their PDS only to publish a Public Profile, so most readers gave a permission they never use. Decision of the owner, 2026-12-22:
+
+- **An AT Protocol sign-in, and the first link from Settings, ask for `atproto` only**: the identity, no write access.
+- **Write access** (the `repo?collection=…` scope of `oauthScope`, now six collections) is asked when the reader confirms "Also publish on my AT Protocol Account" with a session that cannot write: the server sends them to their PDS (`POST /oauth/link` with no handle), and the switch turns on when they come back with it.
+- **A sign-in still asks for write access when the server still writes for the Account**: it publishes (a `pds_publish` row, also while its deletes wait), or deletes left by sharing by category wait (`sharing_pending`). The library keeps one OAuth session per DID and a new sign-in replaces it with only its own scopes, so without this rule the published Profile would stop updating.
+- **The server chooses the scope from its own state**, never from the request. It checks the scope the PDS granted (`getTokenInfo`), never the one it asked for.
+- **The client metadata keeps the write scope**: a request may only ask for scopes the metadata declares.
+- Sessions signed in before keep their scopes until their next sign-in: no migration.
