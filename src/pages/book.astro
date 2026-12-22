@@ -4,6 +4,7 @@
 // `&isbn=`, a Work not in the Library shows from that Catalog Edition (New Volumes).
 import Icon from '../components/Icon.astro';
 import BookLabels from '../islands/BookLabels';
+import BookNote from '../islands/BookNote';
 import Hidden from '../islands/Hidden';
 import AppShell from '../layouts/AppShell.astro';
 import '../styles/correction.css';
@@ -156,6 +157,12 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
             </div>
             <button class="button button-quiet" type="button" data-rating-remove hidden>{t('book.rating-remove')}</button>
           </fieldset>
+        </section>
+
+        <!-- The Private Note of this Work (src/islands/BookNote.tsx). -->
+        <section class="group card" aria-labelledby="note-title">
+          <h2 class="small-heading" id="note-title">{t('note.title')}</h2>
+          <BookNote client:only="preact" />
         </section>
 
         <!-- Labels of this Work (src/islands/BookLabels.tsx). -->
@@ -316,6 +323,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   import { followOnRead } from '../lib/library/onboarding';
   import { catalogWorkOf, planMove, saveMove } from '../lib/library/move-typed';
   import { listLabels } from '../lib/library/label';
+  import { listNotes } from '../lib/library/note';
   import { moveHiddenMark } from '../islands/Hidden';
   import { removeCopy, type Removed } from '../lib/library/remove-copy';
   import { loadPhotos, maxPhotos, removePhoto, uploadPhoto } from '../lib/library/cover-photo';
@@ -951,12 +959,12 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
           toast(t('book.move-needs-network'), { error: true });
           return undefined;
         }
-        const labels = await listLabels(space);
-        if (labels.stale) {
+        const [labels, notes] = await Promise.all([listLabels(space), listNotes(space)]);
+        if (labels.stale || notes.stale) {
           toast(t('book.move-needs-network'), { error: true });
           return undefined;
         }
-        return saveMove(space, work, planMove(work, target, library, labels.records));
+        return saveMove(space, work, planMove(work, target, library, labels.records, notes.records));
       },
       useCatalog,
     );
@@ -1681,6 +1689,45 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
   .labels-edit-row + .labels-edit-row {
     border-top: var(--hairline) solid var(--line-card);
+  }
+
+  /* The Private Note (src/islands/BookNote.tsx): the text as the reader typed it, line breaks kept. */
+  .note {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .note-text {
+    font-size: var(--type-body);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .note-field {
+    width: 100%;
+    height: auto;
+    min-height: calc(var(--row) * 4);
+    padding-block: var(--space-8);
+    resize: vertical;
+    font: inherit;
+  }
+
+  .note-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+  }
+
+  .note-hint {
+    color: var(--text-quiet);
+    font-size: var(--type-small);
+  }
+
+  .note-hint[data-error] {
+    color: var(--ink);
+    font-weight: 600;
   }
 
   /* It names the Label: a long name with no space wraps, as in the chips. */

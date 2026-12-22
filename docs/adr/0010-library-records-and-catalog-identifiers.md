@@ -1,6 +1,6 @@
 # Library records: five record types, Catalog identifiers and record keys
 
-Status: accepted. Amended by ADR 0017 (2026-11-14), ADR 0019 (2026-11-18), ADR 0021 (2026-11-23) and the Reading Goal (2026-12-22).
+Status: accepted. Amended by ADR 0017 (2026-11-14), ADR 0019 (2026-11-18), ADR 0021 (2026-11-23), the Reading Goal (2026-12-22) and Private Notes (2026-12-22).
 
 The Library is stored as five record types, published as lexicons in `lexicons/app/atomes/` and listed in the Library Space (`app.atomes.library`). They follow ADR 0004 (own namespace, Editions by ISBN, Series by Catalog identifier) and ADR 0008 (an indexer can read them later without migration): records hold only ISBNs, Catalog identifiers and what the reader said, never data copied from the Catalog and never anything the app can compute.
 
@@ -13,6 +13,7 @@ The Library is stored as five record types, published as lexicons in `lexicons/a
 | `app.atomes.label` | Label | TID | Name, the Works that carry it |
 | `app.atomes.loan` | Loan (added by the 2026-11-09 amendment) | TID | Copy record key, borrower, lent date, return date once back |
 | `app.atomes.goal` | Reading Goal of a year (added by the 2026-12-22 amendment) | The year (`2026`) | Year, number of books |
+| `app.atomes.note` | Private Note of a Work (added by the 2026-12-22 (5) amendment) | Work identifier | Work, an ISBN of the Work, text |
 
 Each record type also has a `createdAt` or `updatedAt` datetime.
 
@@ -308,3 +309,14 @@ Inventaire and Open Library have no cover for many recent French books. The BnF 
 - **Kept in `catalog.sqlite`** (table `bnf_cover`): the day of the check and, for a found cover, the picture shrunk on the server to WebP 400 px wide (about 40 KB). A 404 or 500 means no cover now: the Edition keeps its place holder until the next check, 30 days later. A found cover is never asked again, and a fault never removes it.
 - **The browser never asks the BnF.** The cover path of the Atomes server serves the kept picture only; a request never makes the server ask the BnF.
 - **Credit:** the Book page shows "Cover: BnF, <day>" for a BnF cover. The Legal notice names the BnF as a source of covers.
+
+## Amendment 2026-12-22 (5): Private Notes (ATO-238)
+
+The reader writes a plain text about a Work, "My note" on the Book page, that only they read. Decisions of the owner, 2026-12-22:
+
+- **A new record type, `app.atomes.note`**, keyed by the Work, as the Reading Status is: one note per Work, so two devices write one record. It holds `work` (the same identifier as its key), `isbn` (an Edition of the Work, so the note can follow the Work when the Catalog drops it), `text`, `createdAt` and `updatedAt`. A record whose key is not its Work is no note. The text is not in the Reading Status: a Work with no Copy and no Reading Status can have a note.
+- **Private notes only.** No public review; `community.lexicon.media.book.review` is not used.
+- **A Library record, never Shared**, like the Reading Goal: never written to the PDS and never in `publishedCollections` (a test fails if it is), so no new OAuth scope. No Profile, Gift Check or share picture reads it. Saved on the device first, synced through the server, which checks it against its lexicon for the signed-in Account only; in the export and the delete of ADR 0012. An import of an Atomes export keeps the newer note, by `updatedAt` (ADR 0022).
+- **Limits:** plain text with line breaks, at most 10,000 characters, counted as graphemes (`maxGraphemes` in the lexicon; `maxLength` of 400,000 UTF-8 bytes only stops a huge record). The app and the server count the same way. The app saves the text with no spaces around it; an empty text deletes the record. The app shows it as text, never as HTML. No formatting and no spoiler mark.
+- **Two notes of one Work join.** When a note moves to a Work that has one (the repair of shared Works, amendment 2026-11-21; the move of a typed book, amendment (3)), the text there comes first, then an empty line, then the moving text, with the newer `updatedAt`. A text already at the end is not added again, so a move that stopped before its delete does not add it twice. When the two together are over 10,000 characters, nothing joins: the moving note stays under its old key, in the export, and the repair lists its record key (never its text) in its log.
+- The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).

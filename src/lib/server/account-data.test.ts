@@ -42,6 +42,7 @@ const collections = [
   'app.atomes.goal',
   'app.atomes.label',
   'app.atomes.loan',
+  'app.atomes.note',
   'app.atomes.readingStatus',
   'app.atomes.toBuy',
 ];

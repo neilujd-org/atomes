@@ -80,6 +80,7 @@ describe('the Library API', () => {
     ['app.atomes.goal', { year: 2026, books: 24, createdAt, updatedAt: createdAt }],
     ['app.atomes.label', { name: 'Manga', works: ['wd:Q673'], createdAt }],
     ['app.atomes.loan', { copy: '3m6n2vlwqkc2a', borrower: 'Sam', lentAt: createdAt, createdAt }],
+    ['app.atomes.note', { work: 'wd:Q673', isbn: '9782723478991', text: 'Line one\n<script>x</script>', createdAt, updatedAt: createdAt }],
     ['app.atomes.readingStatus', { work: 'wd:Q673', isbn: '9782723478991', status: 'read', finishedAt: createdAt, updatedAt: createdAt }],
     ['app.atomes.toBuy', { isbn: '9791043306471', createdAt }],
   ])('accepts a valid %s record and stores it as sent', async (type, fields) => {
@@ -109,6 +110,17 @@ describe('the Library API', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: 'InvalidRecord' });
     expect(store.list(owner, 'app.atomes.label')).toEqual([]);
+  });
+
+  // ATO-238: the limit of a Private Note is checked on the server too.
+  test('refuses a Private Note over 10,000 characters, or with no text', async () => {
+    const note = (text: string) => ({ $type: 'app.atomes.note', work: 'wd:Q673', isbn: '9782723478991', text, createdAt, updatedAt: createdAt });
+
+    expect((await call(owner, 'PUT', 'app.atomes.note/wd:Q673', note('x'.repeat(10_001)))).status).toBe(400);
+    expect((await call(owner, 'PUT', 'app.atomes.note/wd:Q673', note(''))).status).toBe(400);
+    expect((await call(owner, 'PUT', 'app.atomes.note/wd:Q673', { ...note('x'), text: 42 })).status).toBe(400);
+    expect(store.list(owner, 'app.atomes.note')).toEqual([]);
+    expect((await call(owner, 'PUT', 'app.atomes.note/wd:Q673', note('x'.repeat(10_000)))).status).toBe(200);
   });
 
   test.each([
