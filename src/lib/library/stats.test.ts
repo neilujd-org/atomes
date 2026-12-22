@@ -10,7 +10,7 @@ import type { Library } from './model';
 import type { ReadingStatus, Status } from './reading-status';
 import type { Saved } from './records';
 import { allBooks, browse, libraryBooks } from './browse';
-import { periodYear, statistics, type StatsInput } from './stats';
+import { goalProgress, periodYear, statistics, type StatsInput } from './stats';
 
 // 18 November 2026 on the reader's device.
 const today = new Date(2026, 10, 18, 9, 30);
@@ -589,5 +589,74 @@ describe('Series followed (the share picture)', () => {
 
     expect(stats({ follows }).followed).toBe(2);
     expect(stats({ follows }, [], { query: { period: 2019, label: 'lbnone', ownedOnly: true } }).followed).toBe(2);
+  });
+});
+
+describe('Reading Goal (ATO-200)', () => {
+  // 18 November is day 322 of 365: a goal of 365 books is due 322 by today.
+  test('the plan line is the whole books due by today: on it, one ahead, one behind', () => {
+    expect(goalProgress(365, 322, 2026, today)).toEqual({ books: 365, read: 322, reached: false, ahead: 0 });
+    expect(goalProgress(365, 323, 2026, today).ahead).toBe(1);
+    expect(goalProgress(365, 321, 2026, today).ahead).toBe(-1);
+  });
+
+  test('the books due are rounded down, so a fraction never puts the reader behind', () => {
+    // 24 × 322 ÷ 365 = 21.2: 21 books are due.
+    expect(goalProgress(24, 21, 2026, today).ahead).toBe(0);
+    expect(goalProgress(24, 22, 2026, today).ahead).toBe(1);
+    expect(goalProgress(24, 20, 2026, today).ahead).toBe(-1);
+  });
+
+  test('on 1 January nothing is due; on 31 December the whole goal is', () => {
+    expect(goalProgress(24, 0, 2027, new Date(2027, 0, 1, 8)).ahead).toBe(0);
+    expect(goalProgress(24, 23, 2026, new Date(2026, 11, 31, 23)).ahead).toBe(-1);
+  });
+
+  test('a leap year has 366 days', () => {
+    // 29 February is day 60 of 366; 1 March is day 60 of 365.
+    expect(goalProgress(366, 60, 2028, new Date(2028, 1, 29, 12)).ahead).toBe(0);
+    expect(goalProgress(365, 60, 2026, new Date(2026, 2, 1, 12)).ahead).toBe(0);
+    expect(goalProgress(366, 365, 2028, new Date(2028, 11, 31, 12)).ahead).toBe(-1);
+  });
+
+  test('a goal reached has no plan line, read past it included', () => {
+    expect(goalProgress(24, 24, 2026, today)).toEqual({ books: 24, read: 24, reached: true, ahead: null });
+    expect(goalProgress(24, 30, 2026, today)).toMatchObject({ reached: true, ahead: null });
+  });
+
+  test('a past year has no plan line: reached, or the count of the goal', () => {
+    expect(goalProgress(24, 12, 2025, today)).toEqual({ books: 24, read: 12, reached: false, ahead: null });
+    expect(goalProgress(12, 12, 2025, today).reached).toBe(true);
+  });
+
+  const dune = edition('Dune');
+  const horde = edition('La Horde du Contrevent');
+  const fondation = edition('Fondation');
+  const books = [dune, horde, fondation];
+  const reads = { readingStatuses: [read(dune, '2026-03-02'), read(horde, '2026-11-17'), read(fondation)], copies: [copy([dune])] };
+
+  test('the goal counts the reads with a finish day in its year, the lead number of the year', () => {
+    const found = stats(reads, books, { goal: 24 });
+
+    expect(found.goal).toMatchObject({ books: 24, read: 2 });
+    expect(found.goal?.read).toBe(found.read);
+  });
+
+  test('a Label and "owned only" change the count, not the goal', () => {
+    const labels = [label('lb1', 'Sci-fi', [dune])];
+
+    expect(stats(reads, books, { goal: 24, labels, query: { period: 2026, label: 'lb1', ownedOnly: false } }).goal).toMatchObject({ books: 24, read: 1 });
+    expect(stats(reads, books, { goal: 24, query: { period: 2026, label: null, ownedOnly: true } }).goal).toMatchObject({ books: 24, read: 1 });
+  });
+
+  test('a book read again in the year counts again against the goal (ATO-235)', () => {
+    const again = status(dune, 'read', { finishedAt: day('2026-11-02'), earlierReads: [{ finishedAt: day('2026-02-01') }, { finishedAt: day('2025-06-01') }] });
+
+    expect(stats({ readingStatuses: [again] }, [dune], { goal: 24 }).goal).toMatchObject({ books: 24, read: 2 });
+  });
+
+  test('All time shows no goal, nor does a year with none', () => {
+    expect(stats(reads, books, { goal: 24, query: { period: 'all', label: null, ownedOnly: false } }).goal).toBeNull();
+    expect(stats(reads, books).goal).toBeNull();
   });
 });

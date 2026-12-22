@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Edition } from '../lib/catalog/catalog';
 import { reportNetwork, reportWaiting } from '../lib/connection';
 import { loadPhotos } from '../lib/library/cover-photo';
+import { listGoals, type Goal } from '../lib/library/goal';
 import { listLabels, type Label } from '../lib/library/label';
 import { loadLibrary, waitingCount } from '../lib/library/library';
 import type { Library } from '../lib/library/model';
@@ -30,6 +31,8 @@ export interface Listed {
   library: Library;
   // Empty unless the screen asks for Labels.
   labels: Saved<Label>[];
+  // The Reading Goals; empty unless the screen asks for them (Statistics).
+  goals: Saved<Goal>[];
 }
 
 export interface LibraryListing {
@@ -48,7 +51,7 @@ export interface LibraryListing {
 
 export function useLibraryListing(
   sources: ListingSources,
-  { labels = false, waitForCatalog = true }: { labels?: boolean; waitForCatalog?: boolean } = {},
+  { labels = false, goals = false, waitForCatalog = true }: { labels?: boolean; goals?: boolean; waitForCatalog?: boolean } = {},
 ): LibraryListing {
   const [read, setRead] = useState<Listed>();
   const [catalogReady, setCatalogReady] = useState(false);
@@ -74,15 +77,24 @@ export function useLibraryListing(
       space.current = own;
       // `from` reads the store, or with `own.onDevice()` only the copy on this device.
       const read = async (from: Space, onDevice: boolean) => {
+        const none = { records: [], stale: false };
         // The Cover Photos come from the server: not in the first read from this device.
-        const [records, listed, photos] = await Promise.all([
+        const [records, listed, goalsListed, photos] = await Promise.all([
           loadLibrary(from),
-          labels ? listLabels(from) : { records: [], stale: false },
+          labels ? listLabels(from) : none,
+          goals ? listGoals(from) : none,
           onDevice ? undefined : loadPhotos(),
         ]);
         records.library.photos = photos;
         if (waitForCatalog) await askCatalog(records.library);
-        return { library: records.library, labels: listed.records, stale: records.stale || listed.stale, onDevice, waiting: await waitingCount(own) };
+        return {
+          library: records.library,
+          labels: listed.records,
+          goals: goalsListed.records,
+          stale: records.stale || listed.stale || goalsListed.stale,
+          onDevice,
+          waiting: await waitingCount(own),
+        };
       };
       // What the screen shows, to draw it again only when the store's answer differs.
       let drawn: string | undefined;
@@ -95,10 +107,10 @@ export function useLibraryListing(
           reportWaiting(fresh.waiting);
           loaded.current = true;
           setMessage(undefined);
-          const next = JSON.stringify([fresh.library, fresh.labels, [...(fresh.library.photos ?? [])]]);
+          const next = JSON.stringify([fresh.library, fresh.labels, fresh.goals, [...(fresh.library.photos ?? [])]]);
           if (next === drawn) return;
           drawn = next;
-          setRead({ library: fresh.library, labels: fresh.labels });
+          setRead({ library: fresh.library, labels: fresh.labels, goals: fresh.goals });
           if (waitForCatalog) setCatalogReady(true);
           else
             void askCatalog(fresh.library)
@@ -128,7 +140,7 @@ export function useLibraryListing(
     }
 
     start().catch(fail);
-  }, [sources, labels, waitForCatalog]);
+  }, [sources, labels, goals, waitForCatalog]);
 
   const refresh = async (moved: Edition[] = []) => {
     for (const edition of moved) editions.current.set(edition.isbn, edition);

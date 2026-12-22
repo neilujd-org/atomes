@@ -89,7 +89,7 @@ export function pictureAlt(input: PictureChoice): string {
     numbers.followed,
     seriesShown(input).map(({ name }) => name),
     filterNames(input),
-  );
+  ) + (numbers.goal ? ` ${translator(language)('picture.goal', numbers.goal.read, numbers.goal.books, numbers.goal.reached)}.` : '');
 }
 
 const pad = 18;
@@ -193,8 +193,20 @@ export function pictureSteps(input: PictureInput): Step[] {
   text(pad, top + 14 * 0.9, t('picture.read', numbers.read), style(14, 600), ink);
   top += 14 * 1.25;
 
+  // The Reading Goal of the year (ATO-200): its line, then a bar on a track that stops at full.
+  const { goal } = numbers;
+  if (goal) {
+    top += 4;
+    text(pad, top + 9 * 0.8, t('picture.goal', goal.read, goal.books, goal.reached), style(9, 500), heading);
+    top += 9 * 1.25 + 2;
+    rect(pad, top, wide, 3, withAlpha(ink, pictureAlpha.shadeFaint), [1.5, 1.5, 1.5, 1.5]);
+    rect(pad, top, wide * Math.min(goal.read / goal.books, 1), 3, pictureColours.accent, [1.5, 1.5, 1.5, 1.5]);
+    top += 3;
+  }
+
   // Two tiles: Added and Series followed. A label takes two lines when it must.
-  top += 16;
+  // A Square with a goal is full: less room above the tiles.
+  top += goal && !story ? 8 : 16;
   const tile = (wide - 6) / 2;
   // The room of a tile's text, inside its padding.
   const inside = tile - tilePad * 2;

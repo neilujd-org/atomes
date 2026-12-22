@@ -410,6 +410,7 @@ What this instance keeps: ${privacy}`,
   'import.kind.readingStatus': 'Reading Status',
   'import.kind.follow': 'Followed Series',
   'import.kind.toBuy': 'To Buy',
+  'import.kind.goal': 'Reading Goal',
   'import.kind.hidden': 'Hidden',
   'import.kind.profile': 'Profile',
   'import.kind.other': 'Other',
@@ -980,6 +981,22 @@ What this instance keeps: ${privacy}`,
     return `${named} ${both || reads + copies > 1 ? 'have' : 'has'} no date. ${both || reads + copies > 1 ? 'They count' : 'It counts'} in the totals, not by month.`;
   },
   'stats.add-dates': 'Add dates',
+  'stats.goal.set': 'Set a Reading Goal',
+  'stats.goal.title': (books: number) => `Goal: ${number(books)} ${books === 1 ? 'book' : 'books'}`,
+  'stats.goal.change': 'Change',
+  'stats.goal.books-in': (year: string) => `Books to read in ${year}`,
+  'stats.goal.problem': (most: number) => `Type a whole number from 1 to ${number(most)}.`,
+  'stats.goal.save': 'Save',
+  'stats.goal.cancel': 'Cancel',
+  'stats.goal.clear': 'Clear the goal',
+  // `ahead`: books ahead of the plan line (behind below zero); null in a past year.
+  'stats.goal.line': (read: number, books: number, reached: boolean, ahead: number | null) => {
+    const count = `${number(read)} of ${number(books)}`;
+    if (reached) return `Goal reached: ${count}`;
+    if (ahead === null) return count;
+    if (ahead === 0) return `${count}, on plan`;
+    return `${count}, ${number(Math.abs(ahead))} ${ahead > 0 ? 'ahead of' : 'behind'} plan`;
+  },
   'stats.empty':
     'No book read has a finish day yet, so no read shows by month. Mark a book read on its Book page and Atomes keeps the day; for a book you read before, type the day you finished it there.',
 
@@ -993,6 +1010,7 @@ What this instance keeps: ${privacy}`,
   'picture.added': (_count: number) => 'added to my Library',
   'picture.followed': (_count: number) => 'Series followed',
   /* eslint-enable @typescript-eslint/no-unused-vars */
+  'picture.goal': (read: number, books: number, reached: boolean) => `${reached ? 'Goal reached' : 'Goal'}: ${number(read)} of ${number(books)}`,
   'picture.made-with': 'Made with Atomes',
   // The filters on, under the period: the name of the Label, "Owned only".
   'picture.filters': (filters: string[]) => filters.join(' · '),
