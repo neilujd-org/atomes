@@ -17,6 +17,7 @@ const t = translator(requestLanguage(Astro.request));
 const choices = [
   { value: 'unread', label: t('status.unread') },
   { value: 'reading', label: t('status.reading') },
+  { value: 'paused', label: t('status.paused') },
   { value: 'read', label: t('status.read') },
   { value: 'abandoned', label: t('status.abandoned') },
 ];

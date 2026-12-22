@@ -381,6 +381,7 @@ describe('Follow, switch Edition Line, drop', () => {
 
     expect(suggestsDrop(lineA[2], 'abandoned', followed)).toBe(true);
     expect(suggestsDrop(lineA[2], 'read', followed)).toBe(false);
+    expect(suggestsDrop(lineA[2], 'paused', followed)).toBe(false);
     expect(suggestsDrop(lineA[2], 'abandoned', dropped)).toBe(false);
     expect(suggestsDrop(lineA[2], 'abandoned', library())).toBe(false);
     expect(suggestsDrop(undefined, 'abandoned', followed)).toBe(false);

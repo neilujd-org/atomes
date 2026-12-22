@@ -10,7 +10,7 @@ import { dayOf, storedDay } from './day.ts';
 import type { Follow } from './follow';
 import type { Loan } from './loan';
 import type { ReadingStatus } from './reading-status';
-import { statuses, type Status } from './statuses.ts';
+import { knownStatus, type Status } from './statuses.ts';
 import type { Saved } from './records';
 import type { ToBuy } from './to-buy';
 
@@ -240,6 +240,7 @@ function datedDays(chosen: Status, startedAt: string | undefined, today: string)
       return { startedAt: startedAt ?? today };
     case 'read':
       return { startedAt, finishedAt: today };
+    case 'paused':
     case 'abandoned':
       return { startedAt };
     case 'unread':
@@ -268,10 +269,9 @@ export function currentStatus(work: string, library: Library): Status {
   return currentReadingStatus(work, library)?.status ?? 'unread';
 }
 
-// A status this app does not know (written by a newer client) counts as no record (ADR 0010).
 function currentReadingStatus(work: string, library: Library): ReadingStatus | undefined {
   const value = readingStatusOf(work, library);
-  return value && statuses.includes(value.status) ? value : undefined;
+  return value && { ...value, status: knownStatus(value.status) };
 }
 
 // The Reading Status record of a Work as saved, a status this app does not know included.

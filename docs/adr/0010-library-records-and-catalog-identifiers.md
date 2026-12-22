@@ -7,7 +7,7 @@ The Library is stored as five record types, published as lexicons in `lexicons/a
 | Record type | One record per | Record key | Holds |
 |---|---|---|---|
 | `app.atomes.copy` | Copy (two Copies of one Edition are two records) | TID | Edition ISBN, the Works it contains, Lent To (replaced by `app.atomes.loan`, see the 2026-11-09 amendment), acquired date, book details typed by the reader when the Catalog does not know the ISBN |
-| `app.atomes.readingStatus` | Work | Work identifier | Work, ISBN of the Edition read, status (unread, reading, read, abandoned), optional start day (added by the 2026-11-18 amendment) and finish day |
+| `app.atomes.readingStatus` | Work | Work identifier | Work, ISBN of the Edition read, status (unread, reading, paused, read, abandoned; *paused* added 2026-12-22), optional start day (added by the 2026-11-18 amendment) and finish day |
 | `app.atomes.follow` | Series | Series identifier | Series, anchor ISBN, optional `fromVolume`, status (following, dropped) |
 | `app.atomes.toBuy` | Edition added by hand | ISBN-13 | ISBN |
 | `app.atomes.label` | Label | TID | Name, the Works that carry it |
@@ -42,6 +42,8 @@ Owned-Unread, Missing Volumes, New and Upcoming Volumes, the automatic part of T
 The PDS stores Space records without validating them against our lexicons (spike 0002, section 4). Each record type therefore has one module in `src/lib/library/` that checks every record against its lexicon with `@atproto/lexicon`, and checks identifiers, before it writes. When it lists records, it skips those that do not match the lexicon (another app, an older shape).
 
 `status` fields use `knownValues`, not `enum`, so that a value can be added later without making old records or old clients invalid. The app writes only the values listed here. A client that reads an unknown value treats it like a missing record.
+
+_Amendment 2026-12-22 (ATO-201, Reading Status *paused*)_: an unknown value of `app.atomes.readingStatus` shows as *reading*, with the days of the record, not as a missing record: a newer app wrote it, so the reader has started the Work. The app does not rewrite the record until the reader picks another status (`knownStatus`, `src/lib/library/statuses.ts`). Other `status` fields keep the rule above.
 
 ## Changing a lexicon
 
@@ -181,7 +183,7 @@ Decisions of the owner, 2026-11-14:
 Statistics (ADR 0019) count reads and Copies by day, and the records held no reliable day. Decisions of the owner, grilling of 2026-11-18:
 
 - **`startedAt` on `app.atomes.readingStatus`.** A new optional datetime, next to `finishedAt`, as "Changing a lexicon" allows. Both hold a calendar day, `YYYY-MM-DDT00:00:00.000Z`, the form the Book page writes for `finishedAt`. The owner publishes the changed lexicon.
-- **The app sets the days of a dated change.** A change of one Work's Reading Status (Book page, Volume sheet, "Add and mark as read" in Shelf Check) is dated: *reading* sets `startedAt` to today unless one exists; *read* sets `finishedAt` to today and keeps `startedAt`; *abandoned* keeps `startedAt` and sets no `finishedAt`; *unread* removes both, with Undo in the toast. The reader corrects both on the Book page. Until now a change of status removed `finishedAt`.
+- **The app sets the days of a dated change.** A change of one Work's Reading Status (Book page, Volume sheet, "Add and mark as read" in Shelf Check) is dated: *reading* sets `startedAt` to today unless one exists; *read* sets `finishedAt` to today and keeps `startedAt`; *paused* and *abandoned* keep `startedAt` and set no `finishedAt`; *unread* removes both, with Undo in the toast. The reader corrects both on the Book page. Until now a change of status removed `finishedAt`.
 - **A change by Bulk select or Series Onboarding is not dated.** It sets no day and keeps a day that exists.
 - **`acquiredAt` on `app.atomes.copy` gets its rules.** Quick Add of one Copy and "I bought it" (To Buy, and one Volume in the Volume sheet of the Series page) write today; the Book page lets the reader correct it. Series Onboarding writes none. The field does not change.
 - **No backfill.** `updatedAt` and `createdAt` are the time of a tap; no script copies them into `startedAt`, `finishedAt` or `acquiredAt`.

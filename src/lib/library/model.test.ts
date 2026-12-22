@@ -90,10 +90,10 @@ describe('Book page', () => {
     expect(page?.copies.map(({ rkey }) => rkey)).toEqual(['3m2a']);
   });
 
-  test('a status this app does not know counts as no record: unread', () => {
-    const page = bookPage(work, library({ copies: [copy('3m2a')], readingStatuses: [status('lent' as Status)] }), catalog);
+  test('a status this app does not know (a newer app wrote it) shows as reading, with its days', () => {
+    const page = bookPage(work, library({ copies: [copy('3m2a')], readingStatuses: [status('lent' as Status, undefined, '2026-11-01T00:00:00.000Z')] }), catalog);
 
-    expect(page?.status).toBe('unread');
+    expect([page?.status, page?.startedAt]).toEqual(['reading', '2026-11-01T00:00:00.000Z']);
   });
 
   test('a Reading Status with no Copy is still in the Library, with no Copies', () => {
@@ -379,6 +379,12 @@ describe('Reading Status change', () => {
     expect(statusChange(work, onePiece56.isbn, 'unread', library(), now, dated)).toBeUndefined();
   });
 
+  test('a status this app does not know is not saved over when the reader picks reading', () => {
+    const unknown = library({ readingStatuses: [status('lent' as Status)] });
+
+    expect(statusChange(work, onePiece56.isbn, 'reading', unknown, now, dated)).toBeUndefined();
+  });
+
   test('a change keeps the Edition already read', () => {
     const reading = library({ readingStatuses: [status('reading')] });
 
@@ -415,6 +421,16 @@ describe('Reading Status change', () => {
       expect([change?.startedAt, change && 'finishedAt' in change]).toEqual(['2026-11-01T00:00:00.000Z', false]);
     });
 
+    test('paused keeps the start day and has no finish day; reading again keeps it too', () => {
+      const reading = library({ readingStatuses: [status('reading', undefined, '2026-11-01T00:00:00.000Z')] });
+
+      const paused = statusChange(work, onePiece56.isbn, 'paused', reading, now, dated)!;
+      const resumed = statusChange(work, onePiece56.isbn, 'reading', library({ readingStatuses: [{ rkey: work, value: paused }] }), new Date('2026-12-01T12:00:00.000Z'), dated);
+
+      expect([paused.status, paused.startedAt, 'finishedAt' in paused]).toEqual(['paused', '2026-11-01T00:00:00.000Z', false]);
+      expect([resumed?.status, resumed?.startedAt]).toEqual(['reading', '2026-11-01T00:00:00.000Z']);
+    });
+
     test('back to "not yet" removes both days', () => {
       const read = library({ readingStatuses: [status('read', '2026-11-04T00:00:00.000Z', '2026-11-01T00:00:00.000Z')] });
 
@@ -434,7 +450,7 @@ describe('Reading Status change', () => {
       expect(change).toEqual({ work, isbn: onePiece56.isbn, status: 'read', updatedAt: '2026-11-07T12:00:00.000Z' });
     });
 
-    test.each<Status>(['unread', 'reading', 'abandoned'])('to %s keeps both days that exist', (chosen) => {
+    test.each<Status>(['unread', 'reading', 'paused', 'abandoned'])('to %s keeps both days that exist', (chosen) => {
       const read = library({ readingStatuses: [status('read', '2026-11-04T00:00:00.000Z', '2026-11-01T00:00:00.000Z')] });
 
       const change = statusChange(work, onePiece56.isbn, chosen, read, now, notDated);

@@ -39,7 +39,7 @@ _French_: Catalogue
 ## Reading
 
 **Reading Status**:
-Where the reader stands with a Work: *unread*, *reading*, *read* or *abandoned*. It belongs to the Work, not to a Copy, and it can exist without any Copy (borrowed, library, ebook, or a Copy the reader no longer has). It holds the day the reader started the Work and the day they finished it, when known.
+Where the reader stands with a Work: *unread*, *reading*, *paused* (French: *en pause*), *read* or *abandoned*. *Paused* is a book stopped for a while, not given up: it is not read now, and it keeps its start day. It belongs to the Work, not to a Copy, and it can exist without any Copy (borrowed, library, ebook, or a Copy the reader no longer has). It holds the day the reader started the Work and the day they finished it, when known.
 _Avoid_: Progress, state
 _French_: Statut de lecture
 

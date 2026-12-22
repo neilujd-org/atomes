@@ -192,6 +192,7 @@ describe('added: a Copy counts by the day the reader got it', () => {
     expect(found.libraryToday).toEqual([
       { status: 'unread', count: 4 },
       { status: 'reading', count: 0 },
+      { status: 'paused', count: 0 },
       { status: 'read', count: 0 },
       { status: 'abandoned', count: 0 },
     ]);
@@ -251,7 +252,15 @@ describe('the state of today and the filters', () => {
     const found = stats(library, books, query({ label: '3lbma' }));
 
     expect(found).toMatchObject({ read: 0, added: 1, reading: 1, ownedUnread: 1 });
-    expect(found.libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 0]);
+    expect(found.libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  test('a paused book is not read and not being read, and counts in no month', () => {
+    const paused = { ...library, readingStatuses: [status(op1, 'paused', { startedAt: day('2026-04-02') })] };
+    const found = stats(paused, books, query({}));
+
+    expect([found.read, found.reading, found.columns.groups.reduce((sum, { read }) => sum + read, 0)]).toEqual([0, 0, 0]);
+    expect(found.libraryToday.find(({ status }) => status === 'paused')?.count).toBe(1);
   });
 
   test('a Label on Works keeps those Works', () => {
@@ -261,7 +270,7 @@ describe('the state of today and the filters', () => {
   test('"owned only" leaves out a Work read and not owned', () => {
     expect(stats(library, books, query({})).read).toBe(2);
     expect(stats(library, books, query({ ownedOnly: true })).read).toBe(1);
-    expect(stats(library, books, query({ ownedOnly: true })).libraryToday.map(({ count }) => count)).toEqual([1, 1, 1, 0]);
+    expect(stats(library, books, query({ ownedOnly: true })).libraryToday.map(({ count }) => count)).toEqual([1, 1, 0, 1, 0]);
   });
 
   test('a Label deleted since (on another device) filters nothing', () => {

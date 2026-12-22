@@ -215,6 +215,12 @@ describe('Filters', () => {
     expect(names(find({ status: 'abandoned' }).books)).toEqual(['La Horde du Contrevent']);
   });
 
+  test('Reading Status "paused" finds the paused books only', () => {
+    const paused = libraryBooks(library({ readingStatuses: [status(dune, 'paused'), status(horde, 'reading')] }), editions, []);
+
+    expect(names(browse(paused, [], { ...allBooks, status: 'paused' }, 'fr').books)).toEqual(['Dune']);
+  });
+
   test('Label', () => {
     expect(names(find({ label: '3lbma' }).books)).toEqual(['One Piece 9', 'One Piece 105']);
   });
@@ -240,6 +246,7 @@ describe('Filters', () => {
       { status: null, count: 3 },
       { status: 'unread', count: 0 },
       { status: 'reading', count: 1 },
+      { status: 'paused', count: 0 },
       { status: 'read', count: 1 },
       { status: 'abandoned', count: 1 },
     ]);

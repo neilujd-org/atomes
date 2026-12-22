@@ -48,6 +48,14 @@ describe('the Profile page content', () => {
     expect(JSON.stringify(view('owned', 'loans'))).not.toContain('Marie');
   });
 
+  test('Reading Statuses show paused as it is, and a status this app does not know as reading', () => {
+    const paused = { work: 'wd:Q1', isbn, startedAt: at, updatedAt: at };
+    const records: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...paused, status: 'paused' } }, { rkey: 'wd:Q2', value: { ...paused, work: 'wd:Q2', status: 'lent' as 'read' } }] };
+    const parts: Parts = { ...allPartsOff, statuses: true };
+
+    expect(profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date()).statuses?.map(({ status }) => status)).toEqual(['paused', 'reading']);
+  });
+
   test('Statistics count only the records of the parts that are on', () => {
     expect(view('statistics').statistics).toMatchObject({ read: 0, ownedCopies: 0, lentNow: 0 });
     expect(view('statistics', 'owned', 'statuses', 'loans').statistics).toMatchObject({ read: 1, ownedCopies: 1, lentNow: 1 });
