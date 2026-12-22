@@ -25,6 +25,17 @@ async function call(body?: { kind: HiddenKind; id: string; hidden: boolean; name
   return ((await response.json()) as { items: Item[] }).items;
 }
 
+// A typed book moves to its Catalog Work (ATO-35): its Hidden mark moves
+// first, so the book stays Hidden at each step. The mark goes on the Catalog
+// Work before it leaves the `isbn:` Work. Throws when the server cannot be
+// asked (offline): then the book does not move.
+export async function moveHiddenMark(from: string, to: string, name: string): Promise<void> {
+  const items = await call();
+  if (!items.some((item) => item.kind === 'work' && item.id === from)) return;
+  await call({ kind: 'work', id: to, hidden: true, name });
+  await call({ kind: 'work', id: from, hidden: false });
+}
+
 // The Book page: `?work=<Catalog identifier>`. The title is the one the page shows.
 export default function BookHiddenIsland() {
   const work = new URLSearchParams(location.search).get('work') ?? '';

@@ -74,6 +74,7 @@ function savedQuery(asked: Fields): LibraryQuery {
     label: textOrNull(asked.label),
     owned: typeof asked.owned === 'boolean' ? asked.owned : null,
     undated: asked.undated === true,
+    catalogKnows: asked.catalogKnows === true,
   };
 }
 

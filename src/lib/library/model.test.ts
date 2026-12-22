@@ -235,10 +235,15 @@ describe('Book page', () => {
     });
   });
 
-  test('typed details keep the title of a book the Catalog learns later', () => {
-    const typed = copy('3m2a', { details: { title: 'One Piece, mon tome préféré', authors: [] } });
+  // ATO-35: the typed title wins while the book is on its `isbn:` Work; once
+  // it is on the Catalog Work, the Catalog title wins and the typed one is the fallback.
+  test('typed details keep the title of a book the Catalog learns later, until the book moves to the Catalog Work', () => {
+    const typedWork = `isbn:${onePiece56.isbn}`;
+    const details = { title: 'One Piece, mon tome préféré', authors: [] };
 
-    expect(bookPage(work, library({ copies: [typed] }), catalog)).toMatchObject({ title: 'One Piece, mon tome préféré', series: 'One Piece' });
+    expect(bookPage(typedWork, library({ copies: [copy('3m2a', { works: [typedWork], details })] }), catalog)).toMatchObject({ title: 'One Piece, mon tome préféré', series: 'One Piece' });
+    expect(bookPage(work, library({ copies: [copy('3m2a', { details })] }), catalog)).toMatchObject({ title: 'One Piece', series: 'One Piece' });
+    expect(bookPage(work, library({ copies: [copy('3m2a', { details })] }), new Map())?.title).toBe('One Piece, mon tome préféré');
   });
 
   test('the ISBNs to ask the Catalog: those of the Copies and the Reading Status of the Work, once each', () => {

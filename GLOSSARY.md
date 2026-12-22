@@ -247,6 +247,11 @@ Adding a Copy to the Library right after acquiring it, mainly by scanning the IS
 _Avoid_: Import, scan-in
 _French_: Ajout rapide
 
+**Typed Book**:
+A Copy whose ISBN no source knew when the reader added it, so the reader typed its title, authors or Series. Its Work is the Work of that one Edition. When the Catalog later knows the ISBN, the Book page offers to use the Catalog details: the reader moves the book to the Catalog Work, and the typed details stay in the Copy.
+_Avoid_: Manual book, custom book
+_French_: Livre saisi
+
 **Shelf Check**:
 The answer to "do I have this book?" (usually in a shop): whether the reader already owns it, has read it, or is missing it from a Series. It starts from a scan of the barcode, a typed ISBN, or an Edition picked in Search (the two modes of Check a book, Scan and Search). The scan and the typed ISBN must work offline; offline, Search finds only the books this device keeps. When the reader buys the book, a Shelf Check ends in a Quick Add; when they want it, in To Buy.
 _Avoid_: Lookup, in-store mode

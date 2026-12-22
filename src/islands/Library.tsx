@@ -394,6 +394,12 @@ function Controls({ query, found, change }: ControlsProps) {
           <Chip name={t('library.undated')} count={found.undated} pressed={query.undated} onClick={() => change({ undated: !query.undated })} />
         </div>
       )}
+      {/* "Catalog knows" (ATO-35): typed books the Catalog knows now, each moved from its Book page; with none, no row. */}
+      {(found.catalogKnows > 0 || query.catalogKnows) && (
+        <div class="library-chips" role="group" aria-label={t('library.catalog')}>
+          <Chip name={t('library.catalog-knows')} count={found.catalogKnows} pressed={query.catalogKnows} onClick={() => change({ catalogKnows: !query.catalogKnows })} />
+        </div>
+      )}
       {query.label && <HiddenSwitch kind="label" id={query.label} name={() => found.labels.find(({ label }) => label === query.label)?.name ?? ''} />}
     </div>
   );
@@ -403,7 +409,7 @@ function Controls({ query, found, change }: ControlsProps) {
 // `show`: its button, which says how many books or Series show.
 function Sheet({ query, found, change, show }: ControlsProps & { show: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated].filter(Boolean).length;
+  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated, query.catalogKnows].filter(Boolean).length;
   return (
     <>
       {/* An icon, as the other buttons of the row; the badge counts the filters on. */}

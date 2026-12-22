@@ -62,6 +62,15 @@ describe('the Cover Photos of an Account', () => {
     expect(photos.list(paul)).toHaveLength(1);
   });
 
+  test('a typed book that moves to its Catalog Work keeps its photo: the Copy keeps its ISBN (ATO-35)', () => {
+    addCopy(julie, onePiece, 'a');
+    const version = photos.put(julie, onePiece, jpeg());
+
+    library.put(julie, 'app.atomes.copy', 'a', { $type: 'app.atomes.copy', isbn: onePiece, works: ['inv:ce9131dff9916ae2e619de81800be29a'], createdAt: '2026-12-22T10:00:00.000Z' });
+    photos.keepCopies(julie, library);
+    expect(photos.list(julie)).toEqual([{ isbn: onePiece, version }]);
+  });
+
   test('an Account delete forgets its photos', () => {
     photos.put(julie, onePiece, jpeg());
     photos.put(paul, onePiece, jpeg());
