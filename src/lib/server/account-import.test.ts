@@ -12,7 +12,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { openDatabase } from './migrate';
 import { librarySteps } from './migrations';
 import { createProfiles, type Profiles } from './profile';
-import { createCoverPhotos, maxPhotoBytes, type CoverPhotos } from './cover-photos';
+import { createCoverPhotos, maxPhotoBytes, maxPhotos, type CoverPhotos } from './cover-photos';
 
 const copy = 'app.atomes.copy';
 const label = 'app.atomes.label';
@@ -305,6 +305,14 @@ test('a file that is not an export is refused with nothing written', async () =>
 test('a file over the size limit is refused', async () => {
   expect((await send(exportOf({}), largestImport + 1)).status).toBe(413);
   expect((await send(' '.repeat(largestImport + 1))).status).toBe(413);
+});
+
+test('the room of the Cover Photos is for photos only: more records, or more photos than an Account can have, are refused with nothing written', async () => {
+  const filler = 'x'.repeat(10 * 1024 * 1024);
+  expect((await send(exportOf({}, { note: filler }))).status).toBe(413);
+  const tooMany = Array.from({ length: maxPhotos + 1 }, () => ({ isbn: '9782723478991', type: 'image/jpeg', data: '' }));
+  expect((await send(exportOf({ [copy]: [{ rkey: '3a', value: copyValue(early) }] }, { photos: tooMany }))).status).toBe(413);
+  expect(library.changesSince(account, 0).records).toEqual([]);
 });
 
 test('a streamed file with no length stops being read once it passes the size limit', async () => {

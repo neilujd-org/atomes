@@ -20,8 +20,10 @@ import { copyIsbns, maxPhotoBytes, maxPhotos, photoProblem, type CoverPhotos } f
 
 export const importPath = '/api/account/import';
 // A Library of tens of thousands of records stays far under 10 MiB; the Cover
-// Photos add at most maxPhotos × maxPhotoBytes, a third larger in base64.
-export const largestImport = 10 * 1024 * 1024 + Math.ceil((maxPhotos * maxPhotoBytes * 4) / 3);
+// Photos add at most maxPhotos × maxPhotoBytes, a third larger in base64. That
+// room is for photos only (photosOverRoom).
+const largestRecords = 10 * 1024 * 1024;
+export const largestImport = largestRecords + Math.ceil((maxPhotos * maxPhotoBytes * 4) / 3);
 const longestName = 40;
 
 export interface ImportDeps {
@@ -291,6 +293,15 @@ export async function bodyUpTo(request: Request, limit: number): Promise<Uint8Ar
   return bytes;
 }
 
+// True when the file has more photos than an Account can have, or more than
+// largestRecords of anything other than the photo data.
+function photosOverRoom(file: unknown, size: number): boolean {
+  const photos = isObject(file) && Array.isArray(file.photos) ? (file.photos as unknown[]) : [];
+  if (photos.length > maxPhotos) return true;
+  const photoChars = photos.reduce<number>((sum, entry) => sum + (isObject(entry) && typeof entry.data === 'string' ? entry.data.length : 0), 0);
+  return size - photoChars > largestRecords;
+}
+
 export async function importRequest(request: Request, deps: ImportDeps): Promise<Response> {
   const tooLarge = () => reply(413, { error: 'TooLarge', message: 'This file is too large to import.' });
   if (Number(request.headers.get('content-length') ?? 0) > largestImport) return tooLarge();
@@ -302,6 +313,7 @@ export async function importRequest(request: Request, deps: ImportDeps): Promise
   } catch {
     return reply(400, { error: 'InvalidExport', message: 'This is not an Atomes export file.' });
   }
+  if (photosOverRoom(file, bytes.byteLength)) return tooLarge();
   const report = importLibrary(file, deps);
   return 'error' in report ? reply(400, { error: 'InvalidExport', message: report.error }) : reply(200, report);
 }
