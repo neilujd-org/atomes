@@ -1086,7 +1086,7 @@ Ce que cette instance garde : ${privacy}`,
   'legal.software-heading': 'Le logiciel',
   'legal.software': 'Atomes est un logiciel libre sous licence GNU AGPL-3.0. Son code source est public : github.com/neilujd-org/atomes.',
   'legal.content-heading': 'Couvertures et fiches des livres',
-  'legal.content': 'Les couvertures appartiennent à leurs éditeurs et illustrent seulement les livres de votre bibliothèque. Les fiches des livres viennent de la BnF, du SUDOC (ABES), d’Inventaire, d’Open Library et de Wikidata, sous leurs propres licences. Pour demander le retrait d’une couverture ou d’un texte, écrivez au contact ci-dessus.',
+  'legal.content': 'Les couvertures appartiennent à leurs éditeurs, et les logos des séries à leurs titulaires : ils illustrent seulement les livres de votre bibliothèque. Les fiches des livres viennent de la BnF, du SUDOC (ABES), d’Inventaire, d’Open Library et de Wikidata, et les logos des séries de Wikimedia Commons, sous leurs propres licences. Pour demander le retrait d’une couverture ou d’un texte, écrivez au contact ci-dessus.',
   'notice.not-set': (settings) => `Pas encore indiqué par la personne qui gère cette instance (${settings}).`,
   'legal.updated': 'Dernière modification : 19 novembre 2026.',
 

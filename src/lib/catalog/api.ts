@@ -14,6 +14,8 @@
 //   (LineSummary). Only a signed-in reader starts a fill of the Edition Line;
 //   `fillFailed` when a book source failed for it (more Volumes may exist).
 // GET /api/catalog/editions/{isbn}/cover    → 200 picture, 400, 404, 429, 503
+// GET /api/catalog/editions/{isbn}/logo     → 200 PNG, 400, 404, 429, 503: the
+//   logo of the Series of that Edition (ATO-60), when its Series has `logo`.
 // GET /api/catalog/search?title=&publisher= → 200 SearchFound, 400, 401, 503:
 //   a signed-in reader looks for an ISBN no source knows by its title (CORE-40).
 // PUT /api/catalog/editions/{isbn} Choice   → 200 Edition, 400, 401, 409, 422,
@@ -37,7 +39,7 @@
 // the routes check it and a write limit per Account (access.ts).
 import type { Language } from '../i18n/i18n';
 import { isIsbn13 } from '../library/ids';
-import type { Catalog, Choice, Correction, Edition } from './catalog';
+import type { Catalog, Choice, Correction, CoverLookup, Edition } from './catalog';
 import { parsePreferredLanguage } from './languages';
 import { isBnfWorkId, isInventaireId, isWorkResultId } from './search';
 
@@ -97,22 +99,28 @@ export const answerVolumes = (catalog: Catalog, isbn: string | undefined, option
     return json(200, { series: edition.series, volumes, lines: catalog.lines(edition), fillFailed });
   });
 
-export async function answerCover(catalog: Catalog, raw: string | undefined) {
+export const answerCover = (catalog: Catalog, raw: string | undefined) =>
+  answerPicture(raw, (isbn) => catalog.cover(isbn), { error: 'NoCover', message: 'No cover is known for this ISBN.' });
+
+export const answerLogo = (catalog: Catalog, raw: string | undefined) =>
+  answerPicture(raw, (isbn) => catalog.logo(isbn), { error: 'NoLogo', message: 'No Series logo is known for this ISBN.' });
+
+async function answerPicture(raw: string | undefined, find: (isbn: string) => Promise<CoverLookup>, missing: { error: string; message: string }) {
   const isbn = parseIsbn(raw);
   if (!isIsbn13(isbn)) return invalidIsbn();
-  const result = await catalog.cover(isbn);
+  const result = await find(isbn);
   if ('found' in result) {
     return new Response(result.found.bytes, {
       headers: {
         'content-type': result.found.type,
         'x-content-type-options': 'nosniff',
-        // The service worker keeps covers, and sign-out clears them; the HTTP
+        // The service worker keeps pictures, and sign-out clears them; the HTTP
         // cache would keep them after sign-out.
         'cache-control': 'no-store',
       },
     });
   }
-  if ('notFound' in result) return json(404, { error: 'NoCover', isbn, message: 'No cover is known for this ISBN.' });
+  if ('notFound' in result) return json(404, { ...missing, isbn });
   return unavailable(isbn);
 }
 

@@ -15,6 +15,11 @@ export function coverUrl(edition: Pick<Edition, 'isbn' | 'cover'>): string | nul
 
 export const coverPath = (isbn: string) => `/api/catalog/editions/${isbn}/cover`;
 
+// The logo of the Series of an Edition (ATO-60), served the same way; null when Wikidata has none.
+export function seriesLogoUrl(edition: Pick<Edition, 'isbn' | 'series'>): string | null {
+  return edition.series?.logo ? `/api/catalog/editions/${edition.isbn}/logo` : null;
+}
+
 // The paths of an ISBN lookup and of its Edition Line (api.ts). The service
 // worker and the device Catalog (device.ts) keep the answers under them.
 export const editionPath = (isbn: string) => `/api/catalog/editions/${encodeURIComponent(isbn)}`;
