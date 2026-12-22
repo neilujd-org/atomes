@@ -1114,7 +1114,7 @@ What this instance keeps: ${privacy}`,
   'legal.software-heading': 'The software',
   'legal.software': 'Atomes is open-source software under the GNU AGPL-3.0 license. Its source code is public: github.com/neilujd-org/atomes.',
   'legal.content-heading': 'Book covers and book facts',
-  'legal.content': 'Book covers belong to their publishers and only illustrate the books of your Library. Book facts come from BnF, SUDOC (ABES), Inventaire, Open Library and Wikidata, under their own licenses. To ask for a cover or a text to be removed, write to the contact above.',
+  'legal.content': 'Book covers belong to their publishers, and Series logos to their owners: they only illustrate the books of your Library. Book facts come from BnF, SUDOC (ABES), Inventaire, Open Library and Wikidata, and Series logos from Wikimedia Commons, under their own licenses. To ask for a cover or a text to be removed, write to the contact above.',
   'notice.not-set': (settings: string) => `Not given yet by the operator of this instance (${settings}).`,
   'legal.updated': 'Last change: 19 November 2026.',
 
