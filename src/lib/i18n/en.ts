@@ -1112,6 +1112,8 @@ What this instance keeps: ${privacy}`,
   'privacy.processor-mail': (processor: string) => `${processor} sends your Sign-in Codes, and the mail to a person an Admin adds: it receives the email address and the mail, for this only.`,
   'privacy.processor-backups': (processor: string) => `Every hour, an encrypted copy of the Library is sent to ${processor}, and kept for 30 days.`,
   'privacy.no-backups': 'No copy of the Library leaves the server of this instance.',
+  // Import from BookHive (ATO-196): approved by the owner on 2026-12-22.
+  'privacy.bookhive': 'To import from BookHive, this server reads the public BookHive records of the AT Protocol Account you name, from its host.',
   // Draft (Rybbit audience measurement): to be approved by the owner, with the new date.
   'privacy.processor-analytics': (host: string) =>
     `To see how the instance is used, ${host} counts the visits with Rybbit: for each page, its address and title, the page you came from, your screen size, your language and your country. It sets no cookie, does not keep your IP address, and never learns your Account.`,

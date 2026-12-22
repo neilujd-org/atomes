@@ -1089,6 +1089,7 @@ Ce que cette instance garde : ${privacy}`,
     `${processor} envoie vos codes de connexion, et l’e-mail à une personne qu’un administrateur ajoute : il reçoit l’adresse e-mail et l’e-mail, pour cela seulement.`,
   'privacy.processor-backups': (processor) => `Chaque heure, une copie chiffrée de la bibliothèque part vers ${processor}, et y reste 30 jours.`,
   'privacy.no-backups': 'Aucune copie de la bibliothèque ne quitte le serveur de cette instance.',
+  'privacy.bookhive': 'Pour importer depuis BookHive, ce serveur lit les enregistrements BookHive publics du compte AT Protocol que vous nommez, chez son hébergeur.',
   'privacy.processor-analytics': (host) =>
     `Pour voir comment l’instance sert, ${host} compte les visites avec Rybbit : pour chaque page, son adresse et son titre, la page d’où vous venez, la taille de votre écran, votre langue et votre pays. Il ne pose aucun cookie, ne garde pas votre adresse IP et ne connaît jamais votre compte.`,
   'privacy.push-heading': 'Alertes de nouveaux tomes',
