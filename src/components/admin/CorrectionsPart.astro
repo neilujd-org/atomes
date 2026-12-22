@@ -1,0 +1,399 @@
+---
+// The Series Corrections part of the admin panel (ATO-202, ADR 0017 and ADR
+// 0020 amendments 2026-12-22): the Corrections of the instance, newest first,
+// with where each Edition was and is now, never the Account that made it.
+// The Admin links their own Inventaire account, asks a preview (made on the
+// server, the only time the panel reads Inventaire), then sends or dismisses.
+// Text from Inventaire is put in the page as text, never as markup.
+import { formatTime } from '../../lib/admin/format';
+import { translator, type Language } from '../../lib/i18n/i18n';
+import { lineLabel } from '../../lib/library/model';
+import type { CorrectionRow, Place, RowState } from '../../lib/catalog/correction-sends';
+
+interface Props {
+  language: Language;
+  corrections: CorrectionRow[];
+  username: string | null;
+}
+
+const { language, corrections, username } = Astro.props;
+const t = translator(language);
+const states: Record<RowState, string> = {
+  'not-sent': t('admin.correction-not-sent'),
+  sent: t('admin.correction-sent'),
+  dismissed: t('admin.correction-dismissed'),
+  done: t('admin.correction-done'),
+  failed: t('admin.correction-failed'),
+  removed: t('admin.correction-removed'),
+};
+const reasons: Record<string, string> = {
+  'session-ended': t('admin.inventaire-session-ended'),
+  refused: t('admin.inventaire-refused'),
+  unavailable: t('admin.inventaire-unavailable'),
+};
+const time = (value: string) => formatTime(language, Date.parse(value), Date.now(), 'UTC');
+// The page of an entity on Inventaire: only for a URI of the form it gives.
+const entityUrl = (uri: string | null | undefined, history = false) =>
+  uri && /^(inv|wd):[A-Za-z0-9]+$/.test(uri) ? `https://inventaire.io/entity/${uri}${history ? '/history' : ''}` : undefined;
+const placeOf = (place: Place | null) =>
+  place
+    ? {
+        series: place.series?.title ?? '—',
+        line: place.line ? lineLabel(place.line, language) : '—',
+        volume: place.volume === null ? '—' : String(place.volume),
+      }
+    : undefined;
+const rows = corrections.map((row) => ({ ...row, was: placeOf(row.before)!, now: placeOf(row.after) }));
+---
+
+<section class="group" aria-labelledby="inventaire-title" data-inventaire>
+  <div>
+    <h2 class="small-heading" id="inventaire-title">{t('admin.inventaire-title')}</h2>
+    <p class="row-hint">{username ? t('admin.inventaire-linked', username) : t('admin.inventaire-hint')}</p>
+  </div>
+  {
+    username ? (
+      <div class="card group-card">
+        <p class="row-hint">{t('admin.inventaire-unlink-hint')}</p>
+        <div class="form-actions">
+          <button class="button button-quiet" type="button" data-unlink disabled>
+            {t('admin.inventaire-unlink')}
+          </button>
+        </div>
+      </div>
+    ) : (
+      <form class="card group-card" data-link-form aria-labelledby="inventaire-title">
+        <div class="form-line">
+          <div class="form-item form-wide">
+            <label class="form-label" for="inventaire-username">
+              {t('admin.inventaire-username')}
+            </label>
+            <input class="field" id="inventaire-username" name="username" autocomplete="off" required maxlength="200" />
+          </div>
+          <div class="form-item form-wide">
+            <label class="form-label" for="inventaire-password">
+              {t('admin.inventaire-password')}
+            </label>
+            <input class="field" id="inventaire-password" name="password" type="password" autocomplete="off" required maxlength="500" />
+          </div>
+        </div>
+        <p class="row-hint" data-link-message role="status">
+          {t('admin.inventaire-password-hint')}
+        </p>
+        <div class="form-actions">
+          <button class="button button-main" type="submit" disabled>
+            {t('admin.inventaire-link')}
+          </button>
+        </div>
+      </form>
+    )
+  }
+</section>
+
+<section class="group" aria-labelledby="corrections-title" data-corrections>
+  <div>
+    <h2 class="small-heading" id="corrections-title">{t('admin.corrections-title')}</h2>
+    <p class="row-hint">{t('admin.corrections-hint')}</p>
+  </div>
+  {rows.length === 0 && <p class="row-hint">{t('admin.corrections-empty')}</p>}
+  {
+    rows.map((row) => (
+      <article class="card group-card correction" data-correction={row.isbn}>
+        <div class="correction-head">
+          <p class="row-label">
+            {row.title} <span class="quiet">· {row.isbn}</span>
+          </p>
+          <span class:list={['chip', 'state', { 'state-over': row.state !== 'not-sent' && row.state !== 'failed' }]}>{states[row.state]}</span>
+        </div>
+        <dl class="identity-facts correction-facts">
+          <div>
+            <dt>{t('admin.series')}</dt>
+            <dd>{row.now && row.now.series !== row.was.series ? `${row.was.series} → ${row.now.series}` : row.was.series}</dd>
+          </div>
+          <div>
+            <dt>{t('admin.edition-line')}</dt>
+            <dd>{row.now && row.now.line !== row.was.line ? `${row.was.line} → ${row.now.line}` : row.was.line}</dd>
+          </div>
+          <div>
+            <dt>{t('admin.correction-volume')}</dt>
+            <dd>{row.now && row.now.volume !== row.was.volume ? `${row.was.volume} → ${row.now.volume}` : row.was.volume}</dd>
+          </div>
+          {row.at && (
+            <div>
+              <dt>{t('admin.correction-at')}</dt>
+              <dd>
+                <time datetime={row.at} data-local>
+                  {time(row.at)}
+                </time>
+              </dd>
+            </div>
+          )}
+        </dl>
+        {row.state === 'failed' && row.send && (
+          <p class="row-hint refused">
+            {reasons[row.send.reason ?? ''] ?? t('admin.inventaire-unavailable')}
+            {row.send.written.length > 0 && ` ${t('admin.correction-written', row.send.written.length)}`}
+          </p>
+        )}
+        {(row.state === 'sent' || row.state === 'removed') && entityUrl(row.send?.uri, true) && (
+          <p class="row-hint">
+            <a href={entityUrl(row.send?.uri, true)} target="_blank" rel="noopener noreferrer">
+              {t('admin.correction-history')}
+            </a>
+          </p>
+        )}
+        {row.state === 'done' && row.send?.uri && (
+          <p class="row-hint">
+            <a href={`https://www.wikidata.org/wiki/${row.send.uri.slice(3)}`} target="_blank" rel="noopener noreferrer">
+              {t('admin.correction-wikidata-page')}
+            </a>
+          </p>
+        )}
+        {row.earlier && (
+          <p class="row-hint">
+            {t('admin.correction-earlier')}{' '}
+            <time datetime={row.earlier.at} data-local>
+              {time(row.earlier.at)}
+            </time>
+            {entityUrl(row.earlier.uri, true) && (
+              <>
+                {' · '}
+                <a href={entityUrl(row.earlier.uri, true)} target="_blank" rel="noopener noreferrer">
+                  {t('admin.correction-history')}
+                </a>
+              </>
+            )}
+          </p>
+        )}
+        <div class="correction-preview" data-preview hidden />
+        {row.state !== 'removed' && (
+          <div class="form-actions">
+            <button class="button button-quiet" type="button" data-preview-open disabled>
+              {t('admin.correction-preview')}
+            </button>
+            {(row.state === 'not-sent' || row.state === 'failed') && (
+              <button class="button button-quiet" type="button" data-dismiss disabled>
+                {t('admin.correction-dismiss')}
+              </button>
+            )}
+          </div>
+        )}
+      </article>
+    ))
+  }
+</section>
+
+<dialog class="confirm" data-create-dialog aria-labelledby="create-series-title" aria-describedby="create-series-text">
+  <form method="dialog">
+    <h2 class="confirm-title" id="create-series-title" data-create-title>{t('admin.correction-create')}</h2>
+    <p class="confirm-text" id="create-series-text">{t('admin.correction-create-text')}</p>
+    <div class="confirm-actions">
+      <button class="button" value="cancel">{t('admin.cancel')}</button>
+      <button class="button button-main" value="confirm">{t('admin.correction-create')}</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  import { enable, postAdmin, redraw, redrawn, say } from '../../lib/admin/client';
+  import { confirmed } from '../../lib/admin/confirm';
+  import { localTimes } from '../../lib/admin/format';
+  import { pageLanguage, t } from '../../lib/i18n/i18n';
+  import { toast } from '../../lib/toast';
+
+  type Edit = { property: 'wdt:P179' | 'wdt:P1545'; old: string | null; new: string | null };
+  type Plan =
+    | { kind: 'unknown' }
+    | { kind: 'no-work' }
+    | { kind: 'several'; property: Edit['property'] }
+    | { kind: 'shared'; isbns: string[] }
+    | { kind: 'same'; work: string }
+    | { kind: 'wikidata'; work: string; page: string; edits: Edit[] }
+    | { kind: 'send'; work: string; edits: Edit[]; newSeries?: { title: string; candidates: { uri: string; label: string }[] }; unknownOthers: number };
+
+  const refusals: Record<string, () => string> = {
+    BadLogin: () => t('admin.inventaire-bad-login'),
+    WrongLogin: () => t('admin.inventaire-wrong-login'),
+    TooMany: () => t('admin.inventaire-too-many'),
+    Unavailable: () => t('admin.inventaire-unavailable'),
+    NoLink: () => t('admin.inventaire-no-link'),
+    Changed: () => t('admin.correction-changed'),
+    NoCorrection: () => t('admin.correction-gone'),
+  };
+  const refusal = (error: string | undefined) => (refusals[error ?? ''] ?? (() => t('admin.failed')))();
+
+  // Built with text nodes only: labels and URIs from Inventaire are never markup.
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...children: (Node | string)[]) {
+    const node = document.createElement(tag);
+    const { dataset, ...rest } = props;
+    Object.assign(node, rest);
+    Object.assign(node.dataset, dataset);
+    node.append(...children);
+    return node;
+  }
+  const entityLink = (uri: string, label = uri) =>
+    /^(inv|wd):[A-Za-z0-9]+$/.test(uri) ? el('a', { href: `https://inventaire.io/entity/${uri}`, target: '_blank', rel: 'noopener noreferrer' }, label) : label;
+  const propertyName = (property: Edit['property']) => (property === 'wdt:P179' ? t('admin.series') : t('admin.correction-volume'));
+  const value = (property: Edit['property'], text: string | null) => (text === null ? '—' : property === 'wdt:P179' ? entityLink(text) : text);
+  const editList = (edits: Edit[], seriesTitle?: string) =>
+    el(
+      'ul',
+      { className: 'confirm-list' },
+      ...edits.map((edit) =>
+        el('li', {}, `${propertyName(edit.property)}: `, value(edit.property, edit.old), ' → ', edit.new === null && seriesTitle ? seriesTitle : value(edit.property, edit.new)),
+      ),
+    );
+  const hint = (text: string) => el('p', { className: 'row-hint' }, text);
+  const button = (text: string, data: string, main = false) => el('button', { className: main ? 'button button-main' : 'button button-quiet', type: 'button', dataset: { [data]: '' } }, text);
+
+  const createDialog = document.querySelector<HTMLDialogElement>('[data-create-dialog]')!;
+  const createTitle = createDialog.querySelector<HTMLElement>('[data-create-title]')!;
+
+  function drawPreview(box: HTMLElement, plan: Plan, token: string, linked: boolean) {
+    box.dataset.token = token;
+    const parts: Node[] = [];
+    if (plan.kind === 'unknown') parts.push(hint(t('admin.correction-plan-unknown')));
+    if (plan.kind === 'no-work') parts.push(hint(t('admin.correction-plan-no-work')));
+    if (plan.kind === 'several') parts.push(hint(t('admin.correction-plan-several', propertyName(plan.property))));
+    if (plan.kind === 'shared') parts.push(hint(t('admin.correction-plan-shared', plan.isbns.join(', '))));
+    if (plan.kind === 'same') parts.push(el('p', { className: 'row-hint' }, t('admin.correction-plan-same'), ' ', entityLink(plan.work)));
+    if (plan.kind === 'wikidata') {
+      parts.push(hint(t('admin.correction-plan-wikidata')), editList(plan.edits));
+      parts.push(el('p', { className: 'row-hint' }, el('a', { href: plan.page, target: '_blank', rel: 'noopener noreferrer' }, t('admin.correction-wikidata-page'))));
+      parts.push(el('div', { className: 'form-actions' }, button(t('admin.correction-mark-done'), 'markDone')));
+    }
+    if (plan.kind === 'send') {
+      parts.push(el('p', { className: 'row-hint' }, t('admin.correction-plan-send'), ' ', entityLink(plan.work)));
+      parts.push(editList(plan.edits, plan.newSeries?.title));
+      parts.push(hint(t('admin.correction-no-line')));
+      if (plan.unknownOthers > 0) parts.push(hint(t('admin.correction-unknown-others', plan.unknownOthers)));
+      if (plan.newSeries) {
+        const { title, candidates } = plan.newSeries;
+        const choices = el('fieldset', { className: 'confirm-field' }, el('legend', { className: 'form-label' }, t('admin.correction-new-series', title)));
+        for (const [index, { uri, label }] of candidates.entries())
+          choices.append(el('label', {}, el('input', { type: 'radio', name: `series-${token}`, value: uri, checked: index === 0 }), ' ', label, ' (', entityLink(uri), ')'));
+        choices.append(el('label', {}, el('input', { type: 'radio', name: `series-${token}`, value: 'create', checked: candidates.length === 0 }), ' ', t('admin.correction-create-named', title)));
+        box.dataset.title = title;
+        parts.push(choices);
+      }
+      if (!linked) parts.push(hint(t('admin.inventaire-no-link')));
+      else parts.push(el('div', { className: 'form-actions' }, button(t('admin.correction-send'), 'send', true)));
+    }
+    box.replaceChildren(...parts);
+    box.hidden = false;
+  }
+
+  async function act(trigger: HTMLButtonElement, path: string, body: Record<string, unknown>) {
+    trigger.disabled = true;
+    const answer = await postAdmin(path, body);
+    trigger.disabled = false;
+    return answer;
+  }
+
+  const list = document.querySelector<HTMLElement>('[data-corrections]')!;
+  list.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    const trigger = target.closest<HTMLButtonElement>('button');
+    const row = target.closest<HTMLElement>('[data-correction]');
+    if (!trigger || !row) return;
+    const isbn = row.dataset.correction!;
+    const box = row.querySelector<HTMLElement>('[data-preview]')!;
+    // Linked: the Unlink button shows in the part above.
+    const linked = document.querySelector('[data-unlink]') !== null;
+
+    if (trigger.matches('[data-preview-open]'))
+      return void act(trigger, '/api/admin/corrections/preview', { isbn }).then(({ ok, error, body }) => {
+        if (!ok) return toast(refusal(error), { error: true });
+        drawPreview(box, body.plan as Plan, String(body.token), linked);
+      });
+
+    if (trigger.matches('[data-dismiss]'))
+      return void act(trigger, '/api/admin/corrections/dismiss', { isbn }).then(async ({ ok, error }) => {
+        if (ok) toast(t('admin.correction-dismissed-toast'));
+        else toast(refusal(error), { error: true });
+        await redraw('[data-corrections]');
+      });
+
+    if (trigger.matches('[data-mark-done]'))
+      return void act(trigger, '/api/admin/corrections/done', { isbn, token: box.dataset.token }).then(async ({ ok, error }) => {
+        if (ok) toast(t('admin.correction-done-toast'));
+        else toast(refusal(error), { error: true });
+        await redraw('[data-corrections]');
+      });
+
+    if (trigger.matches('[data-send]')) {
+      const series = box.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value;
+      // A Series made on Inventaire is public: a second, separate yes that names it.
+      const go = series === 'create' ? ((createTitle.textContent = t('admin.correction-create-title', box.dataset.title ?? '')), confirmed(createDialog)) : Promise.resolve(true);
+      void go.then(async (yes) => {
+        if (!yes) return;
+        const { ok, error, body } = await act(trigger, '/api/admin/corrections/send', { isbn, token: box.dataset.token, series });
+        if (!ok) toast(refusal(error), { error: true });
+        else if ('failed' in body) toast(t('admin.correction-send-failed'), { error: true });
+        else toast(t('admin.correction-sent-toast'));
+        await redraw('[data-inventaire]', '[data-corrections]');
+      });
+    }
+  });
+
+  // The link form and Unlink, in the part above the list.
+  const part = document.querySelector<HTMLElement>('[data-inventaire]')!;
+  part.addEventListener('submit', (event) => {
+    const form = (event.target as Element).closest<HTMLFormElement>('[data-link-form]');
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const message = form.querySelector<HTMLElement>('[data-link-message]')!;
+    void act(submit, '/api/admin/inventaire/link', { username: data.get('username'), password: data.get('password') }).then(async ({ ok, error }) => {
+      // The password leaves the page with the request, and the field.
+      form.querySelector<HTMLInputElement>('[name="password"]')!.value = '';
+      if (!ok) return say(message, refusal(error), true);
+      toast(t('admin.inventaire-linked-toast'));
+      await redraw('[data-inventaire]', '[data-corrections]');
+    });
+  });
+  part.addEventListener('click', (event) => {
+    const unlink = (event.target as Element).closest<HTMLButtonElement>('[data-unlink]');
+    if (!unlink) return;
+    void act(unlink, '/api/admin/inventaire/unlink', {}).then(async ({ ok, error }) => {
+      if (ok) toast(t('admin.inventaire-unlinked-toast'));
+      else toast(refusal(error), { error: true });
+      await redraw('[data-inventaire]', '[data-corrections]');
+    });
+  });
+
+  localTimes(list, pageLanguage());
+  document.addEventListener(redrawn, () => localTimes(list, pageLanguage()));
+  enable('[data-preview-open], [data-dismiss], [data-unlink], [data-link-form] button[type="submit"]');
+</script>
+
+<style>
+  .correction {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .correction-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-8);
+  }
+  .correction-facts {
+    margin: 0;
+  }
+  .correction-preview:not([hidden]) {
+    display: grid;
+    gap: var(--space-8);
+    padding-top: var(--space-8);
+    border-top: var(--hairline) solid var(--line-card);
+  }
+  .correction-preview :global(fieldset) {
+    display: grid;
+    gap: var(--space-4);
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+</style>

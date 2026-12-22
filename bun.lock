@@ -7,6 +7,7 @@
       "dependencies": {
         "@astrojs/node": "^11.1.9",
         "@astrojs/preact": "^6.1.2",
+        "@atproto-labs/fetch-node": "^0.4.5",
         "@atproto/lexicon": "^0.7.19",
         "@atproto/oauth-client-node": "^0.5.16",
         "@fontsource-variable/schibsted-grotesk": "^5.3.0",
@@ -15,6 +16,7 @@
         "barcode-detector": "3.2.3",
         "nodemailer": "^10.6.0",
         "preact": "^11.2.0",
+        "sharp": "^0.35.5",
         "zxing-wasm": "3.1.6",
       },
       "devDependencies": {

@@ -1,6 +1,7 @@
 ---
 // The admin panel (ADR 0020, M13): Accounts, Invites, Admins, the Admin Log
-// the Release Reports with the last watch run (ADR 0023) and, when the
+// the Release Reports with the last watch run (ADR 0023), the Series
+// Corrections sent to Inventaire (ATO-202) and, when the
 // instance takes them, the Access Requests (ADR 0025), one part at a time (`?part=`). The one screen checked on the server:
 // the frontmatter reads the session and the role on every request, and anyone
 // else gets the 404 of the app, with no redirect (src/lib/server/admin.ts).
@@ -8,6 +9,7 @@
 // the tab bar or the sidebar: Settings links here for an Admin only.
 import '../styles/admin.css';
 import tableStyles from '../styles/admin-table.css?url';
+import CorrectionsPart from '../components/admin/CorrectionsPart.astro';
 import AccountsPart from '../components/admin/AccountsPart.astro';
 import AdminsPart from '../components/admin/AdminsPart.astro';
 import InvitesPart from '../components/admin/InvitesPart.astro';
@@ -33,6 +35,7 @@ const parts = [
   { key: 'admins', label: t('admin.part-admins') },
   { key: 'log', label: t('admin.part-log') },
   { key: 'reports', label: t('admin.part-reports') },
+  { key: 'corrections', label: t('admin.part-corrections') },
   { key: 'requests', label: t('admin.part-requests') },
 ] as const;
 type Part = (typeof parts)[number]['key'];
@@ -63,6 +66,11 @@ const flaggedOnly = Astro.url.searchParams.get('flagged') === '1';
     {part === 'log' && <LogPart language={language} lines={logRows(deps)} />}
     {part === 'invites' && <InvitesPart language={language} invites={inviteRows(deps)} />}
     {part === 'reports' && <ReportsPart language={language} reports={reportRows(deps)} watch={watchView(deps.watch)} />}
+    {
+      part === 'corrections' && (
+        <CorrectionsPart language={language} corrections={deps.catalog.sends.list()} username={deps.inventaire.links.get(admin.account)?.username ?? null} />
+      )
+    }
     {part === 'requests' && deps.requests && <RequestsPart language={language} requests={deps.requests.pending()} />}
   </div>
 </AppShell>

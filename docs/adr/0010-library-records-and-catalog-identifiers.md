@@ -298,3 +298,13 @@ Decisions of the owner, 2026-12-22:
 - **The typed details stay in the Copy.** After the move the Catalog gives the title, authors, Series and Volume; the typed details show only where the Catalog has no answer. On an `isbn:` Work the typed title wins; on a Catalog Work the Catalog title wins.
 - **Hidden stays Hidden.** The Hidden mark of `isbn:<isbn>` moves to the Catalog Work before any record moves. When the device cannot reach the server for that, no record moves: the reader tries again online.
 - **No device memory of a miss.** The Catalog server keeps a "not found" for a day, so a Library page that asks again for a typed ISBN within a day calls no source.
+
+## Amendment 2026-12-22 (4): BnF covers (ATO-248)
+
+Inventaire and Open Library have no cover for many recent French books. The BnF cover service (`openapi.bnf.fr/couverture/image/image/recupererImage`, in beta) has many of them. Reuse must name the source and the day the cover came.
+
+- **Order of covers:** Inventaire, then the BnF, then Open Library. The Catalog composes the cover when it reads an Edition. A kept BnF cover never replaces an Inventaire cover. The BnF cover is about 400 px wide; the Open Library `-M` cover is about 180 px.
+- **Asked apart, never in a reader's wait.** The server checks one Edition every 10 s, in the background (`checkBnfCover`, started at the first health check). It takes the newest Edition with no Inventaire cover that the BnF was not asked about yet, or that had no BnF cover 30 days ago. One loop covers ISBN lookups, refreshes, Edition Line fills, the nightly watch and the Editions the Catalog knew before. After a BnF fault (network, a status other than 404 or 500), it writes nothing and rests one hour.
+- **Kept in `catalog.sqlite`** (table `bnf_cover`): the day of the check and, for a found cover, the picture shrunk on the server to WebP 400 px wide (about 40 KB). A 404 or 500 means no cover now: the Edition keeps its place holder until the next check, 30 days later. A found cover is never asked again, and a fault never removes it.
+- **The browser never asks the BnF.** The cover path of the Atomes server serves the kept picture only; a request never makes the server ask the BnF.
+- **Credit:** the Book page shows "Cover: BnF, <day>" for a BnF cover. The Legal notice names the BnF as a source of covers.

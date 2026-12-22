@@ -14,6 +14,9 @@
 // pull request of ATO-186. `privacy.stores`, `privacy.readers` and `privacy.rights` changed with them.
 // `privacy.access*` (Access Requests, ADR 0025) and the date of 7 December 2026 are a
 // draft until the owner approves them in the pull request of ATO-210.
+// `privacy.admins-inventaire` (Series Corrections sent to Inventaire, ADR 0017 and 0020
+// amendments) and the date of 22 December 2026: approved by the owner on 2026-12-22 (ATO-202).
+// `privacy.bookhive` (Import from BookHive, ADR 0022 amendment): approved by the owner on 2026-12-22 (ATO-196).
 import Notice from '../components/Notice.astro';
 import AppShell from '../layouts/AppShell.astro';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
@@ -42,13 +45,14 @@ const sections = [
   { heading: t('privacy.readers-heading'), texts: [t('privacy.readers')] },
   {
     heading: t('privacy.admins-heading'),
-    texts: [t('privacy.admins'), t('privacy.admins-panel'), t('privacy.admins-identity'), t('privacy.admins-log')],
+    texts: [t('privacy.admins'), t('privacy.admins-panel'), t('privacy.admins-identity'), t('privacy.admins-inventaire'), t('privacy.admins-log')],
   },
   {
     heading: t('privacy.processors-heading'),
     texts: [
       mailProcessor ? t('privacy.processor-mail', mailProcessor) : notGiven(t, 'PRIVACY_MAIL_PROCESSOR'),
       backups ? backupText : t('privacy.no-backups'),
+      t('privacy.bookhive'),
       ...(analytics ? [t('privacy.processor-analytics', new URL(analytics.origin).host)] : []),
     ],
   },

@@ -48,6 +48,9 @@ export interface BookPage {
   // The reader's Cover Photo, for the first ISBN of their Copies that has one.
   // It shows in front of the Catalog cover (coverOf).
   photo?: { isbn: string; url: string };
+  // The BnF and the day it gave the cover (ATO-248), only when that cover is
+  // the one on the page: none for the other sources or behind a photo.
+  coverSource: Edition['coverSource'];
   status: Status;
   // Calendar days (day.ts); undefined on a record saved with none.
   startedAt: string | undefined;
@@ -137,6 +140,7 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
   const edition = workEdition(work, library, editions) ?? fromCatalog;
   const details = copies.find(({ value }) => value.details)?.value.details;
   const typedTitle = isEditionWork(work) ? details?.title : undefined;
+  const photo = photoOf(copies.map(({ value }) => value.isbn), library);
 
   return {
     work,
@@ -148,7 +152,8 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
     volume: edition && edition.volume !== null ? String(edition.volume) : (details?.volume ?? null),
     volumes: edition?.volumes ?? [],
     cover: edition ? coverUrl(edition) : null,
-    photo: photoOf(copies.map(({ value }) => value.isbn), library),
+    photo,
+    coverSource: photo ? undefined : edition?.coverSource,
     status: readingStatus?.status ?? 'unread',
     startedAt: readingStatus?.startedAt,
     finishedAt: readingStatus?.finishedAt,
