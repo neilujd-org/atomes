@@ -48,6 +48,11 @@ A word the reader attaches to Works or to a Series to group and filter them by t
 _Avoid_: Tag, genre, category, shelf
 _French_: Étiquette
 
+**Reading Goal**:
+The number of books a reader means to read in one year. Each read with a finish day in that year counts against it, the same count as "read" in Statistics. It is personal: a Profile never shows it.
+_Avoid_: Challenge, target, objective
+_French_: Objectif de lecture
+
 **Owned-Unread**:
 A Work the reader has at least one Copy of and whose Reading Status is *unread*.
 _Avoid_: Backlog, to-read pile, TBR

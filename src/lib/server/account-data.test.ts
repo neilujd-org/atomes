@@ -38,6 +38,7 @@ const app = 'https://atomes.test';
 const collections = [
   'app.atomes.copy',
   'app.atomes.follow',
+  'app.atomes.goal',
   'app.atomes.label',
   'app.atomes.loan',
   'app.atomes.readingStatus',

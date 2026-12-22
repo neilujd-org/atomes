@@ -77,6 +77,7 @@ describe('the Library API', () => {
   test.each([
     ['app.atomes.copy', { isbn: '9782723478991', works: ['wd:Q673'], details: { title: 'One Piece', volume: '1' }, createdAt }],
     ['app.atomes.follow', { series: 'wd:Q673', anchorIsbn: '9782723478991', status: 'following', updatedAt: createdAt }],
+    ['app.atomes.goal', { year: 2026, books: 24, createdAt, updatedAt: createdAt }],
     ['app.atomes.label', { name: 'Manga', works: ['wd:Q673'], createdAt }],
     ['app.atomes.loan', { copy: '3m6n2vlwqkc2a', borrower: 'Sam', lentAt: createdAt, createdAt }],
     ['app.atomes.readingStatus', { work: 'wd:Q673', isbn: '9782723478991', status: 'read', finishedAt: createdAt, updatedAt: createdAt }],

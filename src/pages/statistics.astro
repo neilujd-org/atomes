@@ -209,6 +209,69 @@ const t = translator(requestLanguage(Astro.request));
     font-size: var(--type-body);
   }
 
+  /* The Reading Goal (ATO-200): its heading and Change, a bar that stops at full, its line. */
+  .stats-goal {
+    display: grid;
+    gap: var(--space-8);
+  }
+
+  .stats-goal-head,
+  .stats-goal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+  }
+
+  .stats-goal-actions {
+    justify-content: flex-start;
+  }
+
+  .stats-goal-bar {
+    width: 100%;
+    height: var(--space-6);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--shade-faint);
+    appearance: none;
+    overflow: hidden;
+  }
+
+  .stats-goal-bar::-webkit-progress-bar {
+    background: var(--shade-faint);
+  }
+
+  .stats-goal-bar::-webkit-progress-value {
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+  }
+
+  .stats-goal-bar::-moz-progress-bar {
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+  }
+
+  .stats-goal-line {
+    margin: 0;
+    color: var(--text-quiet);
+    font-size: var(--type-small);
+  }
+
+  /* A number out of range: next to the field, as in Settings. */
+  .stats-goal .row-error {
+    margin: 0;
+    font-size: var(--type-small);
+  }
+
+  .stats-goal-label {
+    font-size: var(--type-small);
+  }
+
+  .stats-goal-set {
+    justify-self: start;
+  }
+
   .stats-tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -84,6 +84,23 @@ test.each([
   expect((library.get(account, status, 'wd:Q1') as { updatedAt: string }).updatedAt).toBe(remaining);
 });
 
+// ATO-200: one Reading Goal per year, keyed by the year; the newer one stays.
+test('a Reading Goal of the same year: the newer stays; another year is added', async () => {
+  const goal = (books: number, createdAt: string, updatedAt: string, year = 2026) => ({ $type: 'app.atomes.goal', year, books, createdAt, updatedAt });
+  library.put(account, 'app.atomes.goal', '2026', goal(24, early, mid));
+
+  const { body } = await send(
+    exportOf({ 'app.atomes.goal': [{ rkey: '2026', value: goal(12, early, early) }, { rkey: '2025', value: goal(30, early, late, 2025) }] }),
+  );
+
+  expect(body).toMatchObject({ kept: 1, added: 1 });
+  expect(library.get(account, 'app.atomes.goal', '2026')).toEqual(goal(24, early, mid));
+  expect(library.get(account, 'app.atomes.goal', '2025')).toEqual(goal(30, early, late, 2025));
+
+  await send(exportOf({ 'app.atomes.goal': [{ rkey: '2026', value: goal(40, early, late) }] }));
+  expect(library.get(account, 'app.atomes.goal', '2026')).toEqual(goal(40, early, late));
+});
+
 test('a record that is not there is added, and the write goes through onWrite', async () => {
   const { body } = await send(exportOf({ [copy]: [{ rkey: '3abc', value: copyValue(early) }] }));
 
