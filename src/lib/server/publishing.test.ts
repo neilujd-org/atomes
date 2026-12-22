@@ -166,10 +166,12 @@ describe('publishing', () => {
     await publishing.recordChanged(owner, 'app.atomes.copy', 'c1');
     library.put(owner, 'app.atomes.loan', 'l2', { $type: 'app.atomes.loan', copy: 'c3', borrower: 'Bob', lentAt: at, createdAt: at });
     await publishing.recordChanged(owner, 'app.atomes.loan', 'l2');
+    library.put(owner, 'app.atomes.goal', '2026', { $type: 'app.atomes.goal', year: 2026, books: 24, createdAt: at, updatedAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.goal', '2026');
 
     expect(keys()).toContain('app.atomes.copy/c3');
     expect(keys()).not.toContain('app.atomes.copy/c1');
-    expect(keys().some((key) => key.includes('loan'))).toBe(false);
+    expect(keys().some((key) => key.includes('loan') || key.includes('goal'))).toBe(false);
     expect(pds.calls.filter((call) => call.includes('listRecords'))).toEqual([]);
   });
 
