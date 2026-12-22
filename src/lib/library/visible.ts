@@ -11,7 +11,8 @@ export type Parts = Record<Part, boolean>;
 
 export const allPartsOff: Parts = { owned: false, statuses: false, toBuy: false, loans: false, follows: false, statistics: false };
 
-// `statistics` shows numbers, never records: it is read from the records of the other parts.
+// `statistics` shows numbers, never records: they count the whole Library without
+// what the reader Hid, whatever the other parts (profile-view.ts).
 export function visibleLibrary(library: Library, parts: Parts): Library {
   return {
     copies: parts.owned
