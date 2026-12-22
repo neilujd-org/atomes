@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { Edition } from '../catalog/catalog';
+import type { Language } from '../i18n/i18n';
 import type { Editions, Library } from './model';
 import { profileView } from './profile-view';
-import { allPartsOff, visibleLibrary, type Parts } from './visible';
+import { allPartsOff, visibleLibrary, type Part, type Parts } from './visible';
 
 const at = '2026-03-10T00:00:00.000Z';
 const isbn = '9782723478991';
@@ -43,9 +44,70 @@ describe('the Profile page content', () => {
   test('Owned books and Loans carry their dates and no borrower', () => {
     const { owned, loans } = view('owned', 'loans');
 
-    expect(owned).toEqual([{ title: 'One Piece', acquiredAt: 'Mar 10, 2026' }]);
-    expect(loans).toEqual([{ title: 'One Piece', lentAt: 'Mar 10, 2026', returnedAt: undefined }]);
+    expect(owned).toEqual([{ title: 'One Piece', volume: 'Volume 56', acquiredAt: 'Mar 10, 2026' }]);
+    expect(loans).toEqual([{ title: 'One Piece', volume: 'Volume 56', lentAt: 'Mar 10, 2026', returnedAt: undefined }]);
     expect(JSON.stringify(view('owned', 'loans'))).not.toContain('Marie');
+  });
+
+  describe('the Volume of a book (ATO-241)', () => {
+    const other = '9782723479882';
+    const omnibus = '9782344001943';
+    const oneShot = '9782070360024';
+    const typed = '9791099999078';
+    const known: Editions = new Map([
+      ...editions,
+      [other, { ...edition, isbn: other, work: { id: 'wd:Q2', title: 'One Piece 57' }, volumes: [57], volume: 57 }],
+      [omnibus, { ...edition, isbn: omnibus, work: { id: 'wd:Q3', title: 'One Piece 1-3' }, volumes: [1, 2, 3], volume: 1 }],
+      [oneShot, { ...edition, isbn: oneShot, title: 'L’Étranger', work: { id: 'wd:Q4', title: 'L’Étranger' }, series: null, volumes: [], volume: null }],
+    ]);
+    const books = [
+      { isbn, work: 'wd:Q1' },
+      { isbn: other, work: 'wd:Q2' },
+      { isbn: omnibus, work: 'wd:Q3' },
+      { isbn: oneShot, work: 'wd:Q4' },
+      { isbn: typed, work: `isbn:${typed}`, details: { title: 'Fanzine', volume: '2' } },
+    ];
+    const records: Library = {
+      copies: books.map(({ isbn, work, details }, index) => ({ rkey: `c${index}`, value: { isbn, works: [work], details, createdAt: at } })),
+      readingStatuses: books.map(({ isbn, work }) => ({ rkey: work, value: { work, isbn, status: 'read', updatedAt: at } })),
+      follows: [],
+      loans: books.map((_, index) => ({ rkey: `l${index}`, value: { copy: `c${index}`, borrower: 'Marie Curie', lentAt: at, createdAt: at } })),
+      toBuy: books.map(({ isbn }) => ({ rkey: isbn, value: { isbn, createdAt: at } })),
+    };
+    const shown = (language: Language, ...on: Part[]) => {
+      const parts: Parts = { ...allPartsOff, ...Object.fromEntries(on.map((name) => [name, true])) };
+      return profileView(visibleLibrary(records, parts), parts, known, language, new Date());
+    };
+    const rows = (list: { title: string | undefined; volume: string }[] | undefined) => list?.map(({ title, volume }) => [title, volume]);
+
+    test('two Volumes of one Series differ, an omnibus gives all its numbers, a book with no Volume gives its title only', () => {
+      const { owned, statuses, loans, toBuy } = shown('en', 'owned', 'statuses', 'loans', 'toBuy');
+      const fromCatalog = [
+        ['One Piece', 'Volume 56'],
+        ['One Piece', 'Volume 57'],
+        ['One Piece', 'Volumes 1–3'],
+        ['L’Étranger', ''],
+      ];
+
+      for (const list of [owned, statuses, loans]) expect(rows(list)).toEqual([...fromCatalog, ['Fanzine', 'Volume 2']]);
+      expect(rows(toBuy)).toEqual([...fromCatalog, [typed, '']]);
+    });
+
+    test('in the language of the visitor', () => {
+      expect(rows(shown('fr', 'toBuy').toBuy)?.slice(0, 3)).toEqual([
+        ['One Piece', 'Tome 56'],
+        ['One Piece', 'Tome 57'],
+        ['One Piece', 'Tomes 1 à 3'],
+      ]);
+    });
+
+    test('a Loan of a Copy the page does not show gives no title and no Volume', () => {
+      expect(rows(shown('en', 'loans').loans)).toEqual(books.map(() => [undefined, '']));
+    });
+
+    test('a Volume typed on a Copy stays off when Owned books are off', () => {
+      expect(rows(shown('en', 'statuses').statuses)?.at(-1)?.[1]).toBe('');
+    });
   });
 
   test('Reading Statuses show paused as it is, and a status this app does not know as reading', () => {
@@ -54,6 +116,16 @@ describe('the Profile page content', () => {
     const parts: Parts = { ...allPartsOff, statuses: true };
 
     expect(profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date()).statuses?.map(({ status }) => status)).toEqual(['paused', 'reading']);
+  });
+
+  test('Followed Series list a Followed Series and no Dropped Series, as many as Statistics count (ATO-240)', () => {
+    const follow = { series: 'wd:S1', anchorIsbn: isbn, status: 'following' as const, updatedAt: at };
+    const records: Library = { ...library, follows: [{ rkey: 'wd:S1', value: follow }, { rkey: 'wd:S2', value: { ...follow, series: 'wd:S2', status: 'dropped' } }] };
+    const parts: Parts = { ...allPartsOff, follows: true, statistics: true };
+    const shown = profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date());
+
+    expect(shown.follows).toEqual([{ title: 'One Piece' }]);
+    expect(shown.statistics?.followed).toBe(1);
   });
 
   test('Reading Statuses list their earlier reads with their days, and Statistics count them (ATO-235)', () => {
