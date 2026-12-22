@@ -103,8 +103,9 @@ function isSearch(pathname) {
   return pathname === '/api/catalog/find' || pathname.startsWith('/api/catalog/find/');
 }
 
+// A cover, or the logo of a Series (ATO-60).
 function isCover(pathname) {
-  return /^\/api\/catalog\/editions\/[^/]+\/cover$/.test(pathname);
+  return /^\/api\/catalog\/editions\/[^/]+\/(?:cover|logo)$/.test(pathname);
 }
 
 // Serves the kept response; else asks the network and keeps a good one.
