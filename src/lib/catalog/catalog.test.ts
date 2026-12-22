@@ -8,12 +8,12 @@ import { createAccounts } from '../server/accounts';
 import { migrate, openDatabase } from '../server/migrate';
 import { librarySteps } from '../server/migrations';
 import { checkBackToSources, createIpLimit } from './access';
-import { answerChoose, answerCorrect, answerCover, answerEdition, answerEditions, answerFindSeries, answerSearch, answerUncorrect, answerVolumes } from './api';
+import { answerChoose, answerCorrect, answerCover, answerEdition, answerLogo, answerEditions, answerFindSeries, answerSearch, answerUncorrect, answerVolumes } from './api';
 import type { Catalog, Edition, LineSummary, SearchFound, SeriesFound } from './catalog';
 import { createCatalog } from './catalog';
 import { catalogSteps } from './migrations';
 import { fixtureDir, recordedFetch } from './recorded.fake';
-import { isCoverUrl, openLibrary, politeFetch, type SourceFetch } from './sources';
+import { isCoverUrl, isLogoUrl, logoUrl, openLibrary, politeFetch, type SourceFetch } from './sources';
 
 const onePiece1 = '9782723488525'; // 2013 printing, in its own BnF Series record (43702987)
 const onePiece56 = '9782723478991';
@@ -54,13 +54,13 @@ const noAccounts = { findDid: () => undefined };
 const dirs: string[] = [];
 const open: Catalog[] = [];
 
-// `covers`: what the cover hosts answer; the recorded sources answer the rest.
+// `covers`: what the cover and logo hosts answer; the recorded sources answer the rest.
 function setup(down: string[] = [], covers?: (url: string) => Response) {
   const dir = mkdtempSync(join(tmpdir(), 'atomes-catalog-'));
   dirs.push(dir);
   const file = join(dir, 'catalog.sqlite');
   const sources = recordedFetch(down);
-  const fetch: SourceFetch = (url) => (covers && isCoverUrl(url) ? Promise.resolve(covers(url)) : sources.fetch(url));
+  const fetch: SourceFetch = (url) => (covers && (isCoverUrl(url) || isLogoUrl(url)) ? Promise.resolve(covers(url)) : sources.fetch(url));
   const catalog = createCatalog({ file, fetch, host: 'catalog.test', accounts: noAccounts });
   open.push(catalog);
   // A second Catalog on the same file, as after a server restart.
@@ -1085,8 +1085,8 @@ describe('Dragon Ball, the 1993 edition and the 2003 Original edition (ADR 0010,
     old.prepare('update edition set edition_line = ?, bnf_id = null where isbn in (?, ?)').run(line1993, original[6], original[8]);
     old.prepare('delete from edition where isbn = ?').run(pastel[8]);
     const { user_version: version } = old.prepare('pragma user_version').get() as { user_version: number };
-    // Back to before `fillAgainForEditions`, which the 4 steps of the nightly watch follow.
-    old.exec(`pragma user_version = ${version - 5}`);
+    // Back to before `fillAgainForEditions`, which the 4 steps of the nightly watch and `seriesLogos` follow.
+    old.exec(`pragma user_version = ${version - 6}`);
     old.close();
 
     const migrated = reopen();
@@ -1728,6 +1728,119 @@ describe('GET /api/catalog/editions/{isbn}/cover', () => {
   });
 });
 
+describe('GET /api/catalog/editions/{isbn}/logo (ATO-60)', () => {
+  // Wikidata gives the Naruto Series (wd:Q26971382) the logo "Naruto logo.svg",
+  // through the Inventaire Series entity: Wikimedia renders it as a PNG.
+  const narutoLogo = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Naruto_logo.svg/330px-Naruto_logo.svg.png';
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const picture = (bytes: Uint8Array<ArrayBuffer> = png, type = 'image/png') => new Response(bytes, { headers: { 'content-type': type } });
+  const redirected = (url: string) => {
+    const response = picture();
+    Object.defineProperty(response, 'url', { value: url });
+    return response;
+  };
+
+  test('a Series with a Wikidata logo says so; a Series with none does not', async () => {
+    const { catalog } = setup();
+
+    const naruto = await edition(await answerEdition(catalog, naruto1));
+    const onePiece = await edition(await answerEdition(catalog, onePiece56));
+
+    expect(naruto.series).toMatchObject({ id: 'wd:Q26971382', logo: true });
+    expect(onePiece.series).not.toHaveProperty('logo');
+  });
+
+  test('the server fetches the logo PNG once and serves it from SQLite, also after a restart', async () => {
+    const asked: string[] = [];
+    const { catalog, reopen } = setup([], (url) => {
+      asked.push(url);
+      return picture();
+    });
+
+    const first = await answerLogo(catalog, naruto1);
+    const again = await answerLogo(catalog, naruto1);
+    const offline = recordedFetch(['catalogue.bnf.fr', 'www.sudoc.fr', 'inventaire.io', 'openlibrary.org']);
+    const afterRestart = await answerLogo(reopen(offline.fetch), naruto1);
+
+    expect(first.status).toBe(200);
+    expect(first.headers.get('content-type')).toBe('image/png');
+    expect(first.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect(new Uint8Array(await first.arrayBuffer())).toEqual(png);
+    expect(new Uint8Array(await again.arrayBuffer())).toEqual(png);
+    expect(new Uint8Array(await afterRestart.arrayBuffer())).toEqual(png);
+    expect(asked).toEqual([narutoLogo]);
+  });
+
+  test.each<[string, () => Response]>([
+    ['Wikimedia has no such file', () => new Response('', { status: 404 })],
+    ['the answer is SVG, which can run scripts', () => picture(new TextEncoder().encode('<svg/>'), 'image/svg+xml')],
+    ['the answer is a JPEG: only PNG is a logo', () => picture(png, 'image/jpeg')],
+    ['the answer is a web page', () => picture(new TextEncoder().encode('<html>'), 'text/html')],
+    ['the picture is over 2 MB', () => picture(new Uint8Array(2 * 1024 * 1024 + 1))],
+    ['a redirect left Wikimedia', () => redirected('https://example.com/logo.png')],
+  ])('no logo when %s', async (_, answer) => {
+    const { catalog } = setup([], answer);
+
+    const response = await answerLogo(catalog, naruto1);
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: 'NoLogo' });
+  });
+
+  test('a Series with no logo asks Wikimedia nothing; a wrong ISBN is refused', async () => {
+    const asked: string[] = [];
+    const { catalog } = setup([], (url) => {
+      asked.push(url);
+      return picture();
+    });
+
+    expect((await answerLogo(catalog, onePiece56)).status).toBe(404);
+    expect((await answerLogo(catalog, unknown)).status).toBe(404);
+    expect((await answerLogo(catalog, '9782723478992')).status).toBe(400);
+    expect(asked.filter(isLogoUrl)).toEqual([]);
+  });
+
+  test('when Wikimedia is down, the answer says so', async () => {
+    const { catalog } = setup([], () => new Response('down', { status: 503 }));
+
+    expect((await answerLogo(catalog, naruto1)).status).toBe(503);
+  });
+
+  // The file name comes from Inventaire: untrusted text. The server builds the
+  // whole URL; a name that could leave the file path gives no logo.
+  test.each<[string, string | undefined]>([
+    ['Naruto logo.svg', narutoLogo],
+    ['Dargaud Logo.png', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Dargaud_Logo.png/330px-Dargaud_Logo.png'],
+    ['naruto logo.svg', narutoLogo],
+    ["JoJo's \"Bizarre\" logo.svg", expect.stringMatching(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/JoJo's_%22Bizarre%22_logo\.svg\/330px-JoJo's_%22Bizarre%22_logo\.svg\.png$/) as string],
+    ['LogoAsterix.jpg', undefined],
+    ['Logo.gif', undefined],
+    ['Logo.webp', undefined],
+    ['../../../etc/passwd.png', undefined],
+    ['a/b.png', undefined],
+    ['logo.png?width=9999', undefined],
+    ['logo.svg#x.png', undefined],
+    ['logo%2F..%2Fx.png', undefined],
+    ['.png', undefined],
+    ['', undefined],
+  ])('the logo URL of the file name %j', (file, url) => {
+    expect(logoUrl(file)).toEqual(url);
+  });
+
+  test.each([
+    [narutoLogo, true],
+    ['https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Naruto_logo.svg/330px-Naruto_logo.svg.png', true],
+    ['http://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/a.png', false],
+    ['https://upload.wikimedia.org/wikipedia/commons/c/c9/Naruto_logo.svg', false],
+    ['https://upload.wikimedia.org.example.com/wikipedia/commons/thumb/a.png', false],
+    ['https://commons.wikimedia.org/wiki/Special:FilePath/Naruto_logo.svg', false],
+    ['https://upload.wikimedia.org:8443/wikipedia/commons/thumb/a.png', false],
+  ])('only Wikimedia thumbnails are fetched as logos: %s', (url, allowed) => {
+    expect(isLogoUrl(url)).toBe(allowed);
+  });
+});
+
 describe('One Series across sources and identifiers (same_as, ADR 0010)', () => {
   const volumesOf = async (catalog: Catalog, isbn: string) =>
     ((await (await answerVolumes(catalog, isbn, signedOut)).json()) as { series: Edition['series']; volumes: Edition[] });
@@ -1833,7 +1946,7 @@ describe('One Series across sources and identifiers (same_as, ADR 0010)', () => 
 
     const linked = catalog.link(aterix.id, 'wd:Q42490');
 
-    expect(linked).toEqual({ id: 'wd:Q42490', title: 'Astérix', sameAs: [aterix.id] });
+    expect(linked).toEqual({ id: 'wd:Q42490', title: 'Astérix', sameAs: [aterix.id], logo: true });
     expect(catalog.series(aterix.id)).toEqual(linked);
     const body = (await (await answerVolumes(catalog, asterixWhiteIris, signedOut)).json()) as { series: Edition['series']; volumes: Edition[] };
     expect(body.series).toEqual(linked);

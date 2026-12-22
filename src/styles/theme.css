@@ -13,6 +13,8 @@
   --ink: light-dark(#17181c, #f1f1ec);
   --soft: light-dark(#ecece6, #25282e);
   --accent: light-dark(#2e46d1, #8a9bff);
+  /* The plate under a Series logo (ATO-60): light in both themes, so a logo in black lines stays visible on the dark ground. */
+  --logo-plate: light-dark(var(--surface), var(--ink));
   /*
    * The main action (CORE-122): filled cobalt, in light text, in both themes.
    * --accent is a light cobalt in dark, too pale under white text, so the fill
@@ -261,6 +263,9 @@
   --series-thumb: 96px;
   --series-sheet-cover: 56px;
   --series-narrow: 440px;
+  /* The Series logo plate (ATO-60): Wikimedia renders logos 330 px wide. */
+  --series-logo-width: 330px;
+  --series-logo-height: 128px;
   --spine-width: 14px;
   --spine-height: 44px;
   --radius-spine: 3px;
