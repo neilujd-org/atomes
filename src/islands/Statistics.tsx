@@ -179,6 +179,8 @@ export function Statistics({ sources }: { sources: Sources }) {
           format={format}
         />
 
+        <Ratings ratings={numbers.ratings} />
+
         <section class="stats-loans" aria-labelledby="stats-loans">
           <h2 class="small-heading" id="stats-loans">
             {t('stats.loans')}
@@ -287,6 +289,34 @@ function MostRead({ numbers, dimension, onDimension }: { numbers: Numbers; dimen
           </label>
         ))}
       </div>
+    </RankedBars>
+  );
+}
+
+// My ratings (ATO-239): the average and one bar per whole star of the Works
+// read in the period, and how many have no rating. No rated Work: that line
+// only; no read: nothing. The reader's own screen only (not the Profile).
+function Ratings({ ratings: { average, stars, unrated } }: { ratings: Numbers['ratings'] }) {
+  const note = unrated > 0 ? t('stats.unrated', unrated) : undefined;
+  if (average === null) {
+    return note ? (
+      <section class="stats-ratings" aria-labelledby="stats-ratings">
+        <h2 class="small-heading" id="stats-ratings">
+          {t('stats.ratings')}
+        </h2>
+        <p class="card stats-empty">{note}</p>
+      </section>
+    ) : null;
+  }
+  return (
+    <RankedBars
+      title={t('stats.ratings')}
+      nameHead={t('stats.rating')}
+      valueHead={t('stats.works')}
+      rows={stars.map(({ stars, count }) => ({ name: t('stats.rating-stars', stars), value: count }))}
+      note={note}
+    >
+      <p class="stats-rating-average">{t('stats.ratings-average', average)}</p>
     </RankedBars>
   );
 }

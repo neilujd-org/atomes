@@ -7,7 +7,7 @@
 // A Label deleted since is dropped later, by `liveQuery` (browse.ts).
 // One address sets the filters too: the "Add dates" link of Statistics
 // (ATO-144), for an entry with nothing saved yet.
-import { allBooks, searchIns, sorts, type LibraryQuery } from './browse';
+import { allBooks, ratingFilters, searchIns, sorts, type LibraryQuery, type RatingFilter } from './browse';
 import type { FlowMove } from './flow';
 import { statuses, type Status } from './reading-status';
 import type { StatsQuery } from './stats';
@@ -75,6 +75,8 @@ function savedQuery(asked: Fields): LibraryQuery {
     owned: typeof asked.owned === 'boolean' ? asked.owned : null,
     undated: asked.undated === true,
     catalogKnows: asked.catalogKnows === true,
+    // A state saved before ATO-239 has none: no rating filter.
+    rating: oneOf<RatingFilter | null>(ratingFilters, asked.rating, null),
   };
 }
 
