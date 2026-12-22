@@ -21,10 +21,10 @@ test('Add and mark as read, then Already mine: the book counts in All time, not 
   await expect(page.getByText(/has no date now: it counts in All time/)).toBeVisible();
   await islandsLoaded(page);
 
-  // No day in any year: the screen opens on All time. The foot line counts the book once (ATO-144).
+  // No day in any year: the screen opens on All time; the current year is still offered, for its Reading Goal (ATO-200). The foot line counts the book once (ATO-144).
   await page.goto('/statistics');
   await expect(lead(page)).toHaveText('1 read in all');
-  await expect(page.getByRole('group', { name: 'Period' }).getByRole('button')).toHaveText(['All time']);
+  await expect(page.getByRole('group', { name: 'Period' }).getByRole('button')).toHaveText(['All time', String(new Date().getFullYear())]);
   await expect(page.getByText('1 book read has no date. It counts in the totals, not by month.')).toBeVisible();
   await islandsLoaded(page);
 });

@@ -62,3 +62,15 @@ A reader who reads a book again lost the days of the read before. Decision of th
 - **Read again.** The Book page shows "Read again" when the status is *read*. It moves the current read to the list and starts a new one: status *reading*, start day today. Its toast has Undo. Only a finished read becomes an Earlier Read.
 - **The status control keeps its rules** and never touches the list, *unread* included. Only the reader's remove takes an Earlier Read out. The reader corrects its days on the Book page; a finish day before the start day is refused, as on the current read.
 - **Statistics.** Each Earlier Read counts as one book read, and its pages count again, in the period of its finish day, whatever the current status is. An Earlier Read with no day counts in All time and in no year, and its pages do not count. The "No date" filter of the Library includes a book with an Earlier Read with no finish day, so the reader can add it.
+
+## Amendment 2026-12-22: a Reading Goal for the year (ATO-200)
+
+A reader wants to set how many books they will read in a year, and see where they stand. Decisions of the owner (ATO-200 triage) and of the build:
+
+- **What counts:** each read with a finish day in the year, the same number as "read" for that year: a manga Volume is one book, a book read again counts again, a read with no finish day does not count. A Label filter or "Owned only" changes the count, never the goal.
+- **Where:** the Statistics screen of a year, and the share picture of that year (both formats). All time shows no goal. A Profile never shows it. The goal is a Library record (ADR 0010, amendment 2026-12-22).
+- **The years offered:** the current year always, and every year with a goal, next to the years with a date. The current year opens first when it has a goal.
+- **The plan line, current year only:** the books due by today are `goal × days passed ÷ days in the year`, rounded down, where days passed counts today and the year has 365 or 366 days (the device day, as everywhere in Statistics). The screen says "N ahead of plan", "N behind plan" or "on plan" for read − due. On 1 January nothing is due; on 31 December the whole goal is.
+- **Reached:** read ≥ goal says "Goal reached" with no plan line, and the bar stops at full. A past year says "Goal reached: 30 of 24" or "12 of 24".
+- **No goal:** one quiet "Set a Reading Goal" button, not an empty block.
+- Rejected: rounding the difference instead of the books due, which puts a reader one book behind for a fraction of a book.
