@@ -685,6 +685,16 @@ describe('Cover Photo', () => {
     expect(coverOf(onePiece56, library({ copies: [copy('3m2a')] }))).toBe('/api/catalog/editions/9782723478991/cover');
   });
 
+  // ATO-248: the BnF credit names the picture on the page, so a photo in front hides it.
+  test('a BnF cover behind a photo shows no BnF credit; with no photo the credit shows', () => {
+    const fromBnf: Edition = { ...onePiece56, coverSource: { source: 'BnF', day: '2026-12-22' } };
+    const bnfCatalog = new Map([[fromBnf.isbn, fromBnf]]);
+    const withPhoto = library({ copies: [copy('3m2a')], photos: new Map([[onePiece56.isbn, 'c3']]) });
+
+    expect(bookPage(work, withPhoto, bnfCatalog)).toMatchObject({ photo: { isbn: onePiece56.isbn }, coverSource: undefined });
+    expect(bookPage(work, library({ copies: [copy('3m2a')] }), bnfCatalog)).toMatchObject({ photo: undefined, coverSource: { source: 'BnF', day: '2026-12-22' } });
+  });
+
   test('a Library with no photo list (a Profile, the Gift Check) shows no photo', () => {
     expect(bookPage(typedWork, library({ copies: [typedCopy] }), catalog)?.photo).toBeUndefined();
   });

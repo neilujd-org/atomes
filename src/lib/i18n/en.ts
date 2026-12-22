@@ -6,6 +6,7 @@ type TileState = 'read' | 'owned' | 'missing' | 'read-not-owned';
 
 // A count in a sentence, as the language writes it (Intl).
 const number = (value: number) => new Intl.NumberFormat('en').format(value);
+const tenths = (value: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
 
 export const en = {
   // Frame (AppShell, ConnectionStatus, toasts)
@@ -39,6 +40,7 @@ export const en = {
   'link.add-photo': 'Add a photo',
   'link.to-buy': 'Open To Buy',
   'book.isbn': (isbn: string) => `ISBN ${isbn}`,
+  'book.cover-source': (day: string) => `Cover: BnF, ${day}`,
   'book.catalog-knows': 'The Catalog knows this book now',
   'book.catalog-knows-text': 'Use its title, authors and Series. Your typed details stay in the Copy.',
   'book.use-catalog': 'Use the Catalog details',
@@ -427,6 +429,27 @@ What this instance keeps: ${privacy}`,
   'import.kind.hidden': 'Hidden',
   'import.kind.profile': 'Profile',
   'import.kind.other': 'Other',
+  'bookhive.title': 'Import from BookHive',
+  'bookhive.hint': 'Reads the books of a BookHive library and adds them to your own Library, with their Reading Status, days and Rating. The BookHive library does not change.',
+  'bookhive.account': 'AT Protocol Account',
+  'bookhive.account-placeholder': 'alice.bsky.social',
+  'bookhive.read': 'Read my BookHive library',
+  'bookhive.checking': (done: number, total: number) => `Checking the books in the Catalog: ${done} of ${total}…`,
+  'bookhive.preview': (books: number, found: number, missing: number, unchecked: number) =>
+    `${books} ${books === 1 ? 'book' : 'books'}: ${found} found in the Catalog, ${missing} not found, ${unchecked} not checked.`,
+  'bookhive.check-again': 'Check again',
+  'bookhive.import': 'Import into my Library',
+  'bookhive.counts': (added: number, replaced: number, kept: number) => `Import finished: ${added} added, ${replaced} updated, ${kept} kept.`,
+  'bookhive.copies': (count: number) => `${count} ${count === 1 ? 'Copy' : 'Copies'} added.`,
+  'bookhive.reviews': (count: number) => (count === 1 ? '1 review was not imported.' : `${count} reviews were not imported.`),
+  'bookhive.duplicates': 'Possible duplicates: more than one book of the same Work.',
+  'bookhive.not-matched': 'Not found in the Catalog. Open one to find it with Search:',
+  'bookhive.no-account': 'No AT Protocol Account answers to this name. Check it, then try again.',
+  'bookhive.unreachable': 'This AT Protocol Account could not be read. Try again later.',
+  'bookhive.too-large': 'This library has more than 10,000 books: it cannot be imported.',
+  'bookhive.too-many': 'Too many tries. Try again in an hour.',
+  'bookhive.failed': 'The library could not be read. Try again.',
+  'bookhive.import-failed': 'The books could not be imported. Try again.',
   'settings.delete': 'Delete my account',
   'settings.delete-hint': 'Removes your Library and your Account from this instance. It cannot be undone.',
   'settings.about': 'About',
@@ -896,6 +919,11 @@ What this instance keeps: ${privacy}`,
   'library.undated': 'No date',
   'library.catalog': 'Catalog',
   'library.catalog-knows': 'Catalog knows',
+  // The rating filter (ATO-239): a minimum of whole stars, or the books read with no rating.
+  'library.rating': 'My rating',
+  'library.any-rating': 'Any rating',
+  'library.rating-at-least': (stars: number) => (stars === 5 ? '5 stars' : `${number(stars)}+ ${stars === 1 ? 'star' : 'stars'}`),
+  'library.no-rating': 'No rating',
   'library.label': 'Label',
   'library.all-labels': 'All Labels',
   'library.count': (shown: number, total: number, filtered: boolean) =>
@@ -1002,6 +1030,12 @@ What this instance keeps: ${privacy}`,
     return `${named} ${both || reads + copies > 1 ? 'have' : 'has'} no date. ${both || reads + copies > 1 ? 'They count' : 'It counts'} in the totals, not by month.`;
   },
   'stats.add-dates': 'Add dates',
+  // The ratings of the books read in the period (ATO-239).
+  'stats.ratings': 'My ratings',
+  'stats.rating': 'Rating',
+  'stats.rating-stars': (stars: number) => `${number(stars)} ${stars === 1 ? 'star' : 'stars'}`,
+  'stats.ratings-average': (average: number) => `${tenths(average)} out of 5 on average`,
+  'stats.unrated': (count: number) => `${number(count)} ${count === 1 ? 'book read has' : 'books read have'} no rating.`,
   'stats.goal.set': 'Set a Reading Goal',
   'stats.goal.title': (books: number) => `Goal: ${number(books)} ${books === 1 ? 'book' : 'books'}`,
   'stats.goal.change': 'Change',
@@ -1093,6 +1127,8 @@ What this instance keeps: ${privacy}`,
   'privacy.processor-mail': (processor: string) => `${processor} sends your Sign-in Codes, and the mail to a person an Admin adds: it receives the email address and the mail, for this only.`,
   'privacy.processor-backups': (processor: string) => `Every hour, an encrypted copy of the Library is sent to ${processor}, and kept for 30 days.`,
   'privacy.no-backups': 'No copy of the Library leaves the server of this instance.',
+  // Import from BookHive (ATO-196): approved by the owner on 2026-12-22.
+  'privacy.bookhive': 'To import from BookHive, this server reads the public BookHive records of the AT Protocol Account you name, from its host.',
   // Draft (Rybbit audience measurement): to be approved by the owner, with the new date.
   'privacy.processor-analytics': (host: string) =>
     `To see how the instance is used, ${host} counts the visits with Rybbit: for each page, its address and title, the page you came from, your screen size, your language and your country. It sets no cookie, does not keep your IP address, and never learns your Account.`,
@@ -1140,9 +1176,9 @@ What this instance keeps: ${privacy}`,
   'legal.software-heading': 'The software',
   'legal.software': 'Atomes is open-source software under the GNU AGPL-3.0 license. Its source code is public: github.com/neilujd-org/atomes.',
   'legal.content-heading': 'Book covers and book facts',
-  'legal.content': 'Book covers belong to their publishers, and Series logos to their owners: they only illustrate the books of your Library. Book facts come from BnF, SUDOC (ABES), Inventaire, Open Library and Wikidata, and Series logos from Wikimedia Commons, under their own licenses. To ask for a cover or a text to be removed, write to the contact above.',
+  'legal.content': 'Book covers belong to their publishers, and Series logos to their owners: they only illustrate the books of your Library. Book facts come from BnF, SUDOC (ABES), Inventaire, Open Library and Wikidata, and Series logos from Wikimedia Commons, under their own licenses. Book covers come from Inventaire, the BnF cover service and Open Library; when a cover comes from the BnF, the page of the book names the BnF and the day the cover came. To ask for a cover or a text to be removed, write to the contact above.',
   'notice.not-set': (settings: string) => `Not given yet by the operator of this instance (${settings}).`,
-  'legal.updated': 'Last change: 19 November 2026.',
+  'legal.updated': 'Last change: 22 December 2026.',
 
   // Landing page (src/pages/welcome.astro, src/layouts/Landing.astro; M12, CORE-159).
   // Proper names in the credits stay as their authors write them.

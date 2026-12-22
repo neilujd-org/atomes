@@ -66,6 +66,8 @@ export default defineConfig({
       CATALOG_SOURCES: 'recorded',
       // What's new answers from the recorded GitHub Releases (src/lib/server/changelog.fake.ts).
       CHANGELOG_SOURCE: 'recorded',
+      // Import from BookHive reads a fake AT Protocol Account (src/lib/server/bookhive.fake.ts).
+      BOOKHIVE_SOURCE: 'recorded',
       DEV_TOOLBAR: 'off',
       DATA_DIR: 'data-e2e',
       LANDING_PAGE: 'on',
