@@ -181,7 +181,7 @@ _French_: Vérification cadeau
 ## Account
 
 **Account**:
-What a reader signs in to on an Atomes instance. It holds the reader's Library, and the reader reaches it with an email address, a linked AT Protocol Account, or both.
+What a reader signs in to on an Atomes instance. It holds the reader's Library, and the reader reaches it with an email address, a linked AT Protocol Account, or both. An Account with no activity for 2 years is deleted, after one warning mail when it has an email address.
 _Avoid_: User, profile (a Profile is what others see of it), member
 _French_: Compte
 

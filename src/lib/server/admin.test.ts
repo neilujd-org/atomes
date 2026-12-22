@@ -487,7 +487,7 @@ describe('the Accounts part', () => {
     accounts.seen(account, Date.UTC(2026, 10, 21, 0, 1));
     expect(stored()).toBe('2026-11-21');
     // Nothing else of the request is kept: the Account row holds its ID, its sign-up and this day.
-    expect(Object.keys(db.prepare('select * from account where id = ?').get(account) as object).sort()).toEqual(['added_by_admin', 'added_from_request', 'created_at', 'id', 'last_active_day']);
+    expect(Object.keys(db.prepare('select * from account where id = ?').get(account) as object).sort()).toEqual(['added_by_admin', 'added_from_request', 'created_at', 'id', 'inactive_warning_day', 'last_active_day']);
   });
 });
 

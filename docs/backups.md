@@ -116,6 +116,8 @@ After a real loss, restore into the app's own volume instead:
 3. Run steps 3 and 4 with `-v "$VOLUME":/data` instead of `-v atomes-restore:/data`.
 4. **Start** the app. The server opens the restored files and makes new `-wal` and `-shm` files.
 
+A restore brings back the Accounts deleted since the stamp, also those deleted for 2 years with no activity (ADR 0016, amendment 2026-12-22). The server deletes these again with the same rules: at its first health check after the start if they are still due, with no new mail when their warning in the backup is at least 30 days old.
+
 ## Before a one-off repair
 
 A script that rewrites reader records, like `scripts/repair-shared-works.ts` (`docs/staging-coolify.md`, "Repair records on shared Works"), runs only after a fresh backup: run `node dist/backup.mjs backup` in the app Terminal and check that it prints `backup <stamp>: library.sqlite, catalog.sqlite`. If the repair goes wrong, restore that stamp into the app's own volume (above).

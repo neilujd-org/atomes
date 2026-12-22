@@ -14,6 +14,9 @@
 // pull request of ATO-186. `privacy.stores`, `privacy.readers` and `privacy.rights` changed with them.
 // `privacy.access*` (Access Requests, ADR 0025) and the date of 7 December 2026 are a
 // draft until the owner approves them in the pull request of ATO-210.
+// `privacy.inactive` (the delete of an Account with no activity for 2 years), the end of
+// `privacy.rights` and of `privacy.processor-mail`, and the date of 22 December 2026 are a
+// draft until the owner approves them in the pull request of ATO-78.
 import Notice from '../components/Notice.astro';
 import AppShell from '../layouts/AppShell.astro';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
@@ -59,7 +62,7 @@ const sections = [
     texts: [t('privacy.profile'), t('privacy.profile-guests'), t('privacy.profile-gift-check'), t('privacy.profile-published'), t('privacy.profile-ended')],
   },
   { heading: t('privacy.basis-heading'), texts: [t('privacy.basis')] },
-  { heading: t('privacy.rights-heading'), texts: [t('privacy.rights'), ...(backups ? [t('privacy.rights-backups')] : []), t('privacy.requests')] },
+  { heading: t('privacy.rights-heading'), texts: [t('privacy.rights'), t('privacy.inactive'), ...(backups ? [t('privacy.rights-backups')] : []), t('privacy.requests')] },
 ];
 ---
 
