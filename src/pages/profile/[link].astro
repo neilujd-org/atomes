@@ -134,11 +134,19 @@ const stats = view?.statistics;
             <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
             {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <ul>
-                {view.statuses.map(({ title, status, startedAt, finishedAt }) => (
+                {view.statuses.map(({ title, status, startedAt, finishedAt, earlierReads }) => (
                   <li>
                     {title} <span class="quiet">· {t(`status.${status}`)}</span>
                     {startedAt && <span class="quiet"> · {t('profile.started', startedAt)}</span>}
                     {finishedAt && <span class="quiet"> · {t('profile.finished', finishedAt)}</span>}
+                    {earlierReads.map((read) => (
+                      <span class="quiet earlier-read">
+                        {t('profile.earlier-read')}
+                        {read.startedAt && ` · ${t('profile.started', read.startedAt)}`}
+                        {read.finishedAt && ` · ${t('profile.finished', read.finishedAt)}`}
+                        {!read.startedAt && !read.finishedAt && ` · ${t('profile.no-day')}`}
+                      </span>
+                    ))}
                   </li>
                 ))}
               </ul>
@@ -280,6 +288,11 @@ const stats = view?.statistics;
 
   .profile .quiet {
     color: var(--text-quiet);
+  }
+
+  /* Each Earlier Read on a line of its own under its Work (ATO-235). */
+  .profile .earlier-read {
+    display: block;
   }
 
   .profile .numbers {

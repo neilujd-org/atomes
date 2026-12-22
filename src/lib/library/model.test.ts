@@ -2,7 +2,23 @@ import { describe, expect, test } from 'vitest';
 import type { Edition } from '../catalog/catalog';
 import type { Copy } from './copy';
 import type { Loan } from './loan';
-import { addedOn, bookHref, bookIsbns, bookPage, dayCorrection, isOwned, languageName, lend, lineLabel, ownsWork, returnLoans, statusChange, type Library } from './model';
+import {
+  addedOn,
+  bookHref,
+  bookIsbns,
+  bookPage,
+  dayCorrection,
+  earlierReadChange,
+  isOwned,
+  languageName,
+  lend,
+  lineLabel,
+  ownsWork,
+  readAgain,
+  returnLoans,
+  statusChange,
+  type Library,
+} from './model';
 import type { ReadingStatus, Status } from './reading-status';
 import type { Saved } from './records';
 
@@ -48,6 +64,7 @@ describe('Book page', () => {
       status: 'unread',
       startedAt: undefined,
       finishedAt: undefined,
+      earlierReads: [],
       copies: [{ rkey: '3m2a', isbn: onePiece56.isbn, edition: 'Glénat · French · 18 x 12 cm', loan: undefined, pastLoans: [] }],
     });
   });
@@ -181,6 +198,7 @@ describe('Book page', () => {
       cover: null,
       status: 'read',
       finishedAt: '2026-11-06T00:00:00.000Z',
+      earlierReads: [],
       copies: [{ rkey: '3m2a', isbn, edition: '', loan: undefined, pastLoans: [] }],
     });
   });
@@ -497,6 +515,69 @@ describe('The reader corrects a day on the Book page', () => {
   test('finished before started is refused, from either field', () => {
     expect(dayCorrection(read, 'finishedAt', '2026-10-31', now)).toEqual({ problem: 'finished-before-started' });
     expect(dayCorrection(read, 'startedAt', '2026-11-05', now)).toEqual({ problem: 'finished-before-started' });
+  });
+});
+
+describe('Read again (ATO-235)', () => {
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const read = status('read', '2026-11-04T00:00:00.000Z', '2026-11-01T00:00:00.000Z').value;
+
+  test('a new read starts today and the read before goes into the earlier reads', () => {
+    expect(readAgain(read, now)).toStrictEqual({
+      work,
+      isbn: onePiece56.isbn,
+      status: 'reading',
+      startedAt: '2026-12-07T00:00:00.000Z',
+      earlierReads: [{ startedAt: '2026-11-01T00:00:00.000Z', finishedAt: '2026-11-04T00:00:00.000Z' }],
+      updatedAt: '2026-12-07T12:00:00.000Z',
+    });
+  });
+
+  test('a read with no day is kept as a read with no day, after the earlier reads there are', () => {
+    const twice = { ...status('read').value, earlierReads: [{ finishedAt: '2020-05-01T00:00:00.000Z' }] };
+
+    expect(readAgain(twice, now).earlierReads).toStrictEqual([{ finishedAt: '2020-05-01T00:00:00.000Z' }, {}]);
+  });
+
+  test('a change of the status control keeps the earlier reads, "not yet" included', () => {
+    const reread = library({ readingStatuses: [{ rkey: work, value: readAgain(read, now) }] });
+
+    for (const chosen of ['read', 'paused', 'abandoned', 'unread'] as const) {
+      expect(statusChange(work, onePiece56.isbn, chosen, reread, now, { dated: true })?.earlierReads).toHaveLength(1);
+      expect(statusChange(work, onePiece56.isbn, chosen, reread, now, { dated: false })?.earlierReads).toHaveLength(1);
+    }
+  });
+
+  test('the Book page lists the earlier reads, the latest first, each with its place in the record', () => {
+    const value = { ...status('reading').value, earlierReads: [{ finishedAt: '2024-01-01T00:00:00.000Z' }, {}, { finishedAt: '2025-01-01T00:00:00.000Z' }] };
+
+    expect(bookPage(work, library({ readingStatuses: [{ rkey: work, value }] }), catalog)?.earlierReads).toEqual([
+      { at: 2, startedAt: undefined, finishedAt: '2025-01-01T00:00:00.000Z' },
+      { at: 0, startedAt: undefined, finishedAt: '2024-01-01T00:00:00.000Z' },
+      { at: 1, startedAt: undefined, finishedAt: undefined },
+    ]);
+  });
+});
+
+describe('The reader corrects or removes an earlier read', () => {
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const reading = { ...status('reading').value, earlierReads: [{ startedAt: '2026-11-01T00:00:00.000Z', finishedAt: '2026-11-04T00:00:00.000Z' }, {}] };
+
+  test('a day typed is saved on that read only', () => {
+    expect(earlierReadChange(reading, 1, { field: 'finishedAt', typed: '2025-03-02' }, now)).toMatchObject({
+      earlierReads: [reading.earlierReads[0], { finishedAt: '2025-03-02T00:00:00.000Z' }],
+      updatedAt: '2026-12-07T12:00:00.000Z',
+    });
+  });
+
+  test('finished before started is refused, as on the current read', () => {
+    expect(earlierReadChange(reading, 0, { field: 'finishedAt', typed: '2026-10-31' }, now)).toEqual({ problem: 'finished-before-started' });
+  });
+
+  test('remove takes that read out; the last one removed leaves no list', () => {
+    const once = earlierReadChange(reading, 0, 'remove', now) as ReadingStatus;
+    expect(once.earlierReads).toStrictEqual([{}]);
+    expect('earlierReads' in (earlierReadChange(once, 0, 'remove', now) as ReadingStatus)).toBe(false);
   });
 });
 

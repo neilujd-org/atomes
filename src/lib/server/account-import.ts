@@ -9,6 +9,7 @@
 // fails is skipped and listed. The merge rules are in ADR 0022. Writes go
 // through the Library store, so devices learn them at their next sync.
 import { isSeriesId, isWorkId } from '../library/ids';
+import { joinReads } from '../library/reads';
 import { lexicons } from '../library/records';
 import { hiddenKinds, type HiddenKind } from '../library/hidden';
 import type { AccountId } from './accounts';
@@ -57,6 +58,7 @@ const labelKey = /^[\w.~-]{1,64}$/;
 const copyCollection = 'app.atomes.copy';
 const labelCollection = 'app.atomes.label';
 const loanCollection = 'app.atomes.loan';
+const readingStatusCollection = 'app.atomes.readingStatus';
 
 // The date of a version: `updatedAt`, else `createdAt`. No date counts as the oldest.
 function stamp(value: unknown): number {
@@ -118,14 +120,19 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
     library.put(account, collection, rkey, value);
     onWrite?.(collection, rkey);
   };
-  // The newer version stays; equal dates keep the existing one.
+  // The newer version stays; equal dates keep the existing one. Two Reading
+  // Statuses also join their reads (joinReads).
   function merge(collection: string, rkey: string, value: Json) {
-    const existing = library.get(account, collection, rkey);
+    const existing = library.get(account, collection, rkey) as Json | undefined;
     if (existing === undefined) {
       write(collection, rkey, value);
       report.added += 1;
-    } else if (stamp(value) > stamp(existing)) {
-      write(collection, rkey, value);
+      return;
+    }
+    const [newer, older] = stamp(value) > stamp(existing) ? [value, existing] : [existing, value];
+    const next = collection === readingStatusCollection ? joinReads(newer, older) : newer;
+    if (next !== existing) {
+      write(collection, rkey, next);
       report.replaced += 1;
     } else report.kept += 1;
   }

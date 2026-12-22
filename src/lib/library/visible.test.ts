@@ -34,6 +34,15 @@ describe('the records a visitor may see', () => {
     expect(JSON.stringify(visibleLibrary(library, on('loans')))).not.toContain('Marie');
   });
 
+  test('earlier reads go through with their days only (ATO-235)', () => {
+    const extra = { finishedAt: at, note: 'secret' } as { finishedAt: string };
+    const reread: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, earlierReads: [extra, {}] } }] };
+
+    expect(visibleLibrary(reread, on('statuses')).readingStatuses[0].value.earlierReads).toStrictEqual([{ finishedAt: at }, {}]);
+    expect(JSON.stringify(visibleLibrary(reread, on('statuses')))).not.toContain('secret');
+    expect('earlierReads' in visibleLibrary(library, on('statuses')).readingStatuses[0].value).toBe(false);
+  });
+
   test('a Follow keeps no private mark', () => {
     expect(JSON.stringify(visibleLibrary(library, on('follows')))).not.toContain('dismissed');
     expect(JSON.stringify(visibleLibrary(library, on('follows')))).not.toContain('otherEditions');

@@ -91,3 +91,11 @@ The sync made the published collections on the PDS equal to what the instance wa
 - **Records published before this change**: an Account that published before the list existed takes every record of the published collections on its PDS as its own, once, at its next sync (the rule before this change). While sharing by category still has to delete its records for an Account (`sharing_pending`), publishing takes the Reading Statuses and Follows on the PDS as its own, as before, so a Hidden Work never stays public. From then on, the list decides.
 - Consequence: when an instance stops publishing, the records another instance published stay public. Each instance unpublishes its own.
 - Rejected: staging never writes to a real PDS (a staging test of publishing then needs its own AT Protocol Account anyway), and one AT Protocol Account publishes from one instance only (said in the docs, but nothing stops the second instance).
+
+## Amendment 2026-12-22: Earlier Reads on a Profile and in an import (ATO-235)
+
+A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decision of the owner, 2026-12-22:
+
+- **Profile.** The Reading Statuses part shows the Earlier Reads of each Work with their days, with no new switch. The PDS record of a Public Profile holds them, and Profile Statistics count them. A Hidden Work stays off the Profile with all its reads.
+- **Two Reading Statuses of one Work meet** (an import, or the repair of a Work the Catalog dropped, `scripts/repair-shared-works.ts`). The newer gives the status and the current read; on equal dates, the existing one stays. The Earlier Reads of both records join, and the finished current read of the older record joins too. A read with the same start and finish days as one already there counts once, the current read that stays included. Of the reads with no day, the larger number of the two records stays, so the same file imported twice changes nothing. The report counts a joined record as replaced.
+- Accepted limit: a read the reader removed or corrected can come back from an old export.

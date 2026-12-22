@@ -10,18 +10,20 @@
 // - a Reading Status moves to the Work the Catalog gives the Edition read now
 //   (`isbn:<isbn>` when it holds none): its record key is its Work, so the new
 //   record is put and the old one deleted. When a newer Reading Status is
-//   already there, it stays and the old one goes;
+//   already there, it stays and the old one goes; the reads of the older join
+//   the one that stays (src/lib/library/reads.ts, ATO-235);
 // - a Copy's dropped Work becomes the Work of the Copy's Edition, the same way;
 // - a Label is listed, not changed: a dropped Work stands for many Editions;
 //
 // Writes go through the Library store, so devices learn them at their next
 // sync. A published Public Profile follows at the next record change
 // (publishing.ts). Runs again with no change. Node runs it in the Docker image with type
-// stripping alone: no import outside `node:` and `./library-store.ts` (type imports are erased).
+// stripping alone: no import outside `node:`, `./library-store.ts` and `../library/reads.ts` (type imports are erased).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AccountId } from './accounts.ts';
+import { joinReads } from '../library/reads.ts';
 import { createLibraryStore, type StoredRecord } from './library-store.ts';
 
 // The collections of src/lib/library, whose modules Node cannot load here.
@@ -65,12 +67,14 @@ export function planRepair(reader: ReaderRecords, dropped: ReadonlySet<string>, 
     if (!stale(rkey, status.isbn)) continue;
     const target = workNow(status.isbn);
     const there = statuses.get(target);
-    if (!there || text(there.updatedAt) < text(status.updatedAt)) {
-      const moved = { ...status, work: target };
-      statuses.set(target, moved);
+    const moved = { ...status, work: target };
+    // The newer stays, and the reads of the older join it (joinReads).
+    const next = !there ? moved : text(there.updatedAt) < text(status.updatedAt) ? joinReads(moved, there) : joinReads(there, moved);
+    if (next !== there) {
+      statuses.set(target, next);
       const planned = puts.findIndex((put) => put.rkey === target);
       if (planned !== -1) puts.splice(planned, 1);
-      puts.push({ collection: collections.readingStatus, rkey: target, value: moved });
+      puts.push({ collection: collections.readingStatus, rkey: target, value: next });
     }
     deletes.push({ collection: collections.readingStatus, rkey });
     movedStatuses++;

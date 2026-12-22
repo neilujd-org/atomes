@@ -5,6 +5,7 @@
 import type { Language } from '../i18n/i18n';
 import { dateFieldValue, releaseDayText } from './day';
 import { libraryBooks } from './browse';
+import { earlierReadsOf, latestFirst } from './reads';
 import type { Editions, Library } from './model';
 import { statistics } from './stats';
 import { knownStatus, type Status } from './statuses';
@@ -13,7 +14,14 @@ import type { Parts } from './visible';
 export interface ProfileView {
   // Days are written as the language writes them; `title` is undefined for a Copy the page does not show.
   owned?: { title: string; acquiredAt: string | undefined }[];
-  statuses?: { title: string; status: Status; startedAt: string | undefined; finishedAt: string | undefined }[];
+  statuses?: {
+    title: string;
+    status: Status;
+    startedAt: string | undefined;
+    finishedAt: string | undefined;
+    // The earlier reads of a Work read again (ATO-235), the latest first.
+    earlierReads: { startedAt: string | undefined; finishedAt: string | undefined }[];
+  }[];
   toBuy?: { title: string }[];
   loans?: { title: string | undefined; lentAt: string; returnedAt: string | undefined }[];
   follows?: { title: string }[];
@@ -33,6 +41,7 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
       status: knownStatus(value.status),
       startedAt: day(value.startedAt),
       finishedAt: day(value.finishedAt),
+      earlierReads: latestFirst(earlierReadsOf(value)).map((read) => ({ startedAt: day(read.startedAt), finishedAt: day(read.finishedAt) })),
     }));
   }
   if (parts.toBuy) view.toBuy = library.toBuy.map(({ value }) => ({ title: titleOfIsbn(value.isbn) }));
