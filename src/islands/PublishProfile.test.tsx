@@ -116,6 +116,20 @@ describe('Also publish on my AT Protocol Account', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect([...cancelled.sets, ...later.sets]).toEqual([]);
     });
+
+    test('a confirm older than the round trip publishes nothing', async () => {
+      fakeServer({ ...linkedPublic, canPublish: false });
+      fireEvent.click(await screen.findByRole('switch'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
+      cleanup();
+
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+      const later = fakeServer(linkedPublic);
+      await screen.findByRole('switch');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      vi.restoreAllMocks();
+      expect(later.sets).toEqual([]);
+    });
   });
 
   test('says when changes are pending, and tries again', async () => {

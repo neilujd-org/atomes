@@ -24,8 +24,11 @@ function signInAgain() {
 }
 
 // The reader confirmed "Publish" and went to their PDS for the permission. In
-// this tab only; read and dropped at the next load.
+// this tab only; read and dropped at the next load. It holds the time the
+// confirm ends: a reader who never came back must not publish later, maybe as
+// another Account in the same tab.
 const afterConsent = 'atomes.publish-after-consent';
+const roundTrip = 10 * 60_000;
 
 // One client for the page: a new one each render would restart the load effect, which sets the state of Settings, which renders again.
 const liveClient = publishingClient();
@@ -79,10 +82,11 @@ export function PublishProfile({
   useEffect(() => {
     void (async () => {
       const loaded = await run(() => client.load());
-      if (sessionStorage.getItem(afterConsent) === null) return;
+      const until = sessionStorage.getItem(afterConsent);
+      if (until === null) return;
       sessionStorage.removeItem(afterConsent);
-      // Back from the PDS: publish only when the permission came with it.
-      if (loaded?.canPublish && loaded.public && !loaded.published) await run(() => client.setPublished(true));
+      // Back from the PDS in time: publish only when the permission came with it.
+      if (Date.now() < Number(until) && loaded?.canPublish && loaded.public && !loaded.published) await run(() => client.setPublished(true));
     })();
   }, [client, reload]);
 
@@ -101,7 +105,7 @@ export function PublishProfile({
     setAsked(undefined);
     if (!confirmed || !kind) return;
     if (kind === 'on' && needsConsent) {
-      sessionStorage.setItem(afterConsent, '1');
+      sessionStorage.setItem(afterConsent, String(Date.now() + roundTrip));
       signInAgain();
     } else void run(() => client.setPublished(kind === 'on'));
   }
