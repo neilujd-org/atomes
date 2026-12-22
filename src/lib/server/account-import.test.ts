@@ -12,6 +12,7 @@ import { createLibraryStore, type LibraryStore } from './library-store';
 import { openDatabase } from './migrate';
 import { librarySteps } from './migrations';
 import { createProfiles, type Profiles } from './profile';
+import { createCoverPhotos, maxPhotoBytes, maxPhotos, type CoverPhotos } from './cover-photos';
 
 const copy = 'app.atomes.copy';
 const label = 'app.atomes.label';
@@ -28,6 +29,7 @@ let accounts: Accounts;
 let library: LibraryStore;
 let profiles: Profiles;
 let hidden: Hidden;
+let photos: CoverPhotos;
 let account: AccountId;
 let written: string[];
 let imported: number;
@@ -40,6 +42,7 @@ beforeEach(() => {
   const db = openDatabase(file, librarySteps);
   profiles = createProfiles(db);
   hidden = createHidden(db);
+  photos = createCoverPhotos(db);
   account = accounts.ofDid('did:plc:reader');
   written = [];
   imported = 0;
@@ -63,6 +66,7 @@ async function send(file: unknown, size?: number): Promise<{ status: number; bod
     library,
     profiles,
     hidden,
+    photos,
     onWrite: (collection, rkey) => written.push(`${collection}/${rkey}`),
     onImported: () => void (imported += 1),
   });
@@ -353,6 +357,14 @@ test('a file over the size limit is refused', async () => {
   expect((await send(' '.repeat(largestImport + 1))).status).toBe(413);
 });
 
+test('the room of the Cover Photos is for photos only: more records, or more photos than an Account can have, are refused with nothing written', async () => {
+  const filler = 'x'.repeat(10 * 1024 * 1024);
+  expect((await send(exportOf({}, { note: filler }))).status).toBe(413);
+  const tooMany = Array.from({ length: maxPhotos + 1 }, () => ({ isbn: '9782723478991', type: 'image/jpeg', data: '' }));
+  expect((await send(exportOf({ [copy]: [{ rkey: '3a', value: copyValue(early) }] }, { photos: tooMany }))).status).toBe(413);
+  expect(library.changesSince(account, 0).records).toEqual([]);
+});
+
 test('a streamed file with no length stops being read once it passes the size limit', async () => {
   const chunk = new Uint8Array(64 * 1024).fill(32);
   let read = 0;
@@ -364,7 +376,7 @@ test('a streamed file with no length stops being read once it passes the size li
   });
   const request = new Request('https://atomes.test/api/account/import', { method: 'POST', body: endless, duplex: 'half' } as RequestInit);
 
-  const response = await importRequest(request, { account, library, profiles, hidden });
+  const response = await importRequest(request, { account, library, profiles, hidden, photos });
 
   expect(response.status).toBe(413);
   expect(read).toBeLessThan(largestImport + 4 * chunk.byteLength);
@@ -398,4 +410,48 @@ test('a Hidden mark or a Profile made Private tells the caller, so the PDS follo
   const { body } = await send(exportOf({}));
   expect(body.madePrivate).toBe(true);
   expect(imported).toBe(2);
+});
+
+// Cover Photos (ATO-34): base64 JPEG with its ISBN, under the same rules as the upload.
+const jpeg = (fill: number, size = 64) => Uint8Array.from({ length: size }, (_, at) => (at < 3 ? [0xff, 0xd8, 0xff][at] : fill));
+const photoEntry = (forIsbn: string, bytes: Uint8Array, type = 'image/jpeg') => ({ isbn: forIsbn, type, data: Buffer.from(bytes).toString('base64') });
+
+test('a Cover Photo comes in for an ISBN with a Copy, after the Copies of the file', async () => {
+  const { body } = await send(exportOf({ [copy]: [{ rkey: '3abc', value: copyValue(early) }] }, { photos: [photoEntry(isbn, jpeg(1))] }));
+
+  expect(body).toMatchObject({ added: 1, photosAdded: 1, skipped: 0 });
+  expect(photos.get(account, isbn)?.bytes).toEqual(jpeg(1));
+});
+
+test('an import never replaces a Cover Photo that is already there', async () => {
+  library.put(account, copy, '3abc', copyValue(early));
+  photos.put(account, isbn, jpeg(1));
+
+  const { body } = await send(exportOf({}, { photos: [photoEntry(isbn, jpeg(2))] }));
+
+  expect(body).toMatchObject({ photosAdded: 0, skipped: 0 });
+  expect(photos.get(account, isbn)?.bytes).toEqual(jpeg(1));
+});
+
+test('a Cover Photo that the upload would refuse is skipped and listed; the rest is imported', async () => {
+  library.put(account, copy, '3abc', copyValue(early));
+  library.put(account, copy, '3def', { ...copyValue(early), isbn: other });
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+  const { body } = await send(
+    exportOf({}, {
+      photos: [
+        photoEntry('9791099999993', jpeg(1)),
+        photoEntry(isbn, svg),
+        photoEntry(isbn, jpeg(1, maxPhotoBytes + 1)),
+        { isbn: other, type: 'image/jpeg', data: 42 },
+        'not a photo',
+        photoEntry(other, jpeg(3)),
+      ],
+    }),
+  );
+
+  expect(body).toMatchObject({ photosAdded: 1, skipped: 5 });
+  expect(body.skippedRecords.every((entry) => entry.collection === 'photo')).toBe(true);
+  expect(photos.list(account).map((photo) => photo.isbn)).toEqual([other]);
 });

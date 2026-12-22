@@ -2,8 +2,8 @@
 // ADR 0016, CORE-55), always for the Account of the browser session: no
 // request names an Account.
 //   GET  /api/account/export  One JSON file: every record of the Account, in
-//                             lexicon shape, by collection, its Hidden marks
-//                             and its identities.
+//                             lexicon shape, by collection, its Hidden marks,
+//                             its Cover Photos (base64) and its identities.
 //   POST /api/account/import  Merges an export file into the Library
 //                             (account-import.ts).
 //   POST /api/account/delete  Deletes the Account: records, Shared choices,
@@ -17,6 +17,7 @@ import type { AuthStore } from './auth-store';
 import type { Experimental } from './experimental';
 import { importRequest } from './account-import';
 import type { Hidden } from './hidden';
+import type { CoverPhotos } from './cover-photos';
 import type { Guests } from './guests';
 import type { GiftChecks } from './gift-checks';
 import type { Profiles } from './profile';
@@ -49,6 +50,8 @@ export interface DeleteDeps {
   guests: Pick<Guests, 'forget'>;
   // Its Gift Check counts (ADR 0022).
   giftChecks: Pick<GiftChecks, 'forget'>;
+  // Its Cover Photos (ATO-34).
+  photos: Pick<CoverPhotos, 'forget'>;
 }
 
 export interface AccountDataDeps extends DeleteDeps {
@@ -56,6 +59,7 @@ export interface AccountDataDeps extends DeleteDeps {
   hidden: Pick<Hidden, 'marks' | 'set' | 'forget'>;
   library: Pick<LibraryStore, 'changesSince' | 'get' | 'list' | 'put' | 'forget'>;
   profiles: Pick<Profiles, 'settings' | 'save' | 'forget'>;
+  photos: Pick<CoverPhotos, 'list' | 'get' | 'put' | 'isFull' | 'forget'>;
   // After each record the import writes, as the Library API does (the Profile mirror).
   onWrite?: (collection: string, rkey: string) => void;
   // After an import that added Hidden marks or made the Profile Private: the PDS must follow.
@@ -75,7 +79,7 @@ export async function handleAccountRequest(request: Request, deps: AccountDataDe
   return Response.json({ error: 'NotFound', message: 'Not found' }, { status: 404, headers: noStore });
 }
 
-function exportLibrary({ account, accounts, library, hidden, profiles }: AccountDataDeps): Response {
+function exportLibrary({ account, accounts, library, hidden, profiles, photos }: AccountDataDeps): Response {
   const records: Record<string, { rkey: string; value: unknown }[]> = Object.fromEntries(recordCollections.map((collection) => [collection, []]));
   for (const { collection, rkey, value } of library.changesSince(account, 0).records) {
     (records[collection] ??= []).push({ rkey, value });
@@ -85,7 +89,11 @@ function exportLibrary({ account, accounts, library, hidden, profiles }: Account
   const now = new Date();
   // The Profile settings, with no link: the import never brings a link (ADR 0022).
   const profile = { ...profiles.settings(account), link: undefined };
-  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records, hidden: hidden.marks(account), profile };
+  const photoList = photos.list(account).flatMap(({ isbn }) => {
+    const photo = photos.get(account, isbn);
+    return photo ? [{ isbn, type: 'image/jpeg', data: Buffer.from(photo.bytes).toString('base64') }] : [];
+  });
+  const body = { exportedAt: now.toISOString(), identities: { email, atprotoAccount: did }, records, hidden: hidden.marks(account), profile, photos: photoList };
   return new Response(JSON.stringify(body, null, 2), {
     headers: {
       ...noStore,
@@ -102,7 +110,7 @@ function exportLibrary({ account, accounts, library, hidden, profiles }: Account
 // push subscriptions, its Experimental switch, its sessions, its open Invites, its role, its
 // identities and the Account.
 // `sharedLeft`: the Shared or published records stay on the PDS, which could not be reached.
-export async function forgetAccount(account: AccountId, { accounts, library, sharing, publishing, auth, revoke, catalog, push, experimental, profiles, hidden, guests, giftChecks }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
+export async function forgetAccount(account: AccountId, { accounts, library, sharing, publishing, auth, revoke, catalog, push, experimental, profiles, hidden, guests, giftChecks, photos }: DeleteDeps): Promise<{ sharedLeft: boolean }> {
   const { did } = accounts.identitiesOf(account);
   const shared = await sharing.forget(account);
   const published = await publishing.forget(account);
@@ -116,6 +124,7 @@ export async function forgetAccount(account: AccountId, { accounts, library, sha
   hidden.forget(account);
   guests.forget(account);
   giftChecks.forget(account);
+  photos.forget(account);
   auth.forget(account, did);
   accounts.forget(account);
   return { sharedLeft };

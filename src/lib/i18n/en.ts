@@ -35,6 +35,8 @@ export const en = {
   // Shared words and links
   'link.home': 'Go to Home',
   'link.book-page': 'Open its Book page',
+  // Quick Add of a book the Catalog does not know (ATO-34): its Book page offers the photo.
+  'link.add-photo': 'Add a photo',
   'link.to-buy': 'Open To Buy',
   'book.isbn': (isbn: string) => `ISBN ${isbn}`,
   'book.catalog-knows': 'The Catalog knows this book now',
@@ -586,6 +588,19 @@ What this instance keeps: ${privacy}`,
   'book.lend-cancel': 'Cancel',
   'book.copy-more': (isbn: string) => `More actions for the Copy with ISBN ${isbn}`,
   'book.copy-removed': 'Copy removed.',
+  // Cover Photo (ATO-34): the reader's own photo for a book with no Catalog cover.
+  'book.photo': 'Cover Photo',
+  'book.photo-text': 'The Catalog has no cover for this book. Use your own photo: only you see it.',
+  'book.photo-catalog-cover': 'The Catalog has a cover for this book now. Remove your photo to show it.',
+  'book.photo-add': 'Add a photo',
+  'book.photo-replace': 'Replace the photo',
+  'book.photo-remove': 'Remove the photo',
+  'book.photo-offline': 'Adding a photo needs the network.',
+  'book.photo-added': 'Photo added.',
+  'book.photo-removed': 'Photo removed.',
+  'book.photo-failed': 'The photo was not saved. Try again.',
+  'book.photo-unreadable': 'This picture cannot be read. Choose another photo.',
+  'book.photo-too-many': (most: number) => `Your Library has ${most} photos, the most it can have. Remove one first.`,
   'book.read-again': 'Read again',
   'book.read-again-done': 'New read started.',
   'book.earlier-reads': 'Earlier reads',
@@ -1070,6 +1085,9 @@ What this instance keeps: ${privacy}`,
   'privacy.stores-heading': 'What the instance keeps',
   'privacy.stores':
     'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Labels, Followed Series and To Buy. Your Profile: its display name, Audience, Guests, Hidden marks and Gift Check setting. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
+  // ATO-34.
+  'privacy.stores-photos':
+    'Your Cover Photos: a photo you add as the cover of a book the Catalog has no cover for. It stays on this instance with your Library, and only you see it: never on your Profile, and never on your PDS. It is in your export, and it is deleted with its last Copy and with your Account.',
   // M13 (ADR 0020, CORE-167): draft, to be approved by the owner in the pull request.
   'privacy.stores-activity':
     'The last day on which you used the instance. For this, it keeps the day only: no time, no page, no IP address. Whether an Admin added your Account.',

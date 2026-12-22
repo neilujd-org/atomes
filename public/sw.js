@@ -42,9 +42,14 @@ const SHELL = [
 // (src/lib/catalog/device.ts).
 // Search answers (`/api/catalog/find`, ADR 0021) go to the network only: no
 // results stay on the device, and offline the screen says Search needs a connection.
-// Nothing else under /api/ or /oauth/ is cached, and nothing of the admin panel: the Library and the session
+// Nothing else under /api/ (but the Cover Photos, below) or /oauth/ is cached, and nothing of the admin panel: the Library and the session
 // stay on the device only in the local copy (src/lib/space/local-copy.ts).
 const CATALOG_CACHE = 'atomes-catalog';
+// The reader's Cover Photos (ATO-34): the list network first, so offline a screen
+// still knows which books have one; each picture cache first (its address
+// changes with each new photo). Library data: sign-out deletes this cache
+// (src/lib/auth/device-data.ts, src/lib/library/cover-photo.ts).
+const PHOTO_CACHE = 'atomes-photos';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -82,6 +87,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(event, CATALOG_CACHE));
   } else if (url.pathname.startsWith('/api/catalog/')) {
     event.respondWith(networkFirst(event, CATALOG_CACHE));
+  } else if (url.pathname === '/api/photos') {
+    event.respondWith(networkFirst(event, PHOTO_CACHE));
+  } else if (url.pathname.startsWith('/api/photos/')) {
+    event.respondWith(cacheFirst(event, PHOTO_CACHE));
   } else {
     event.respondWith(caches.match(request).then((cached) => cached ?? fetch(request)));
   }

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Edition } from '../lib/catalog/catalog';
 import { reportNetwork, reportWaiting } from '../lib/connection';
+import { loadPhotos } from '../lib/library/cover-photo';
 import { listGoals, type Goal } from '../lib/library/goal';
 import { listLabels, type Label } from '../lib/library/label';
 import { loadLibrary, waitingCount } from '../lib/library/library';
@@ -77,7 +78,14 @@ export function useLibraryListing(
       // `from` reads the store, or with `own.onDevice()` only the copy on this device.
       const read = async (from: Space, onDevice: boolean) => {
         const none = { records: [], stale: false };
-        const [records, listed, goalsListed] = await Promise.all([loadLibrary(from), labels ? listLabels(from) : none, goals ? listGoals(from) : none]);
+        // The Cover Photos come from the server: not in the first read from this device.
+        const [records, listed, goalsListed, photos] = await Promise.all([
+          loadLibrary(from),
+          labels ? listLabels(from) : none,
+          goals ? listGoals(from) : none,
+          onDevice ? undefined : loadPhotos(),
+        ]);
+        records.library.photos = photos;
         if (waitForCatalog) await askCatalog(records.library);
         return {
           library: records.library,
@@ -99,7 +107,7 @@ export function useLibraryListing(
           reportWaiting(fresh.waiting);
           loaded.current = true;
           setMessage(undefined);
-          const next = JSON.stringify([fresh.library, fresh.labels, fresh.goals]);
+          const next = JSON.stringify([fresh.library, fresh.labels, fresh.goals, [...(fresh.library.photos ?? [])]]);
           if (next === drawn) return;
           drawn = next;
           setRead({ library: fresh.library, labels: fresh.labels, goals: fresh.goals });
