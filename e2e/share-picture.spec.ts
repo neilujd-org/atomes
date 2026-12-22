@@ -130,7 +130,8 @@ test('a browser that cannot share a file shows Download only; one that can sends
   page.on('request', (request) => requests.push(request.url()));
   await dialog.getByRole('button', { name: 'Share the picture' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { shared: { name: string; type: string }[] }).shared)).toEqual([
-    expect.objectContaining({ name: expect.stringMatching(/^atomes-\d{4}-story\.png$/), type: 'image/png' }),
+    // The period in the name: the year with a book got this year, else all time (an empty Library).
+    expect.objectContaining({ name: expect.stringMatching(/^atomes-(\d{4}|all-time)-story\.png$/), type: 'image/png' }),
   ]);
   await expect(dialog.getByRole('status')).toHaveCount(0);
   expect(requests).toEqual([]);
