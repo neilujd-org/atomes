@@ -80,6 +80,17 @@ const t = translator(language);
 const indexable = !('x-robots-tag' in opened.headers);
 const name = profile?.name ?? locked?.name ?? '';
 const stats = view?.statistics;
+// Only the numbers of the parts that are on.
+const numbers = (
+  [
+    ['read', stats?.read],
+    ['added', stats?.added],
+    ['owned', stats?.ownedCopies],
+    ['reading', stats?.reading],
+    ['lent', stats?.lentNow],
+    ['followed', stats?.followed],
+  ] as const
+).filter(([, value]) => value !== undefined);
 ---
 
 <html lang={language}>
@@ -209,14 +220,13 @@ const stats = view?.statistics;
         stats && (
           <section aria-labelledby="part-statistics">
             <h2 id="part-statistics">{t('profile.part-statistics')}</h2>
-            <dl class="numbers">
-              <div><dt>{t('profile.stat-read')}</dt><dd data-stat="read">{stats.read}</dd></div>
-              <div><dt>{t('profile.stat-added')}</dt><dd data-stat="added">{stats.added}</dd></div>
-              <div><dt>{t('profile.stat-owned')}</dt><dd data-stat="owned">{stats.ownedCopies}</dd></div>
-              <div><dt>{t('profile.stat-reading')}</dt><dd data-stat="reading">{stats.reading}</dd></div>
-              <div><dt>{t('profile.stat-lent')}</dt><dd data-stat="lent">{stats.lentNow}</dd></div>
-              <div><dt>{t('profile.stat-followed')}</dt><dd data-stat="followed">{stats.followed}</dd></div>
-            </dl>
+            {numbers.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
+              <dl class="numbers">
+                {numbers.map(([key, value]) => (
+                  <div><dt>{t(`profile.stat-${key}`)}</dt><dd data-stat={key}>{value}</dd></div>
+                ))}
+              </dl>
+            )}
           </section>
         )
       }
