@@ -4,12 +4,14 @@
 // - the Catalog answers and covers the service worker kept, and the Editions
 //   the screens and Shelf Check keep in IndexedDB (src/lib/catalog/device.ts):
 //   the books looked up;
+// - the reader's Cover Photos and their list (src/lib/library/cover-photo.ts);
 // - the OAuth metadata that older versions of the service worker kept: it names
 //   the reader's PDS.
 // The app shell stays: its pages are kept by path, with no query (public/sw.js).
 import { catalogCacheName, stopKeeping } from '../catalog/device';
 import { indexedDbEditions, type EditionStore } from '../catalog/edition-store';
 import type { LocalCopy } from '../space/local-copy';
+import { photoCacheName } from '../library/cover-photo';
 
 export { catalogCacheName };
 // The OAuth cache of older versions.
@@ -32,6 +34,7 @@ export function deviceData(
         editions?.clear(),
         cacheStorage?.delete(catalogCacheName),
         cacheStorage?.delete(oauthCacheName),
+        cacheStorage?.delete(photoCacheName),
       ]);
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;

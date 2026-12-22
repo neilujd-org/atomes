@@ -8,7 +8,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';
-import { coverUrl } from '../lib/catalog/client';
 import { onDevice } from '../lib/catalog/device';
 import { pageLanguage, t } from '../lib/i18n/i18n';
 import { browse, clearAll, libraryBooks, liveQuery, searchIns, sorts, volumeLine, type Browsed, type LibraryBook, type LibraryQuery, type SearchIn, type SortBy } from '../lib/library/browse';
@@ -16,7 +15,7 @@ import type { FlowMove } from '../lib/library/flow';
 import { letterGroups } from '../lib/library/letters';
 import { savedLibraryState, type KeptWindow, type LibraryState } from '../lib/library/library-state';
 import { groupings, modes, readGrouping, readMode, saveGrouping, saveMode, type Grouping, type Mode } from '../lib/library/mode';
-import { bookHref, bookIsbns, workEdition } from '../lib/library/model';
+import { bookHref, bookIsbns, coverOf, workEdition, type Library as LibraryRecords } from '../lib/library/model';
 import { seriesHref } from '../lib/library/series';
 import { librarySeries, seriesCards, type LibrarySeries } from '../lib/library/series-mode';
 import { Chunks, useBookWindow, type WindowKeep } from './book-window';
@@ -289,7 +288,7 @@ export function Library({ sources }: { sources: Sources }) {
       ) : cards ? (
         <ul class="library-grid">
           {cards.map((each) => (
-            <SeriesCard key={`series ${each.cover.isbn}`} series={each} />
+            <SeriesCard key={`series ${each.cover.isbn}`} series={each} library={read.library} />
           ))}
         </ul>
       ) : listed ? (
@@ -597,14 +596,14 @@ function Book({ book, picked, onPick }: { book: LibraryBook; picked?: boolean; o
 }
 
 // Series mode: the Series in place of its books, as a card; it opens the Series page.
-function SeriesCard({ series }: { series: LibrarySeries }) {
+function SeriesCard({ series, library }: { series: LibrarySeries; library: LibraryRecords }) {
   const { cover } = series;
   return (
     <li>
       <a class="library-book library-series card" href={seriesHref(cover.isbn)}>
         <Cover
           class="library-cover"
-          src={coverUrl(cover)}
+          src={coverOf(cover, library)}
           title={cover.title}
           series={series.title}
           volumeTitle={cover.volumeTitle}

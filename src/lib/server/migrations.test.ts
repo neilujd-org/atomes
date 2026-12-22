@@ -220,9 +220,9 @@ describe('library.sqlite made before Profiles replaced sharing by category', () 
   const noticeName = 'sharing-ended-notice';
   const settingRows = (db: DatabaseSync) => db.prepare('select account, name from account_setting order by account, name').all();
 
-  // The step under test is the third from the end of librarySteps (the Guest language and the written records steps follow).
+  // The step under test is libraryV19 (index 19 of librarySteps): a fixed index, so a later step does not move it.
   function libraryWithSharing(file: string) {
-    const before = openDatabase(file, librarySteps.slice(0, -3));
+    const before = openDatabase(file, librarySteps.slice(0, 19));
     before.exec(`
       insert into shared_category values ('sharer', 'labels'), ('sharer', 'follows'), ('both', 'readingStatuses');
       insert into private_work values ('sharer', 'wd:Q1');
@@ -254,7 +254,7 @@ describe('library.sqlite made before Profiles replaced sharing by category', () 
 
   test('a library with no sharing at all gets no pending row and no notice', () => {
     const file = join(dir, 'library.sqlite');
-    openDatabase(file, librarySteps.slice(0, -3)).close();
+    openDatabase(file, librarySteps.slice(0, 19)).close();
 
     const db = openDatabase(file, librarySteps);
 
@@ -266,7 +266,7 @@ describe('library.sqlite made before Profiles replaced sharing by category', () 
 describe('library.sqlite made before the instance kept the records it wrote to the PDS', () => {
   test('each Account that published takes the records there as its own once; a later one does not', () => {
     const file = join(dir, 'library.sqlite');
-    const before = openDatabase(file, librarySteps.slice(0, -1));
+    const before = openDatabase(file, librarySteps.slice(0, 21));
     before.exec("insert into pds_publish (account, enabled, pending) values ('public', 1, 0), ('leaving', 0, 1)");
     before.close();
 

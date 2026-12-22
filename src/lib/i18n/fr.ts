@@ -35,6 +35,7 @@ export const fr: typeof en = {
   // Shared words and links
   'link.home': 'Aller à l’accueil',
   'link.book-page': 'Ouvrir la fiche du livre',
+  'link.add-photo': 'Ajouter une photo',
   'link.to-buy': 'Ouvrir À acheter',
   'book.isbn': (isbn) => `ISBN ${isbn}`,
   'book.catalog-knows': 'Le catalogue connaît ce livre maintenant',
@@ -553,6 +554,19 @@ Ce que cette instance garde : ${privacy}`,
   'book.lend-cancel': 'Annuler',
   'book.copy-more': (isbn) => `Autres actions pour l’exemplaire d’ISBN ${isbn}`,
   'book.copy-removed': 'Exemplaire retiré.',
+  // Photo de couverture (ATO-34) : la photo du lecteur pour un livre sans couverture du catalogue.
+  'book.photo': 'Photo de couverture',
+  'book.photo-text': 'Le catalogue n’a pas de couverture pour ce livre. Utilisez votre propre photo : vous seul la voyez.',
+  'book.photo-catalog-cover': 'Le catalogue a maintenant une couverture pour ce livre. Retirez votre photo pour l’afficher.',
+  'book.photo-add': 'Ajouter une photo',
+  'book.photo-replace': 'Remplacer la photo',
+  'book.photo-remove': 'Retirer la photo',
+  'book.photo-offline': 'Ajouter une photo demande le réseau.',
+  'book.photo-added': 'Photo ajoutée.',
+  'book.photo-removed': 'Photo retirée.',
+  'book.photo-failed': 'La photo n’a pas été enregistrée. Réessayez.',
+  'book.photo-unreadable': 'Cette image ne peut pas être lue. Choisissez une autre photo.',
+  'book.photo-too-many': (most: number) => `Votre bibliothèque a ${most} photos, le maximum. Retirez-en une d’abord.`,
   'book.read-again': 'Relire',
   'book.read-again-done': 'Nouvelle lecture commencée.',
   'book.earlier-reads': 'Lectures précédentes',
@@ -1026,6 +1040,9 @@ Ce que cette instance garde : ${privacy}`,
   'privacy.stores-heading': 'Ce que l’instance garde',
   'privacy.stores':
     'Votre compte : une adresse e-mail, le compte AT Protocol que vous avez lié, ou les deux. Votre bibliothèque : exemplaires, prêts, statuts de lecture, étiquettes, séries suivies et liste À acheter. Votre profil : son nom affiché, son audience, ses lecteurs autorisés, ses éléments masqués et le réglage de la vérification cadeau. Vos sessions, pour rester connecté. Une correction de série que vous faites garde votre compte comme auteur. Une Invitation que vous créez garde votre compte, et le compte qu’une personne a créé avec elle.',
+  // ATO-34.
+  'privacy.stores-photos':
+    'Vos photos de couverture : une photo que vous ajoutez comme couverture d’un livre pour lequel le catalogue n’en a pas. Elle reste sur cette instance avec votre bibliothèque, et vous seul la voyez : jamais sur votre profil, jamais sur votre PDS. Elle est dans votre export, et elle est supprimée avec son dernier exemplaire et avec votre compte.',
   // M13 (ADR 0020, CORE-167) : brouillon, à approuver par le propriétaire dans la pull request.
   'privacy.stores-activity':
     'Le dernier jour où vous avez utilisé l’instance. Pour cela, elle garde le jour seulement : ni heure, ni page, ni adresse IP. Si un administrateur a ajouté votre compte.',
