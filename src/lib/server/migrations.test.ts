@@ -220,7 +220,7 @@ describe('library.sqlite made before Profiles replaced sharing by category', () 
   const noticeName = 'sharing-ended-notice';
   const settingRows = (db: DatabaseSync) => db.prepare('select account, name from account_setting order by account, name').all();
 
-  // The step under test is the third from the end of librarySteps (the Guest language and the written records steps follow).
+  // The step under test is libraryV19 (index 19 of librarySteps): a fixed index, so a later step does not move it.
   function libraryWithSharing(file: string) {
     const before = openDatabase(file, librarySteps.slice(0, 19));
     before.exec(`

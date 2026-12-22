@@ -780,7 +780,9 @@ const answers = [
       const note = why === 'no-series' || count ? '' : t(`add.no-onboarding.${why}`, seriesTitle);
       const undatedNote = dated ? '' : t('add.undated');
 
-      const link = { href: bookHref(work), label: t('link.book-page') };
+      // A typed book has no Catalog cover: its Book page offers a Cover Photo (ATO-34), which needs the network.
+      const typed = state === 'sent' && !current.edition;
+      const link = { href: bookHref(work), label: t(typed ? 'link.add-photo' : 'link.book-page') };
       // Not for a refused save, nor an add with no day: there is no day to take.
       const action = state === 'refused' || !dated ? undefined : { label: t('add.already-mine'), run: () => void forgetDays(space, title, undated()) };
       const close = toast([t('add.added', title), undatedNote, await savedText(space, state), note].filter(Boolean).join(' '), {

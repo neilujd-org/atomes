@@ -9,7 +9,7 @@ import { createWatchLog, type WatchLog } from '../catalog/watch';
 import type { AdminDeps } from './admin';
 import { createAdminStore, type AdminStore } from './admin-store';
 import { openFile } from './migrate';
-import { accessRequestStore, accountStore, authDeps, emailSignInDeps, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryDatabase, libraryStore, profileStore, pushSubscriptions, roleStore, sharingService, publishingService } from './instance';
+import { accessRequestStore, accountStore, authDeps, coverPhotoStore, emailSignInDeps, experimentalSettings, hiddenStore, guestStore, giftCheckStore, libraryDatabase, libraryStore, profileStore, pushSubscriptions, roleStore, sharingService, publishingService } from './instance';
 import { accessRequests, legalFacts, settings } from './settings';
 import type { InventaireFetch } from './inventaire';
 import { createInventaireLinks, type InventaireLinks } from './inventaire-link';
@@ -69,6 +69,7 @@ export async function adminDeps(): Promise<AdminDeps> {
       hidden: hiddenStore(),
       guests: guestStore(),
       giftChecks: giftCheckStore(),
+      photos: coverPhotoStore(),
     },
     watch: watch(),
     inventaire,

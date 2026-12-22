@@ -136,7 +136,7 @@ const deps = () => ({
   sendMail,
   limits: codes,
   contact: 'ada@atomes.test',
-  deletion: { accounts, library, sharing, publishing: { forget: () => Promise.resolve({ publishedLeft: false }) }, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined }, giftChecks: { forget: () => undefined } },
+  deletion: { accounts, library, sharing, publishing: { forget: () => Promise.resolve({ publishedLeft: false }) }, auth, revoke: () => Promise.resolve(), catalog, push: { forget: () => undefined }, experimental: { forget: () => undefined }, profiles: { forget: () => undefined }, hidden: { forget: () => undefined }, guests: { forget: () => undefined }, giftChecks: { forget: () => undefined }, photos: { forget: () => undefined } },
   watch: createWatchLog(watchDb),
   inventaire: { fetch: inventaire.fetch, links: createInventaireLinks(db, box) },
 });

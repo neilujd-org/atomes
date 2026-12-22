@@ -379,9 +379,23 @@ const libraryV21: Step = (db) =>
     update pds_publish set claim = 1;
   `);
 
+// Cover Photos (cover-photos.ts, ATO-34): the reader's own JPEG for a book of
+// their Library with no Catalog cover, one per Account and ISBN. A reader record
+// in the export, not on the PDS.
+const libraryV22: Step = (db) =>
+  db.exec(`
+    create table cover_photo (
+      account text not null,
+      isbn text not null,
+      bytes blob not null,
+      version text not null,
+      primary key (account, isbn)
+    );
+  `);
+
 // The link of an Admin to their Inventaire account (ATO-202): the session
 // cookie sealed with SESSION_ENCRYPTION_KEY, never the password.
-const libraryV22: Step = (db) =>
+const libraryV23: Step = (db) =>
   db.exec(`
     create table inventaire_link (
       account text primary key,
@@ -415,5 +429,6 @@ export const librarySteps: readonly Step[] = [
   libraryV20,
   libraryV21,
   libraryV22,
+  libraryV23,
 ];
 export const authSteps = (accounts: { ofDid(did: Did): AccountId }): readonly Step[] => [authV0, authV1(accounts), authV2];
