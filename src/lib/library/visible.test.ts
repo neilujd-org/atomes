@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Library } from './model';
+import { noMarks, withoutHidden } from './hidden';
 import { allPartsOff, visibleLibrary, type Parts } from './visible';
 
 const at = '2026-11-01T00:00:00.000Z';
@@ -41,6 +42,22 @@ describe('the records a visitor may see', () => {
     expect(visibleLibrary(reread, on('statuses')).readingStatuses[0].value.earlierReads).toStrictEqual([{ finishedAt: at }, {}]);
     expect(JSON.stringify(visibleLibrary(reread, on('statuses')))).not.toContain('secret');
     expect('earlierReads' in visibleLibrary(library, on('statuses')).readingStatuses[0].value).toBe(false);
+  });
+
+  test('the rating goes with the Reading Statuses part only, and never for a Hidden Work (ATO-234)', () => {
+    const rated: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, rating: 7 } }] };
+    const hidden = withoutHidden(rated, { ...noMarks, works: ['wd:Q1'] }, [], new Map());
+
+    expect(visibleLibrary(rated, on('statuses')).readingStatuses[0].value.rating).toBe(7);
+    expect(JSON.stringify(visibleLibrary(rated, on('owned', 'toBuy', 'loans', 'follows', 'statistics')))).not.toContain('rating');
+    expect(JSON.stringify(visibleLibrary(hidden, on('statuses')))).not.toContain('rating');
+    expect('rating' in visibleLibrary(library, on('statuses')).readingStatuses[0].value).toBe(false);
+  });
+
+  test('a Dropped Series does not show (ATO-240)', () => {
+    const dropped = { rkey: 'f2', value: { ...library.follows[0].value, series: 'wd:S2', status: 'dropped' as const } };
+
+    expect(visibleLibrary({ ...library, follows: [...library.follows, dropped] }, on('follows')).follows.map(({ rkey }) => rkey)).toEqual(['f1']);
   });
 
   test('a Follow keeps no private mark', () => {
