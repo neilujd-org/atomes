@@ -9,7 +9,7 @@
 // fails is skipped and listed. The merge rules are in ADR 0022. Writes go
 // through the Library store, so devices learn them at their next sync.
 import { isSeriesId, isWorkId } from '../library/ids';
-import { joinReads } from '../library/reads';
+import { joinReadingStatuses } from '../library/reads';
 import { lexicons } from '../library/records';
 import { hiddenKinds, type HiddenKind } from '../library/hidden';
 import type { AccountId } from './accounts';
@@ -128,7 +128,7 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
     onWrite?.(collection, rkey);
   };
   // The newer version stays; equal dates keep the existing one. Two Reading
-  // Statuses also join their reads (joinReads).
+  // Statuses also join their reads and keep a rating (joinReadingStatuses).
   function merge(collection: string, rkey: string, value: Json) {
     const existing = library.get(account, collection, rkey) as Json | undefined;
     if (existing === undefined) {
@@ -137,7 +137,7 @@ export function importLibrary(file: unknown, { account, library, profiles, hidde
       return;
     }
     const [newer, older] = stamp(value) > stamp(existing) ? [value, existing] : [existing, value];
-    const next = collection === readingStatusCollection ? joinReads(newer, older) : newer;
+    const next = collection === readingStatusCollection ? joinReadingStatuses(newer, older) : newer;
     if (next !== existing) {
       write(collection, rkey, next);
       report.replaced += 1;

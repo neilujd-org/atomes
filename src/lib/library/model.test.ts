@@ -15,12 +15,14 @@ import {
   lend,
   lineLabel,
   ownsWork,
+  ratingChange,
   readAgain,
   returnLoans,
   statusChange,
   type Library,
 } from './model';
 import type { ReadingStatus, Status } from './reading-status';
+import { ratingOf } from './reads';
 import type { Saved } from './records';
 import { libraryBooks } from './browse';
 
@@ -580,6 +582,60 @@ describe('The reader corrects or removes an earlier read', () => {
     const once = earlierReadChange(reading, 0, 'remove', now) as ReadingStatus;
     expect(once.earlierReads).toStrictEqual([{}]);
     expect('earlierReads' in (earlierReadChange(once, 0, 'remove', now) as ReadingStatus)).toBe(false);
+  });
+});
+
+describe('Rating (ATO-234)', () => {
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const rated = { ...status('read', '2026-11-04T00:00:00.000Z', '2026-11-01T00:00:00.000Z').value, rating: 7 };
+  const ratedLibrary = library({ readingStatuses: [{ rkey: work, value: rated }] });
+
+  test('a rating of a Work with no Reading Status makes an unread record', () => {
+    expect(ratingChange(work, onePiece56.isbn, 8, library(), now)).toStrictEqual({
+      work,
+      isbn: onePiece56.isbn,
+      status: 'unread',
+      rating: 8,
+      updatedAt: '2026-12-07T12:00:00.000Z',
+    });
+  });
+
+  test('a new rating replaces the old one and changes nothing else', () => {
+    expect(ratingChange(work, onePiece56.isbn, 3, ratedLibrary, now)).toStrictEqual({ ...rated, rating: 3, updatedAt: '2026-12-07T12:00:00.000Z' });
+  });
+
+  test('remove takes the rating out and keeps the record, unread included; with no rating there is nothing to save', () => {
+    const removed = ratingChange(work, onePiece56.isbn, undefined, ratedLibrary, now);
+    expect(removed).toEqual({ ...rated, updatedAt: '2026-12-07T12:00:00.000Z', rating: undefined });
+    expect(removed && 'rating' in removed).toBe(false);
+    expect(ratingChange(work, onePiece56.isbn, undefined, library(), now)).toBeUndefined();
+    expect(ratingChange(work, onePiece56.isbn, 7, ratedLibrary, now)).toBeUndefined();
+  });
+
+  test('a value that is not a whole number from 1 to 10 is refused', () => {
+    for (const bad of [0, 11, 3.5, Number.NaN]) expect(() => ratingChange(work, onePiece56.isbn, bad, library(), now)).toThrow();
+  });
+
+  test('the rating stays through each status change, dated or not, "not yet" included', () => {
+    for (const chosen of ['reading', 'paused', 'abandoned', 'unread'] as const) {
+      expect(statusChange(work, onePiece56.isbn, chosen, ratedLibrary, now, { dated: true })?.rating).toBe(7);
+      expect(statusChange(work, onePiece56.isbn, chosen, ratedLibrary, now, { dated: false })?.rating).toBe(7);
+    }
+  });
+
+  test('the rating stays through Read again, a day corrected and each edit of an earlier read', () => {
+    const again = readAgain(rated, now);
+    expect(again.rating).toBe(7);
+    expect((dayCorrection(rated, 'startedAt', '2026-10-01', now) as ReadingStatus).rating).toBe(7);
+    expect((earlierReadChange(again, 0, { field: 'finishedAt', typed: '2026-11-05' }, now) as ReadingStatus).rating).toBe(7);
+    expect((earlierReadChange(again, 0, 'remove', now) as ReadingStatus).rating).toBe(7);
+  });
+
+  test('the rating of a record: a whole number from 1 to 10, else none', () => {
+    expect(ratingOf({ rating: 10 })).toBe(10);
+    for (const bad of [0, 11, 2.5, '7', null]) expect(ratingOf({ rating: bad })).toBeUndefined();
+    expect(ratingOf({})).toBeUndefined();
+    expect(bookPage(work, ratedLibrary, catalog)?.rating).toBe(7);
   });
 });
 

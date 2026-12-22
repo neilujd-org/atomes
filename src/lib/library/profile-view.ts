@@ -5,7 +5,7 @@
 import { translator, type Language } from '../i18n/i18n';
 import { dateFieldValue, releaseDayText } from './day';
 import { libraryBooks } from './browse';
-import { earlierReadsOf, latestFirst } from './reads';
+import { earlierReadsOf, latestFirst, ratingOf } from './reads';
 import type { Editions, Library } from './model';
 import { statistics } from './stats';
 import { knownStatus, type Status } from './statuses';
@@ -23,11 +23,14 @@ export interface ProfileView {
     finishedAt: string | undefined;
     // The earlier reads of a Work read again (ATO-235), the latest first.
     earlierReads: { startedAt: string | undefined; finishedAt: string | undefined }[];
+    // 1 to 10, half stars (ATO-234).
+    rating: number | undefined;
   }[];
   toBuy?: { title: string; volume: string }[];
   loans?: { title: string | undefined; volume: string; lentAt: string; returnedAt: string | undefined }[];
   follows?: { title: string }[];
-  statistics?: { read: number; added: number; ownedCopies: number; reading: number; lentNow: number; followed: number };
+  // A number of a part that is off is absent: it has no records to count, so 0 would be wrong.
+  statistics?: { read?: number; added?: number; ownedCopies?: number; reading?: number; lentNow?: number; followed?: number };
 }
 
 export function profileView(library: Library, parts: Parts, editions: Editions, language: Language, today: Date): ProfileView {
@@ -53,6 +56,7 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
       startedAt: day(value.startedAt),
       finishedAt: day(value.finishedAt),
       earlierReads: latestFirst(earlierReadsOf(value)).map((read) => ({ startedAt: day(read.startedAt), finishedAt: day(read.finishedAt) })),
+      rating: ratingOf(value),
     }));
   }
   if (parts.toBuy) view.toBuy = library.toBuy.map(({ value }) => named(value.isbn));
@@ -65,7 +69,18 @@ export function profileView(library: Library, parts: Parts, editions: Editions, 
   if (parts.follows) view.follows = library.follows.map(({ value }) => ({ title: editions.get(value.anchorIsbn)?.series?.title ?? value.series }));
   if (parts.statistics) {
     const count = statistics({ library, editions, labels: [], query: { period: 'all', label: null, ownedOnly: false }, language, today });
-    view.statistics = { read: count.read, added: count.added, ownedCopies: count.owned.copies, reading: count.reading, lentNow: count.loans.lentNow, followed: count.followed };
+    view.statistics = {
+      ...(parts.statuses && { read: count.read, reading: count.reading }),
+      ...(parts.owned && { added: count.added, ownedCopies: count.owned.copies }),
+      // Counted here: statistics() needs the Copy of a Loan, and Loans can show with Owned books off.
+      ...(parts.loans && { lentNow: lentNow(library) }),
+      ...(parts.follows && { followed: count.followed }),
+    };
   }
   return view;
+}
+
+// Two devices may each have opened a Loan of one Copy: it is lent once.
+function lentNow({ loans }: Library): number {
+  return new Set(loans.flatMap(({ value }) => (value.returnedAt === undefined ? [value.copy] : []))).size;
 }

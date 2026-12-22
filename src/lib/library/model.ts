@@ -10,7 +10,7 @@ import { dayOf, storedDay } from './day.ts';
 import type { Follow } from './follow';
 import type { Loan } from './loan';
 import type { ReadingStatus } from './reading-status';
-import { earlierReadsOf, latestFirst, withEarlierReads, type Read } from './reads.ts';
+import { earlierReadsOf, isRating, latestFirst, ratingOf, withEarlierReads, withRating, type Read } from './reads.ts';
 import { knownStatus, type Status } from './statuses.ts';
 import type { Saved } from './records';
 import type { ToBuy } from './to-buy';
@@ -54,6 +54,8 @@ export interface BookPage {
   // The earlier reads of a reader who read the Work again (ATO-235), the
   // latest first; `at` is the place of the read in the record.
   earlierReads: { at: number; startedAt: string | undefined; finishedAt: string | undefined }[];
+  // 1 to 10, half stars (ATO-234); undefined when the reader gave none.
+  rating: number | undefined;
   copies: BookCopy[];
 }
 
@@ -148,6 +150,7 @@ export function bookPage(work: string, library: Library, editions: Editions, lan
     startedAt: readingStatus?.startedAt,
     finishedAt: readingStatus?.finishedAt,
     earlierReads: latestFirst(readingStatus ? earlierReadsOf(readingStatus) : []).map(({ at, startedAt, finishedAt }) => ({ at, startedAt, finishedAt })),
+    rating: readingStatus && ratingOf(readingStatus),
     copies: copies.map(({ rkey, value }) => {
       const loans = loansOf(rkey, library);
       const open = loans.find(({ value: loan }) => loan.returnedAt === undefined);
@@ -252,8 +255,9 @@ export function statusChange(
   const current = currentReadingStatus(work, library);
   if ((current?.status ?? 'unread') === chosen) return undefined;
   const { startedAt, finishedAt } = dated ? datedDays(chosen, current?.startedAt, dayOf(now)) : { ...current };
-  // The earlier reads stay through every change (ATO-235): only the reader's remove takes one out.
-  return withEarlierReads(
+  // The earlier reads (ATO-235) and the rating (ATO-234) stay through every
+  // change: only the reader's remove takes them out.
+  const next = withEarlierReads(
     {
       work,
       isbn: current?.isbn ?? isbn,
@@ -264,6 +268,18 @@ export function statusChange(
     },
     current ? earlierReadsOf(current) : [],
   );
+  return withRating(next, current && ratingOf(current));
+}
+
+// The Reading Status to save when the reader gives, changes or removes
+// (`undefined`) the rating of a Work on the Book page (ATO-234), or undefined
+// when nothing changes. A Work with no record gets an unread one; removing
+// the rating keeps the record (unread and no record mean the same).
+export function ratingChange(work: string, isbn: string, rating: number | undefined, library: Library, now: Date): ReadingStatus | undefined {
+  if (rating !== undefined && !isRating(rating)) throw new Error(`Not a rating: ${String(rating)}`);
+  const current = readingStatusOf(work, library);
+  if ((current && ratingOf(current)) === rating) return undefined;
+  return withRating({ ...(current ?? { work, isbn, status: 'unread' as const }), updatedAt: now.toISOString() }, rating);
 }
 
 // "Read again" on the Book page, for a Work read (ATO-235): a new read starts

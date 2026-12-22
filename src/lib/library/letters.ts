@@ -4,7 +4,7 @@ import type { Language } from '../i18n/i18n';
 import { sortName, type LibraryBook, type SortBy } from './browse';
 
 export interface LetterGroup {
-  // "A" to "Z" or "#"; null for the one group of "Recently added".
+  // "A" to "Z" or "#"; null for the one group of a sort with no letters ("Recently added", "My rating").
   letter: string | null;
   // The id of the group on the screen, for the jump index.
   target: string;
@@ -14,7 +14,7 @@ export interface LetterGroup {
 export interface Listed {
   groups: LetterGroup[];
   // The letters with books, A to Z, then "#": each jumps to its group. Empty
-  // for "Recently added", and under `indexFrom` books.
+  // for a sort with no letters, and under `indexFrom` books.
   index: { letter: string; target: string }[];
 }
 
@@ -27,7 +27,7 @@ export const otherLetters = '#';
 
 // The text whose first letter names the group. Leading articles count
 // ("La Horde du Contrevent" is under L): the sort does not skip them either.
-const fields: Record<Exclude<SortBy, 'added'>, (book: LibraryBook) => string> = {
+const fields: Record<Exclude<SortBy, 'added' | 'rating'>, (book: LibraryBook) => string> = {
   title: (book) => book.title,
   author: (book) => sortName(book.authors[0] ?? ''),
   series: (book) => book.series ?? book.title,
@@ -35,7 +35,7 @@ const fields: Record<Exclude<SortBy, 'added'>, (book: LibraryBook) => string> = 
 
 // `books` come in the order of `sort` (browse), and keep it inside each group.
 export function letterGroups(books: LibraryBook[], sort: SortBy, language: Language): Listed {
-  if (sort === 'added') return { groups: books.length > 0 ? [{ letter: null, target: 'letter-added', books }] : [], index: [] };
+  if (sort === 'added' || sort === 'rating') return { groups: books.length > 0 ? [{ letter: null, target: `letter-${sort}`, books }] : [], index: [] };
 
   // Accents and case do not count, as in the sort: "é" and "E" are one letter.
   const { compare } = new Intl.Collator(language, { sensitivity: 'base' });

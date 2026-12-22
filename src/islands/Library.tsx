@@ -292,7 +292,7 @@ export function Library({ sources }: { sources: Sources }) {
           ))}
         </ul>
       ) : listed ? (
-        <LibraryList groups={listed.groups} keep={bookWindow} />
+        <LibraryList groups={listed.groups} sort={query.sort} keep={bookWindow} />
       ) : mode === 'flow' ? (
         <LibraryCoverFlow books={found.books} moved={moved} onMove={setMoved} wide={wide} />
       ) : (

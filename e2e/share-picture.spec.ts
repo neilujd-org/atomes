@@ -27,6 +27,9 @@ async function statisticsWithABook(page: Page, signIn: () => Promise<void>) {
   await islandsLoaded(page);
   await page.goto('/statistics');
   await expect(page.getByRole('region', { name: 'In short' })).toBeVisible();
+  // The copy on this device shows first; the sync with the server and the
+  // Catalog come after it. Wait for them, so that a later request is the share's.
+  await page.waitForLoadState('networkidle');
 }
 
 test('Download gives the Story and the Square PNG; the dialog closes with Escape, Close and Back; no request leaves the page', async ({ page, signIn }) => {

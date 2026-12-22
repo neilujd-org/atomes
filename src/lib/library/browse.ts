@@ -29,6 +29,8 @@ export interface LibraryBook {
   // One book counts once: the "No date" filter and the foot line of
   // Statistics (stats.ts) both count these books.
   undated: 'read' | 'copy' | null;
+  // 1 to 10, half stars (ATO-234); undefined when the reader gave none.
+  rating: number | undefined;
 }
 
 // The Volume of a book as every mode writes it, "Volume 9"; empty for a book with no Volume.
@@ -66,13 +68,14 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
           : owned.some(({ value }) => value.acquiredAt === undefined)
             ? 'copy'
             : null,
+      rating: page.rating,
     };
   });
 }
 
 export const searchIns = ['all', 'title', 'author', 'series', 'volumeTitle'] as const;
 export type SearchIn = (typeof searchIns)[number];
-export const sorts = ['title', 'author', 'series', 'added'] as const;
+export const sorts = ['title', 'author', 'series', 'added', 'rating'] as const;
 export type SortBy = (typeof sorts)[number];
 
 // What the toolbar asks for. A null filter takes every book.
@@ -214,6 +217,9 @@ function order(sort: SortBy, compare: Compare): (a: LibraryBook, b: LibraryBook)
       return (a, b) => compare(a.series ?? a.title, b.series ?? b.title) || compare(a.volume ?? '', b.volume ?? '') || byTitle(a, b);
     case 'added':
       return (a, b) => b.addedAt.localeCompare(a.addedAt) || byTitle(a, b);
+    // "My rating" (ATO-234): the highest first; a book with no rating goes last.
+    case 'rating':
+      return (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byTitle(a, b);
   }
 }
 
