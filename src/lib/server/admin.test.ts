@@ -1340,6 +1340,19 @@ describe('Series Corrections', () => {
     expect(JSON.stringify(logLines())).not.toContain(fakeAccount.username);
   });
 
+  test('a role revoked while Inventaire signs in keeps no session', async () => {
+    const cookie = asAdmin(alice);
+    const signIn = inventaire.fetch;
+    inventaire.fetch = async (url, init) => {
+      const answer = await signIn(url, init);
+      roles.revoke(accounts.ofDid(alice), null);
+      return answer;
+    };
+
+    expect((await link(cookie)).status).toBe(404);
+    expect(db.prepare('select * from inventaire_link').all()).toEqual([]);
+  });
+
   test('a wrong login is refused, and the sixth try in 15 minutes waits', async () => {
     const cookie = asAdmin(alice);
     const answers = [];

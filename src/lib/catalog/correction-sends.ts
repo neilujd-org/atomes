@@ -46,12 +46,15 @@ export interface CorrectionRow {
 export interface CorrectionSends {
   list(): CorrectionRow[];
   // For the Correction as it is now.
-  record(isbn: string, send: { state: SendState; uri?: string | null; reason?: string | null; written?: Edit[] }): void;
+  // Where the Correction puts the Edition now: take it before an await, and give it to `record`.
+  spot(isbn: string): Spot | undefined;
+  // `spot`: the one the Admin saw in the preview; by default, the one shown now.
+  record(isbn: string, send: { state: SendState; uri?: string | null; reason?: string | null; written?: Edit[] }, spot?: Spot): void;
   seriesUri(series: string): string | undefined;
   rememberSeries(series: string, uri: string): void;
 }
 
-type Spot = { series: number | null; edition_line: string | null; volume: number | null };
+export type Spot = { series: number | null; edition_line: string | null; volume: number | null };
 type Joined = {
   isbn: string;
   title: string;
@@ -113,8 +116,9 @@ export function createCorrectionSends(db: DatabaseSync, now: () => Date): Correc
     });
   }
 
-  function record(isbn: string, send: { state: SendState; uri?: string | null; reason?: string | null; written?: Edit[] }) {
-    const spot = db.prepare(`select series, edition_line, volume from ${shownEditions} where isbn = ?`).get(isbn) as Spot | undefined;
+  const spotOf = (isbn: string) => db.prepare(`select series, edition_line, volume from ${shownEditions} where isbn = ?`).get(isbn) as Spot | undefined;
+
+  function record(isbn: string, send: { state: SendState; uri?: string | null; reason?: string | null; written?: Edit[] }, spot = spotOf(isbn)) {
     db.prepare(
       `insert or replace into correction_send (isbn, state, series, edition_line, volume, at, uri, reason, written)
         values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -123,6 +127,7 @@ export function createCorrectionSends(db: DatabaseSync, now: () => Date): Correc
 
   return {
     list,
+    spot: spotOf,
     record,
     seriesUri: (series) => (db.prepare('select uri from inventaire_series where series = ?').get(series) as { uri: string } | undefined)?.uri,
     rememberSeries: (series, uri) => void db.prepare('insert or replace into inventaire_series (series, uri) values (?, ?)').run(series, uri),

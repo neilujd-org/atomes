@@ -33,6 +33,7 @@ afterEach(() => {
 
 test('keeps the session of each Admin apart, with the cookie sealed in the file', () => {
   const alice = accounts.ofDid('did:plc:alice');
+  createRoles(db).grant(alice, null);
   links.set(alice, session);
 
   expect(links.get(alice)).toEqual(session);
@@ -53,4 +54,13 @@ test('Unlink, a deleted Account and a revoked Admin role delete it', () => {
   roles.revoke(carol, null);
 
   expect([alice, bob, carol].map((each) => links.get(each))).toEqual([undefined, undefined, undefined]);
+});
+
+test('keeps no session for an Account that lost the Admin role during the sign-in', () => {
+  const [alice, bob] = ['alice', 'bob'].map((name) => accounts.ofDid(`did:plc:${name}`));
+  createRoles(db).grant(alice, null);
+
+  expect(links.set(alice, session)).toBe(true);
+  expect(links.set(bob, session)).toBe(false);
+  expect(links.get(bob)).toBeUndefined();
 });

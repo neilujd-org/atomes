@@ -10,7 +10,8 @@ import type { SecretBox } from './secret-box';
 
 export interface InventaireLinks {
   get(account: string): InventaireSession | undefined;
-  set(account: string, session: InventaireSession, now?: number): void;
+  // false, and nothing kept, when the Account is not an Admin (any more).
+  set(account: string, session: InventaireSession, now?: number): boolean;
   remove(account: string): boolean;
 }
 
@@ -28,7 +29,14 @@ export function createInventaireLinks(db: DatabaseSync, box: SecretBox): Inventa
       }
     },
     set(account, session, now = Date.now()) {
-      db.prepare('insert or replace into inventaire_link (account, username, cookie, linked_at) values (?, ?, ?, ?)').run(account, session.username, box.seal(session.cookie), now);
+      // One statement: a role revoked during the sign-in leaves no session behind.
+      const { changes } = db
+        .prepare(
+          `insert or replace into inventaire_link (account, username, cookie, linked_at)
+            select ?, ?, ?, ? where exists (select 1 from account_role where account = ? and role = 'admin')`,
+        )
+        .run(account, session.username, box.seal(session.cookie), now, account);
+      return changes > 0;
     },
     remove: (account) => db.prepare('delete from inventaire_link where account = ?').run(account).changes > 0,
   };

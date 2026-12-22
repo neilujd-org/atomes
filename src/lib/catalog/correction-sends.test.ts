@@ -52,6 +52,17 @@ describe('the Series Corrections of the admin panel', () => {
     expect(row(catalog, rappa1)).toMatchObject({ state: 'sent', send: { uri: 'inv:work1' } });
   });
 
+  test('a send keeps the spot of its preview: a change made during the send shows as not sent', async () => {
+    const { catalog } = await setup();
+    await catalog.correct(rappa1, { anchor: rappa1, volume: 7 }, 'account-a');
+    const previewed = catalog.sends.spot(rappa1);
+    await catalog.correct(rappa1, { anchor: rappa1, volume: 8 }, 'account-b');
+
+    catalog.sends.record(rappa1, { state: 'sent', uri: 'inv:work1', written: [] }, previewed);
+
+    expect(row(catalog, rappa1)).toMatchObject({ state: 'not-sent', after: { volume: 8 }, earlier: { uri: 'inv:work1' } });
+  });
+
   test('a changed Correction shows again as not sent, with the date and link of the earlier send', async () => {
     const { catalog, at } = await setup();
     await catalog.correct(rappa1, { anchor: rappa1, volume: 7 }, 'account-a');

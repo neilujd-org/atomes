@@ -308,7 +308,8 @@ const correctionRoutes: Record<string, { permission: Permission; run: Route }> =
       const login = await inventaireLogin(deps.inventaire.fetch, username.trim(), password);
       if ('refused' in login) return refused(422, 'WrongLogin');
       if ('unavailable' in login) return refused(503, 'Unavailable');
-      deps.inventaire.links.set(admin, login.session);
+      // The role is checked again in the same statement: it can be revoked during the sign-in.
+      if (!deps.inventaire.links.set(admin, login.session)) return notFound();
       deps.admin.write({ admin, action: 'inventaire.link', target: null, detail: null });
       return answer({ username: login.session.username });
     },
@@ -328,7 +329,7 @@ const correctionRoutes: Record<string, { permission: Permission; run: Route }> =
       const preview = await previewOf(isbn, correctionsOf(deps));
       if ('noCorrection' in preview) return refused(409, 'NoCorrection');
       if ('unavailable' in preview) return refused(503, 'Unavailable');
-      return answer(preview);
+      return answer({ plan: preview.plan, token: preview.token });
     },
   },
   'POST /api/admin/corrections/send': {
@@ -344,7 +345,8 @@ const correctionRoutes: Record<string, { permission: Permission; run: Route }> =
       if ('failed' in outcome) {
         // Inventaire ended the session: the section asks for the link again.
         if (outcome.failed.reason === 'session-ended') deps.inventaire.links.remove(admin);
-        deps.admin.write({ admin, action: 'correction.send-failed', target: null, detail: `${isbn} ${outcome.failed.reason}` });
+        const { reason, created } = outcome.failed;
+        deps.admin.write({ admin, action: 'correction.send-failed', target: null, detail: [isbn, reason, created].filter(Boolean).join(' ') });
         return answer(outcome);
       }
       const { uri, created } = outcome.sent;
@@ -363,7 +365,7 @@ const correctionRoutes: Record<string, { permission: Permission; run: Route }> =
       if ('noCorrection' in preview) return refused(409, 'NoCorrection');
       if (preview.token !== token) return refused(409, 'Changed');
       if (preview.plan.kind !== 'wikidata') return refused(409, 'NotWikidata');
-      deps.catalog.sends.record(isbn, { state: 'done', uri: preview.plan.work });
+      deps.catalog.sends.record(isbn, { state: 'done', uri: preview.plan.work }, preview.at.spot);
       deps.admin.write({ admin, action: 'correction.done', target: null, detail: `${isbn} ${preview.plan.work}` });
       return answer({});
     },
