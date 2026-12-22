@@ -5,7 +5,7 @@ import { handleAccountRequest } from '../../../lib/server/account-data';
 import { readerOf, signedOut } from '../../../lib/server/auth';
 import { logFailure } from '../../../lib/server/sharing';
 import { deleteDeps } from '../../../lib/server/admin-instance';
-import { authDeps, hiddenStore, libraryStore, profileStore, publishingService } from '../../../lib/server/instance';
+import { authDeps, coverPhotoStore, hiddenStore, libraryStore, profileStore, publishingService } from '../../../lib/server/instance';
 
 export const ALL: APIRoute = async ({ request }) => {
   const deps = await authDeps();
@@ -24,5 +24,6 @@ export const ALL: APIRoute = async ({ request }) => {
     library: libraryStore(),
     profiles: profileStore(),
     hidden: hiddenStore(),
+    photos: coverPhotoStore(),
   });
 };

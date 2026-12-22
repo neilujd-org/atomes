@@ -10,7 +10,7 @@ Every hour, the production instance sends an encrypted copy of `library.sqlite` 
 - The command is in the image (ADR 0007), but it runs only when the task calls it. A self-hoster who does not set it up is not affected.
 - Up to one hour of changes can be lost. The Library file cannot be rebuilt. The Catalog file is a cache: the sources can rebuild it, so its backup only saves time.
 
-Cost, from [R2 pricing](https://developers.cloudflare.com/r2/pricing/) (2026-10-30): 10 GB-month of storage, 1 million Class A operations (`PutObject`) and 10 million Class B operations (`GetObject`) are free each month, and egress is free. Two `PutObject` operations each hour come to about 1,500 a month. If the two compressed files are 1 MB together, 30 days of hourly copies are about 0.7 GB. Both numbers are far below the free tier.
+Cost, from [R2 pricing](https://developers.cloudflare.com/r2/pricing/) (2026-10-30): 10 GB-month of storage, 1 million Class A operations (`PutObject`) and 10 million Class B operations (`GetObject`) are free each month, and egress is free. Two `PutObject` operations each hour come to about 1,500 a month. If the two compressed files are 1 MB together, 30 days of hourly copies are about 0.7 GB. Both numbers are far below the free tier. Cover Photos (ADR 0003, amendment 2026-12-22) are in `library.sqlite`: each is a JPEG of about 100 KB that gzip barely compresses, so 1,000 photos add about 0.1 GB per copy, about 70 GB for 30 days of hourly copies. That is above the free tier (about 0.9 USD a month at 0.015 USD per GB-month): watch the bucket size when readers start to add them.
 
 ## The settings
 

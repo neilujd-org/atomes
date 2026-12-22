@@ -26,3 +26,7 @@ Private records stay on the Atomes instance with no end date, and the alpha Spac
 ## Amendment 2026-11-28: Profiles replace sharing by category
 
 ADR 0022 replaces sharing by category. A reader has a Profile with one Audience (Private, Shared or Public) and Hidden Works, Series and Labels. "Shared" now names the Audience of every reader of the instance, not a public record on the PDS. Only a Public Profile can be published on the PDS. Private by default and "a Space gives access control, not encryption" are unchanged. Space hosting waits for a later milestone.
+
+## Amendment 2026-12-22: Cover Photos stay on the instance
+
+The exception above (a photo used as the cover of a book the Catalog doesn't know) is the Cover Photo (ATO-34). Like the other Private records, it is stored by the Atomes instance in `library.sqlite` (table `cover_photo`, keyed by Account and ISBN), never on the PDS: no blob scope, no new sign-in. Only the reader reads it, through `/api/photos`; a Profile, a Gift Check, a share picture, a Guest and the admin panel never show it. The device shrinks it to a JPEG of about 800 px and 100 KB with no EXIF before the upload; the server keeps at most 250 photos of at most 200 KiB per Account. It is in the export, and it is deleted with the last Copy of its ISBN and with the Account. Cost: `library.sqlite` and its backups grow, up to 50 MiB per Account.

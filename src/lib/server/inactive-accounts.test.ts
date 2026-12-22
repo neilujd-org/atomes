@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { forgetAccount } from './account-data';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
 import { readLog } from './admin-log';
+import { createCoverPhotos } from './cover-photos';
 import { runInactiveAccounts, type InactiveDeps } from './inactive-accounts';
 import type { Mail } from './mail';
 import { openDatabase } from './migrate';
@@ -208,4 +210,38 @@ test('at most 20 deletes and 20 warnings a run, the oldest first', async () => {
   await runInactiveAccounts(deps, day('2026-12-02'));
   expect(deleted).toHaveLength(26);
   expect(mails).toHaveLength(25);
+});
+
+describe('the delete', () => {
+  // The full delete of "Delete my account" (forgetAccount), with the real Cover Photo store.
+  test('also deletes the Cover Photos of the Account, and only those', async () => {
+    const photos = createCoverPhotos(db);
+    const keep = () => undefined;
+    deps.forget = (account) =>
+      forgetAccount(account, {
+        accounts,
+        library: { forget: keep },
+        sharing: { forget: () => Promise.resolve({ sharedLeft: false }) },
+        publishing: { forget: () => Promise.resolve({ publishedLeft: false }) },
+        auth: { forget: keep },
+        revoke: () => Promise.resolve(),
+        catalog: { forgetAuthor: keep },
+        push: { forget: keep },
+        experimental: { forget: keep },
+        profiles: { forget: keep },
+        hidden: { forget: keep },
+        guests: { forget: keep },
+        giftChecks: { forget: keep },
+        photos,
+      });
+    const gone = reader(undefined, '2024-01-01', '2024-06-01');
+    const other = reader('active@example.org', '2024-01-01', '2026-11-01');
+    photos.put(gone, '9782723478991', new Uint8Array([0xff, 0xd8, 0xff]));
+    photos.put(other, '9782723478991', new Uint8Array([0xff, 0xd8, 0xff]));
+
+    await runInactiveAccounts(deps, day('2026-12-01'));
+
+    expect(photos.list(gone)).toEqual([]);
+    expect(photos.list(other)).toHaveLength(1);
+  });
 });
