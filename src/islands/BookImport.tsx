@@ -196,7 +196,18 @@ function Report({ report }: { report: BookImportReport }) {
     <>
       <p class="row-hint">{t('bookhive.counts', report.added, report.replaced, report.kept)}</p>
       {report.copies > 0 && <p class="row-hint">{t('bookhive.copies', report.copies)}</p>}
-      {report.reviews > 0 && <p class="row-hint">{t('bookhive.reviews', report.reviews)}</p>}
+      {report.notes > 0 && <p class="row-hint">{t('bookhive.notes', report.notes)}</p>}
+      {report.notesNotMatched > 0 && <p class="row-hint">{t('bookhive.notes-not-matched', report.notesNotMatched)}</p>}
+      {report.notesLeftOut.length > 0 && (
+        <>
+          <p class="row-label">{t('bookhive.notes-left-out')}</p>
+          <ul class="row-hint">
+            {report.notesLeftOut.map(({ title, reason }, at) => (
+              <li key={at}>{t('bookhive.note-left-out', title, reason)}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {report.duplicates.length > 0 && (
         <>
           <p class="row-label">{t('bookhive.duplicates')}</p>

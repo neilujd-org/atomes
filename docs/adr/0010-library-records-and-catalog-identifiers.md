@@ -281,6 +281,7 @@ Statistics (ADR 0019) show a reader's count of books read in a year against a go
 - **A Library record, never Shared.** Like Labels and Loans, it is never written to the PDS and is never in `publishedCollections`: no new OAuth scope, no new sign-in. It is saved on the device first (works offline), syncs through the server, which validates it against its lexicon for the signed-in Account only, and is in the export and the delete of ADR 0012.
 - **Import (ADR 0022):** the same year in both keeps the newer record, by `updatedAt`, as for every record keyed by its meaning.
 - **A goal in books only.** A goal in pages is out of scope.
+- **An import from another app fills only an empty note** (ADR 0022, "Import from other apps"): it never changes a note with a text and never joins two.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
 
 ## Amendment 2026-12-22: `rating` on the Reading Status (ATO-234)

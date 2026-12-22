@@ -10,6 +10,7 @@ import { createProfiles, type Profiles } from './profile';
 import { publicRepo } from './public-repo';
 import { fakePublicRepo, type FakePublicRepo } from './public-repo.fake';
 import { createPublishing, NoAtprotoAccountError, NotPublicError, type Publishing } from './publishing';
+import { importBooks } from './book-import';
 import { NeedsConsentError } from './sharing';
 import type { DatabaseSync } from 'node:sqlite';
 import { allPartsOff, type Parts } from '../library/visible';
@@ -184,6 +185,30 @@ describe('publishing', () => {
     await publishing.setPublished(owner, true).catch(() => undefined);
     await publishing.recordChanged(owner, 'app.atomes.note', 'wd:Q1');
 
+    expect(keys().some((key) => key.includes('note'))).toBe(false);
+    expect(JSON.stringify([...pds.records.values()])).not.toContain(marker);
+    expect(pds.calls.join(' ')).not.toContain(marker);
+  });
+
+  test('a review text a BookHive import brings stays off the PDS of a Public Profile', async () => {
+    const marker = 'imported-review-marker';
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    const changes: Promise<void>[] = [];
+    const book = { title: 'Two', authors: [], isbn: isbn2, status: 'reading', earlierReads: [], owned: false, review: marker };
+    const report = importBooks([book], {
+      account: owner,
+      library,
+      workOf: (isbn) => editions.get(isbn)?.work.id,
+      newKey: () => 'c9',
+      now: () => new Date(at),
+      onWrite: (collection, rkey) => changes.push(publishing.recordChanged(owner, collection, rkey)),
+    });
+    await Promise.all(changes);
+
+    expect(report).toMatchObject({ added: 1, notes: 1 });
+    expect(keys()).toContain('app.atomes.readingStatus/wd:Q2');
     expect(keys().some((key) => key.includes('note'))).toBe(false);
     expect(JSON.stringify([...pds.records.values()])).not.toContain(marker);
     expect(pds.calls.join(' ')).not.toContain(marker);

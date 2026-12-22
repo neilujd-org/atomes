@@ -12,7 +12,6 @@ const book = (title: string, isbn: string | null, extra: Partial<ImportedBook> =
   status: 'read',
   earlierReads: [],
   owned: false,
-  review: false,
   ...extra,
 });
 const books = [book('One Piece 56', '9782723478991'), book('Unknown', '9791099999993'), book('Le Petit Prince & <friends>', null), book('Busy', '9782070612758')];
@@ -24,7 +23,9 @@ const report: BookImportReport = {
   skipped: 0,
   notMatched: [{ title: 'Le Petit Prince & <friends>', isbn: null }],
   duplicates: [],
-  reviews: 2,
+  notes: 2,
+  notesLeftOut: [{ title: 'A very long title that does not fit on one line of a phone', reason: 'HasNote' }],
+  notesNotMatched: 1,
 };
 
 // The Catalog finds One Piece, knows no Unknown, and cannot answer Busy the first time.
@@ -70,7 +71,9 @@ describe('Import from BookHive in Settings', () => {
     expect(await screen.findByText('Import finished: 1 added, 0 updated, 0 kept.')).toBeTruthy();
     expect(server.sent).toEqual(books);
     expect(screen.getByText('1 Copy added.')).toBeTruthy();
-    expect(screen.getByText('2 reviews were not imported.')).toBeTruthy();
+    expect(screen.getByText('2 reviews added as Private Notes.')).toBeTruthy();
+    expect(screen.getByText('1 review not added: its book is not in the Catalog.')).toBeTruthy();
+    expect(screen.getByText('A very long title that does not fit on one line of a phone: this Work already has a Private Note')).toBeTruthy();
     const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Le Petit Prince & <friends>' });
     expect(link.getAttribute('href')).toBe('/check?mode=search&q=Le%20Petit%20Prince%20%26%20%3Cfriends%3E');
   });

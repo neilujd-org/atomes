@@ -4,6 +4,7 @@
 // (src/lib/server/book-import.ts). Everything in it comes from outside: the
 // server checks each field again when the list comes back from the browser.
 import { readIsbn } from './ids';
+import { longestNote, noteLength } from './note-join';
 import { isRating, mostEarlierReads, type Read } from './reads';
 
 export type ImportedStatus = 'unread' | 'reading' | 'read' | 'abandoned';
@@ -24,8 +25,12 @@ export interface ImportedBook {
   // 1 to 10: 5 stars with halves (ATO-234).
   rating?: number;
   owned: boolean;
-  // The source holds a review text, which the import does not bring (ATO-238).
-  review: boolean;
+  // The review text of the source, with no spaces around it, as a Private Note
+  // keeps it (ATO-238). Only for that note: never in another record.
+  review?: string;
+  // The source holds a review text over the limit of a Private Note: the text
+  // itself does not travel, and is never cut.
+  reviewTooLong?: true;
 }
 
 export const longestTitle = 300;
@@ -49,6 +54,15 @@ export function isbnOf(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 32) return null;
   const read = readIsbn(value);
   return 'isbn' in read ? read.isbn : null;
+}
+
+// The review of a book as a Private Note takes it, or only its mark when it is too long.
+function reviewOf(value: unknown, tooLong: unknown): Pick<ImportedBook, 'review' | 'reviewTooLong'> {
+  const kept = typeof value === 'string' ? value.trim() : '';
+  // No grapheme is shorter than one code unit, and the lexicon takes at most 400,000 bytes.
+  const fits = kept.length <= longestNote || (kept.length <= 400_000 && noteLength(kept) <= longestNote);
+  if (kept && fits) return { review: kept };
+  return kept || tooLong === true ? { reviewTooLong: true } : {};
 }
 
 // The book rebuilt field by field from untrusted data, or undefined when it has no title.
@@ -77,6 +91,6 @@ export function importedBookOf(value: unknown): ImportedBook | undefined {
     earlierReads,
     ...(isRating(fields.rating) && { rating: fields.rating }),
     owned: fields.owned === true,
-    review: fields.review === true,
+    ...reviewOf(fields.review, fields.reviewTooLong),
   };
 }

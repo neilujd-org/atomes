@@ -1,7 +1,7 @@
 // A BookHive library for BOOKHIVE_SOURCE=recorded (E2E, hand tests on the dev
 // server): every handle or DID resolves to one fake AT Protocol Account whose
 // repo holds three `buzz.bookhive.book` records, with no network. One Piece 56
-// is a recorded Catalog answer; 9791099999993 is unknown to every source; the
+// is a recorded Catalog answer, with a review; 9791099999993 is unknown to every source; the
 // third has no ISBN. A built server never holds this file.
 import type { BookhiveDeps } from './bookhive';
 
@@ -18,6 +18,7 @@ const records = [
     finishedAt: '2026-03-04T00:00:00.000Z',
     stars: 8,
     owned: true,
+    review: 'A long arc.\n<b>Worth it.</b>',
     previousReads: [{ finishedAt: '2024-07-14T00:00:00.000Z' }],
     identifiers: { hiveId: 'bk_onepiece56', isbn13: '9782723478991' },
   },

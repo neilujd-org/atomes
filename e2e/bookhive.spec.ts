@@ -17,7 +17,8 @@ test('a reader imports their BookHive library, sees the report, and a second run
   await page.getByRole('button', { name: 'Import into my Library' }).click();
   await expect(status).toContainText('Import finished: 1 added, 0 updated, 0 kept.');
   await expect(status).toContainText('1 Copy added.');
-  await expect(status).toContainText('1 review was not imported.');
+  await expect(status).toContainText('1 review added as a Private Note.');
+  await expect(status).toContainText('1 review not added: its book is not in the Catalog.');
   await expect(page.getByRole('link', { name: 'Le Petit Prince & <friends>' })).toHaveAttribute('href', '/check?mode=search&q=Le%20Petit%20Prince%20%26%20%3Cfriends%3E');
 
   const [reading] = await recordsOf('app.atomes.readingStatus');
@@ -30,6 +31,8 @@ test('a reader imports their BookHive library, sees the report, and a second run
     rating: 8,
   });
   expect(await recordsOf('app.atomes.copy')).toHaveLength(1);
+  const [note] = await recordsOf('app.atomes.note');
+  expect(note?.value).toMatchObject({ isbn: '9782723478991', text: 'A long arc.\n<b>Worth it.</b>' });
 
   await page.goto('/library');
   await expect(page.getByRole('link', { name: /^One Piece Volume 56/ })).toBeVisible();
@@ -38,5 +41,8 @@ test('a reader imports their BookHive library, sees the report, and a second run
   await page.getByRole('button', { name: 'Read my BookHive library' }).click();
   await page.getByRole('button', { name: 'Import into my Library' }).click();
   await expect(status).toContainText('Import finished: 0 added, 0 updated, 1 kept.');
+  await expect(status).not.toContainText('as a Private Note');
+  await expect(status).not.toContainText('Reviews not added');
   expect(await recordsOf('app.atomes.copy')).toHaveLength(1);
+  expect(await recordsOf('app.atomes.note')).toHaveLength(1);
 });
