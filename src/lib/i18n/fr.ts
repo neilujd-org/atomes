@@ -289,6 +289,7 @@ Ce que cette instance garde : ${privacy}`,
   'publish.hint':
     'Seulement un profil public. Atomes met ce que votre profil montre, et votre nom affiché, sur votre compte AT Protocol. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes.',
   'publish.on': 'Publié : public pour tout le réseau.',
+  'publish.published': 'Profil publié sur votre compte AT Protocol.',
   'publish.off': 'Non publié.',
   'publish.confirm-title': 'Publier sur votre compte AT Protocol ?',
   'publish.confirm-text':

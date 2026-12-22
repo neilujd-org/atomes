@@ -294,6 +294,7 @@ What this instance keeps: ${privacy}`,
     'Only a Public Profile. Atomes puts what your Profile shows, and your display name, on your AT Protocol Account. Loans, Hidden marks, Guests and Gift Check settings never leave Atomes.',
   'publish.on': 'Published: public to the whole network.',
   'publish.off': 'Not published.',
+  'publish.published': 'Profile published on your AT Protocol Account.',
   'publish.confirm-title': 'Publish on your AT Protocol Account?',
   'publish.confirm-text':
     'Atomes puts what your Profile shows on your AT Protocol Account, with your display name. It is public to the whole network: anyone can read it, with no Atomes account, and see that it is yours. If you stop, Atomes asks your account to delete it, but a delete is only a request: other apps may have kept a copy.',

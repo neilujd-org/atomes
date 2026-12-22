@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { PublishingState } from '../lib/sharing/published';
 import type { PublishingAnswer, PublishingClient } from '../lib/sharing/publishing-client';
-import PublishProfileIsland, { PublishProfile } from './PublishProfile';
+import PublishProfileIsland, { PublishProfile, publishAfterConsentWaits } from './PublishProfile';
 import { useState } from 'preact/hooks';
 
 const linkedPublic: PublishingState = { published: false, pending: false, canPublish: true, atproto: true, public: true };
@@ -97,10 +97,20 @@ describe('Also publish on my AT Protocol Account', () => {
       await waitFor(() => expect(server.signIns).toBe(1));
       cleanup();
 
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<div data-toasts></div>
+        <template data-toast-template>
+          <div data-toast><p data-toast-text></p><button type="button" data-toast-action hidden></button><button type="button" data-toast-close></button></div>
+        </template>`,
+      );
+      expect(publishAfterConsentWaits()).toBe(true);
       const back = fakeServer(linkedPublic);
       await waitFor(() => expect(back.sets).toEqual([true]));
       await waitFor(() => expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true));
+      expect(await screen.findByText('Profile published on your AT Protocol Account.')).toBeTruthy();
       expect(server.sets).toEqual([]);
+      document.querySelectorAll('[data-toasts], [data-toast-template]').forEach((each) => each.remove());
     });
 
     test('back without the permission (cancelled), it publishes nothing, and never later', async () => {

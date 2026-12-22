@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { checkedAccount } from '../lib/auth/server-client';
 import { t } from '../lib/i18n/i18n';
+import { toast } from '../lib/toast';
 import type { PublishingState } from '../lib/sharing/published';
 import { publishingClient, type PublishingAnswer, type PublishingClient } from '../lib/sharing/publishing-client';
 
@@ -45,6 +46,12 @@ function confirmedFor(account: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+// Settings asks this before its "AT Protocol account linked" toast: back from
+// a consent, this island tells what the reader asked for, "Published".
+export function publishAfterConsentWaits(): boolean {
+  return sessionStorage.getItem(afterConsent) !== null;
 }
 
 const signedInAccount = async () => (await checkedAccount())?.id;
@@ -104,9 +111,10 @@ export function PublishProfile({
   useEffect(() => {
     void (async () => {
       const loaded = await run(() => client.load());
-      if (sessionStorage.getItem(afterConsent) === null) return;
+      if (!publishAfterConsentWaits()) return;
       // Back from the PDS in time, as the same Account: publish only when the permission came with it.
-      if (confirmedFor(await account().catch(() => undefined)) && loaded?.canPublish && loaded.public && !loaded.published) await run(() => client.setPublished(true));
+      if (!confirmedFor(await account().catch(() => undefined)) || !loaded?.canPublish || !loaded.public || loaded.published) return;
+      if ((await run(() => client.setPublished(true)))?.published) toast(t('publish.published'));
     })();
   }, [client, account, reload]);
 
