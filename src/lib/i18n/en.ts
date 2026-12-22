@@ -181,6 +181,17 @@ What this instance keeps: ${privacy}`,
   'mail.guest.off': (setting: string) => `Do not want this email? Turn off “${setting}” in Settings.`,
   'mail.guest.reason': 'because a reader accepted your request on',
   'mail.guest.text': (name: string, link: string, off: string) => `${name} accepted your request to see their Profile. You are now one of their Guests.\n\nOpen the Profile:\n${link}\n\n${off}\n`,
+  // The warning before the delete of an inactive Account (ATO-78), in English and French in one mail. Approved by the owner on 2026-12-22.
+  'mail.inactive.subject': (date: string) => `Your Atomes account will be deleted on ${date}`,
+  'mail.inactive.text': (date: string, site: string, privacy: string) =>
+    `Your Atomes account on ${site} has not been used for a long time. Atomes deletes an account that has not been used for 2 years, so this instance will delete yours on ${date}, with your Library and your Profile.
+
+To keep your account, open Atomes before that day, and sign in if it asks:
+${site}
+
+Before the delete, you can also export your Library in Settings.
+
+What this instance keeps: ${privacy}`,
   'settings.guest-mail': 'Email me when a reader accepts my request',
   'settings.guest-mail-hint': 'One email with the display name of the Profile and its link, nothing else. For Accounts with an email address.',
   'settings.guest-mail-failed': 'This choice could not be saved. Try again.',
@@ -223,6 +234,8 @@ What this instance keeps: ${privacy}`,
   'settings.email': 'Email address',
   'settings.add-email': 'Add an email address',
   'settings.add-email-hint': 'Atomes sends a Sign-in Code to it. Then you can sign in with this address too.',
+  // ATO-78: shown only to an Account with no email address. Approved by the owner on 2026-12-22.
+  'settings.add-email-inactive': 'With no email address, your Account is deleted after 2 years with no activity, with no warning. With one, Atomes sends you a mail 30 days before.',
   'settings.add-email-sent': (email: string) => `A Sign-in Code is on its way to ${email}. It works for 10 minutes, on this screen only.`,
   'settings.add': 'Add',
   'settings.link-atproto': 'Link a Bluesky account',
@@ -1124,7 +1137,8 @@ What this instance keeps: ${privacy}`,
     'The Admin Log keeps what each Admin did, when, and on which Account or Invite: a reference, never a copy of your data, and no email address. Every Admin can read it. A line stays 12 months, also after the Account is deleted: it then names only a random number.',
   'privacy.processors-heading': 'Who helps',
   // The processors are settings of the instance (PRIVACY_*, settings.ts); backups only where it has them.
-  'privacy.processor-mail': (processor: string) => `${processor} sends your Sign-in Codes, and the mail to a person an Admin adds: it receives the email address and the mail, for this only.`,
+  'privacy.processor-mail': (processor: string) =>
+    `${processor} sends your Sign-in Codes, the mail to a person an Admin adds, and the warning before the delete of an unused Account: it receives the email address and the mail, for this only.`,
   'privacy.processor-backups': (processor: string) => `Every hour, an encrypted copy of the Library is sent to ${processor}, and kept for 30 days.`,
   'privacy.no-backups': 'No copy of the Library leaves the server of this instance.',
   // Import from BookHive (ATO-196): approved by the owner on 2026-12-22.
@@ -1160,7 +1174,10 @@ What this instance keeps: ${privacy}`,
     'The instance keeps this data to give you the service you asked for: your Library on all your devices. It never sells it and never uses it for advertising.',
   'privacy.rights-heading': 'Take it with you, or delete it',
   'privacy.rights':
-    'In Settings, "Export my Library" gives one JSON file with every record of your Library, which any AT Protocol app can read. "Delete my account" removes your Library, your Profile, your Account and your sessions from the instance, and the records of your Public Profile from your AT Protocol account.',
+    'In Settings, "Export my Library" gives one JSON file with every record of your Library, which any AT Protocol app can read. "Delete my account" removes your Library, your Profile, your Account and your sessions from the instance, and the records of your Public Profile from your AT Protocol account. If the instance cannot reach your AT Protocol account at that time, those records stay on it.',
+  // ATO-78: approved by the owner on 2026-12-22, with the new date, the end of `privacy.rights` and `privacy.processor-mail`.
+  'privacy.inactive':
+    'If you do not use your Account for 2 years, the instance deletes it, with the same delete as "Delete my account". The 2 years count from your last active day, or from the day you signed up. If your Account has an email address, you get one mail 30 days before; using the instance in that time keeps your Account. With no email address, nothing can warn you: the Account is deleted after 2 years, with no warning. The Account of an Admin is not deleted this way.',
   'privacy.rights-backups': 'The encrypted backups still hold it for up to 30 days.',
   'privacy.requests': 'For any other request, write to the contact above.',
   'privacy.updated': 'Last change: 22 December 2026.',

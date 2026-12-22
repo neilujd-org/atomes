@@ -10,14 +10,22 @@
 // "At the deploy") and the Public Profiles to sync; a reader whose session
 // ended waits for their next sign-in. It also starts the BnF cover checks, one
 // Edition every 10 s (catalog/instance.ts).
+// And it warns, then deletes, the Accounts with no activity for 2 years
+// (inactive-accounts.ts), now and every 24 hours.
+import type { DatabaseSync } from 'node:sqlite';
 import { catalog, checkBnfCovers } from '../catalog/instance';
+import { forgetAccount } from './account-data';
 import { errorLogText } from './accounts';
-import { accountStore, publishingService, sharingService } from './instance';
+import { deleteDeps } from './admin-instance';
+import { inactiveRunEveryMs, runInactiveAccounts } from './inactive-accounts';
+import { accountStore, emailSignInDeps, libraryDatabase, publishingService, roleStore, sharingService } from './instance';
 import { repairSharedWorks, type Repair } from './repair-shared-works';
 import { retryPending } from './retry-pending';
+import { can } from './roles';
 import { settings } from './settings';
 
 let started = false;
+let inactiveDb: DatabaseSync | undefined;
 
 // Throws when a file cannot open or a migration step fails: the health check
 // then answers 503 and tries again at its next call.
@@ -36,6 +44,23 @@ export function startUp(): void {
   // The health check does not wait for the PDSs; a failure is logged and the next run tries again.
   retryPending(() => Promise.all([sharingService(), publishingService()]));
   checkBnfCovers();
+  inactiveAccounts();
+  setInterval(inactiveAccounts, inactiveRunEveryMs).unref();
+}
+
+// A run that fails is logged; the next one tries again. A run again after a restart changes nothing.
+function inactiveAccounts(): void {
+  void Promise.all([emailSignInDeps(), deleteDeps()])
+    .then(([{ sendMail, site }, deletion]) =>
+      runInactiveAccounts({
+        db: (inactiveDb ??= libraryDatabase()),
+        isAdmin: (account) => can(roleStore().rolesOf(account), 'panel.open'),
+        sendMail,
+        site,
+        forget: (account) => forgetAccount(account, deletion),
+      }),
+    )
+    .catch((error: unknown) => console.warn(`Inactive Accounts: the run failed: ${errorLogText(error)}`));
 }
 
 // Counts and record keys only: no Label name, no reader text in the log.

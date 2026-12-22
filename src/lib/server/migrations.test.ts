@@ -284,6 +284,22 @@ describe('library.sqlite made before the instance kept the records it wrote to t
   });
 });
 
+describe('library.sqlite made before the warning of an inactive Account (ATO-78)', () => {
+  // The step under test is libraryV24 (index 24 of librarySteps): a fixed index, so a later step does not move it.
+  test('an Account of a file at libraryV23 keeps its row and gets no warning day', () => {
+    const file = join(dir, 'library.sqlite');
+    const before = openDatabase(file, librarySteps.slice(0, 24));
+    const account = createAccounts(before).ofEmail('kept@example.org');
+    before.close();
+
+    const db = openDatabase(file, librarySteps);
+
+    expect(version(db)).toBe(librarySteps.length);
+    expect(db.prepare('select inactive_warning_day from account where id = ?').get(account)).toEqual({ inactive_warning_day: null });
+    db.close();
+  });
+});
+
 describe('migrate', () => {
   test('a failed step rolls back and leaves user_version at the last step that ran', () => {
     const db = new DatabaseSync(':memory:');
