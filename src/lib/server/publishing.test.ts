@@ -175,6 +175,20 @@ describe('publishing', () => {
     expect(pds.calls.filter((call) => call.includes('listRecords'))).toEqual([]);
   });
 
+  // ATO-238: a Private Note never reaches the PDS, for any Audience.
+  test.each(['public', 'shared'] as const)('a Private Note never reaches the PDS (%s)', async (audience) => {
+    const marker = 'private-note-marker';
+    fillLibrary();
+    publicProfile(allParts, audience);
+    library.put(owner, 'app.atomes.note', 'wd:Q1', { $type: 'app.atomes.note', work: 'wd:Q1', isbn: isbn1, text: marker, createdAt: at, updatedAt: at });
+    await publishing.setPublished(owner, true).catch(() => undefined);
+    await publishing.recordChanged(owner, 'app.atomes.note', 'wd:Q1');
+
+    expect(keys().some((key) => key.includes('note'))).toBe(false);
+    expect(JSON.stringify([...pds.records.values()])).not.toContain(marker);
+    expect(pds.calls.join(' ')).not.toContain(marker);
+  });
+
   test('a Hidden Label hides its Works, and adding a Work to it follows', async () => {
     fillLibrary();
     publicProfile();

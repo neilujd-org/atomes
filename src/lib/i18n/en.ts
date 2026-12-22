@@ -439,6 +439,7 @@ What this instance keeps: ${privacy}`,
   'import.kind.follow': 'Followed Series',
   'import.kind.toBuy': 'To Buy',
   'import.kind.goal': 'Reading Goal',
+  'import.kind.note': 'Private Note',
   'import.kind.hidden': 'Hidden',
   'import.kind.profile': 'Profile',
   'import.kind.other': 'Other',
@@ -697,6 +698,13 @@ What this instance keeps: ${privacy}`,
   'labels.series-title': 'Labels of the Series',
   'labels.series-remove': (name: string) => `Remove the Label ${name} from this Series`,
   'labels.series-new': 'New Label for the Series',
+  'note.title': 'My note',
+  'note.private': 'Private Note: only you can read it.',
+  'note.write': 'Write a note',
+  'note.change': 'Change',
+  'note.remove': 'Remove',
+  'note.save': 'Save',
+  'note.too-long': (over: number) => `At most 10,000 characters: remove ${over}.`,
   'labels.series-applies': 'A Label on the Series goes on every Volume, also the ones you add later.',
 
   // Series Onboarding
@@ -1112,7 +1120,7 @@ What this instance keeps: ${privacy}`,
     `This instance is run by ${operator}. The operator is the data controller for what the instance keeps. Contact: ${contact}.`,
   'privacy.stores-heading': 'What the instance keeps',
   'privacy.stores':
-    'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Labels, Followed Series and To Buy. Your Profile: its display name, Audience, Guests, Hidden marks and Gift Check setting. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
+    'Your Account: an email address, the AT Protocol account you linked, or both. Your Library: Copies, Loans, Reading Statuses, Private Notes, Labels, Followed Series and To Buy. Your Profile: its display name, Audience, Guests, Hidden marks and Gift Check setting. Your sessions, so you stay signed in. A Series Correction you make keeps your Account as its author. An Invite you make keeps your Account as its maker, and the Account a person made with it.',
   // ATO-34.
   'privacy.stores-photos':
     'Your Cover Photos: a photo you add as the cover of a book the Catalog has no cover for. It stays on this instance with your Library, and only you see it: never on your Profile, and never on your PDS. It is in your export, and it is deleted with its last Copy and with your Account.',
@@ -1123,7 +1131,7 @@ What this instance keeps: ${privacy}`,
     'No password: you sign in with a Sign-in Code or your AT Protocol account. The instance never writes your records in its logs. The Catalog learns only the ISBNs you look up, never who looked them up.',
   'privacy.readers-heading': 'Who can read it',
   'privacy.readers':
-    'You, and the operator of this instance, who can read every Library it keeps. An Admin sees what the next part tells, and no Library. Nobody else, except what your Profile shows. To keep your Library from any operator, run your own instance.',
+    'You, and the operator of this instance, who can read every Library it keeps, Private Notes included. An Admin sees what the next part tells, and no Library. Nobody else, except what your Profile shows. To keep your Library from any operator, run your own instance.',
   'privacy.admins-heading': 'What an Admin sees and does',
   'privacy.admins':
     'An Admin is an Account with the role that opens the admin panel of this instance. The operator gives the role to the first Admin; an Admin can give it to another Account. An Admin makes Invites, adds an Account for an email address, and deletes an Account: the same delete as "Delete my account". A person an Admin adds gets one mail that says so, and can ask the operator for the delete.',
@@ -1160,7 +1168,7 @@ What this instance keeps: ${privacy}`,
   // ATO-186 (ADR 0022): Profiles, Gift Check, the Guest email and the Public Profile on the PDS. Draft, to be approved by the owner before the merge.
   'privacy.profile-heading': 'Your Profile',
   'privacy.profile':
-    'Your Profile is what other people see of you: a display name (1 to 40 characters), a random link, and the parts of your Library you let it show: Owned, Reading Statuses, To Buy, Loans, Followed Series and Statistics, with their dates. A Loan never shows who has the book. The names of your Labels and the Works you Hide never show. Your email address never shows. It starts Private: only you and your Guests see it. Shared lets every reader of this instance see it, and Public lets anyone with the link see it, with no Account. What it shows is the same for every Audience. When your Profile is Public, others may copy it: making it Private again does not remove those copies.',
+    'Your Profile is what other people see of you: a display name (1 to 40 characters), a random link, and the parts of your Library you let it show: Owned, Reading Statuses, To Buy, Loans, Followed Series and Statistics, with their dates. A Loan never shows who has the book. The names of your Labels, your Private Notes and the Works you Hide never show. Your email address never shows. It starts Private: only you and your Guests see it. Shared lets every reader of this instance see it, and Public lets anyone with the link see it, with no Account. What it shows is the same for every Audience. When your Profile is Public, others may copy it: making it Private again does not remove those copies.',
   'privacy.profile-guests':
     'A reader of this instance can ask to become a Guest of your Private Profile. You accept, ignore or block them, and you can remove a Guest at any time. When you accept, the Guest gets one email, if their Account has an email address, and can turn it off in Settings.',
   'privacy.profile-gift-check':

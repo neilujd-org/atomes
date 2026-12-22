@@ -23,6 +23,7 @@ const kinds = (): Record<string, string> => ({
   'app.atomes.follow': t('import.kind.follow'),
   'app.atomes.toBuy': t('import.kind.toBuy'),
   'app.atomes.goal': t('import.kind.goal'),
+  'app.atomes.note': t('import.kind.note'),
   hidden: t('import.kind.hidden'),
   profile: t('import.kind.profile'),
 });

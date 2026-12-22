@@ -105,6 +105,24 @@ test('a Reading Goal of the same year: the newer stays; another year is added', 
   expect(library.get(account, 'app.atomes.goal', '2026')).toEqual(goal(40, early, late));
 });
 
+// ATO-238: one Private Note per Work, keyed by the Work; the newer one stays, and a note over the limit is skipped.
+test('a Private Note of the same Work: the newer stays; one over 10,000 characters is skipped', async () => {
+  const kind = 'app.atomes.note';
+  const note = (text: string, updatedAt: string, work = 'wd:Q1') => ({ $type: kind, work, isbn: '9782723478991', text, createdAt: early, updatedAt });
+  library.put(account, kind, 'wd:Q1', note('Mine', mid));
+
+  const { body } = await send(
+    exportOf({ [kind]: [{ rkey: 'wd:Q1', value: note('Older', early) }, { rkey: 'wd:Q2', value: note('x'.repeat(10_001), late, 'wd:Q2') }] }),
+  );
+
+  expect(body).toMatchObject({ kept: 1, skipped: 1 });
+  expect(library.get(account, kind, 'wd:Q1')).toEqual(note('Mine', mid));
+  expect(library.get(account, kind, 'wd:Q2')).toBeUndefined();
+
+  await send(exportOf({ [kind]: [{ rkey: 'wd:Q1', value: note('Newer', late) }] }));
+  expect(library.get(account, kind, 'wd:Q1')).toEqual(note('Newer', late));
+});
+
 test('a record that is not there is added, and the write goes through onWrite', async () => {
   const { body } = await send(exportOf({ [copy]: [{ rkey: '3abc', value: copyValue(early) }] }));
 

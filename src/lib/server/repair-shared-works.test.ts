@@ -6,6 +6,7 @@ import { createCatalog } from '../catalog/catalog';
 import { recordedFetch } from '../catalog/recorded.fake';
 import { copyCollection } from '../library/copy';
 import { labelCollection } from '../library/label';
+import { noteCollection } from '../library/note';
 import { readingStatusCollection } from '../library/reading-status';
 import type { AccountId } from './accounts';
 import { createLibraryStore } from './library-store';
@@ -28,6 +29,14 @@ const status = (work: string, isbn: string, updatedAt = '2026-11-10T10:00:00.000
   updatedAt,
 });
 const copy = (isbn: string, works: string[]) => ({ $type: copyCollection, isbn, works, createdAt: '2026-11-10T10:00:00.000Z' });
+const note = (work: string, isbn: string, text: string, updatedAt = '2026-11-10T10:00:00.000Z') => ({
+  $type: noteCollection,
+  work,
+  isbn,
+  text,
+  createdAt: '2026-11-10T10:00:00.000Z',
+  updatedAt,
+});
 const label = (name: string, works: string[]) => ({ $type: labelCollection, name, works, createdAt: '2026-11-10T10:00:00.000Z' });
 
 const reader = (change: Partial<ReaderRecords> = {}): ReaderRecords => ({
@@ -35,6 +44,7 @@ const reader = (change: Partial<ReaderRecords> = {}): ReaderRecords => ({
   readingStatuses: [],
   copies: [],
   labels: [],
+  notes: [],
   ...change,
 });
 // The Catalog after the drop: Volumes 2 and 3 have their own Work, Volume 1 keeps its own.
@@ -42,7 +52,7 @@ const workOf = (isbn: string) => (isbn === volume1 ? kept : isbn === volume2 || 
 const droppedWorks = new Set([dropped]);
 
 test('names the collections of the Library', () => {
-  expect(collections).toEqual({ readingStatus: readingStatusCollection, copy: copyCollection, label: labelCollection });
+  expect(collections).toEqual({ readingStatus: readingStatusCollection, copy: copyCollection, label: labelCollection, note: noteCollection });
 });
 
 describe('the repair of one reader', () => {
@@ -125,6 +135,41 @@ describe('the repair of one reader', () => {
       { collection: copyCollection, rkey: '3l2copy', value: copy(volume1, [kept]) },
     ]);
     expect(repair.deletes).toEqual([{ collection: readingStatusCollection, rkey: dropped }]);
+  });
+
+  // ATO-238: a Private Note follows its Work, and no text is lost.
+  test('moves a Private Note on a dropped Work to the Work of its Edition', () => {
+    const repair = planRepair(reader({ notes: [{ rkey: dropped, value: note(dropped, volume2, 'Mine') }] }), droppedWorks, workOf);
+
+    expect(repair.puts).toEqual([{ collection: noteCollection, rkey: `isbn:${volume2}`, value: note(`isbn:${volume2}`, volume2, 'Mine') }]);
+    expect(repair.deletes).toEqual([{ collection: noteCollection, rkey: dropped }]);
+    expect(repair.counts.notes).toBe(1);
+  });
+
+  test('when two Private Notes meet, both texts stay, and the newer date', () => {
+    const there = note(`isbn:${volume2}`, volume2, 'There', '2026-11-12T10:00:00.000Z');
+    const repair = planRepair(
+      reader({ notes: [{ rkey: `isbn:${volume2}`, value: there }, { rkey: dropped, value: note(dropped, volume2, 'Moved', '2026-11-14T10:00:00.000Z') }] }),
+      droppedWorks,
+      workOf,
+    );
+
+    expect(repair.puts).toEqual([{ collection: noteCollection, rkey: `isbn:${volume2}`, value: { ...there, text: 'There\n\nMoved', updatedAt: '2026-11-14T10:00:00.000Z' } }]);
+    expect(repair.deletes).toEqual([{ collection: noteCollection, rkey: dropped }]);
+  });
+
+  test('two Private Notes over 10,000 characters together are not joined: the moving one stays, listed', () => {
+    const there = note(`isbn:${volume2}`, volume2, 'x'.repeat(9000));
+    const repair = planRepair(
+      reader({ notes: [{ rkey: `isbn:${volume2}`, value: there }, { rkey: dropped, value: note(dropped, volume2, 'y'.repeat(2000)) }] }),
+      droppedWorks,
+      workOf,
+    );
+
+    expect(repair.puts).toEqual([]);
+    expect(repair.deletes).toEqual([]);
+    expect(repair.notesLeft).toEqual([dropped]);
+    expect(repair.counts.notes).toBe(1);
   });
 
   test('records on a Work the Catalog still gives their Edition are left alone', () => {

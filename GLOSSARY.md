@@ -68,6 +68,11 @@ The number of books a reader means to read in one year. Each read with a finish 
 _Avoid_: Challenge, target, objective
 _French_: Objectif de lecture
 
+**Private Note**:
+A plain text the reader writes about a Work, shown as "My note" on the Book page: one per Work, at most 10,000 characters, with line breaks and no formatting. It needs no Copy and no Reading Status. It is personal: only the reader reads it; no Profile shows it, for any Audience, and it is never written to the PDS. In French, *note* stays the word for Rating.
+_Avoid_: Review, comment, annotation, note (alone)
+_French_: Commentaire privé ("Mon commentaire" on the Book page)
+
 **Owned-Unread**:
 A Work the reader has at least one Copy of and whose Reading Status is *unread*.
 _Avoid_: Backlog, to-read pile, TBR
