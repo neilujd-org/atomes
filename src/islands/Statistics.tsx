@@ -9,20 +9,26 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';
 import { onDevice } from '../lib/catalog/device';
+import { reportNetwork, reportWaiting } from '../lib/connection';
 import { monthNames, pageFormat, pageLanguage, t } from '../lib/i18n/i18n';
 import { dayOf } from '../lib/library/day';
+import { deleteGoal, goalOf, saveGoal } from '../lib/library/goal';
 import { labelsAtoZ, type Label } from '../lib/library/label';
+import { savedText, sendWhenOnline } from '../lib/library/library';
 import type { Saved } from '../lib/library/records';
 import { undatedLibraryHref } from '../lib/library/library-state';
-import { askedPeriod, readStatisticsQuery, statisticsSearch, type AskedStatistics } from '../lib/library/statistics-state';
+import { askedPeriod, offeredPeriods, readStatisticsQuery, statisticsSearch, type AskedStatistics } from '../lib/library/statistics-state';
 import { volumeLine } from '../lib/library/browse';
 import { bookHref } from '../lib/library/model';
 import { dimensions, periodYear, statistics, type AddedCopy, type Dimension, type Period, type Statistics as Numbers, type StatsQuery } from '../lib/library/stats';
+import { spaceErrorMessage, type Space } from '../lib/space/queued-store';
+import { toast } from '../lib/toast';
 import { Columns } from './charts/Columns';
 import { RankedBars } from './charts/RankedBars';
+import { ReadingGoal } from './ReadingGoal';
 import { SharePicture } from './SharePicture';
 import { Tile } from './charts/Tile';
-import { useLibraryListing, type ListingSources } from './library-listing';
+import { useLibraryListing, type Listed, type ListingSources } from './library-listing';
 
 // Where the screen reads from: the reader's Library store and the Catalog.
 export type Sources = ListingSources;
@@ -37,7 +43,7 @@ export default function StatisticsIsland() {
 }
 
 export function Statistics({ sources }: { sources: Sources }) {
-  const { read, message, editions, catalogReady } = useLibraryListing(sources, { labels: true, waitForCatalog: false });
+  const { read, message, editions, catalogReady, space, refresh } = useLibraryListing(sources, { labels: true, goals: true, waitForCatalog: false });
   const [asked, setAsked] = useState<AskedStatistics>(() => readStatisticsQuery(location.search));
   const [dimension, setDimension] = useState<Dimension>('series');
 
@@ -52,13 +58,17 @@ export function Statistics({ sources }: { sources: Sources }) {
     if (!read) return undefined;
     const language = pageLanguage();
     const today = new Date();
-    const count = (query: StatsQuery) => statistics({ library: read.library, editions, labels: read.labels, query, language, today });
+    // The Reading Goal of the year asked: a filter changes the count, never the goal.
+    const count = (query: StatsQuery) =>
+      statistics({ library: read.library, editions, labels: read.labels, query, language, today, goal: query.period === 'all' ? undefined : goalOf(read.goals, query.period)?.books });
     // A Label deleted since (on another device) is dropped.
     const label = read.labels.some(({ rkey }) => rkey === asked.label) ? asked.label : null;
-    // All time first: it gives the years offered, the default period, and the reads with a day.
+    // All time first: it gives the years with a date, the default period, and the reads with a day.
     const all = count({ period: 'all', label, ownedOnly: asked.ownedOnly });
-    const query = { period: askedPeriod(asked.period, all.years, all.defaultPeriod), label, ownedOnly: asked.ownedOnly };
-    return { query, all, numbers: query.period === 'all' ? all : count(query) };
+    const goalYears = read.goals.flatMap(({ value }) => (goalOf(read.goals, value.year) ? [value.year] : []));
+    const offered = offeredPeriods(all, today.getFullYear(), goalYears);
+    const query = { period: askedPeriod(asked.period, offered.years, offered.defaultPeriod), label, ownedOnly: asked.ownedOnly };
+    return { query, all, years: offered.years, numbers: query.period === 'all' ? all : count(query) };
   }, [read, editions, asked]);
 
   if (message) {
@@ -72,7 +82,7 @@ export function Statistics({ sources }: { sources: Sources }) {
   }
   if (!read || !shown) return <StatisticsSkeleton />;
 
-  const { query, all, numbers } = shown;
+  const { query, all, years, numbers } = shown;
   const choose = (part: Partial<StatsQuery>) => {
     const next = { ...query, ...part };
     history.pushState(history.state, '', statisticsSearch(next));
@@ -92,7 +102,7 @@ export function Statistics({ sources }: { sources: Sources }) {
     <div class="stats">
       <div class="stats-filters">
         <div class="stats-periods" role="group" aria-label={t('stats.period')}>
-          {(['all', ...all.years] as Period[]).map((period) => (
+          {(['all', ...years] as Period[]).map((period) => (
             <button key={period} class="chip" type="button" aria-pressed={period === query.period} onClick={() => choose({ period })}>
               {periodYear(period) ?? t('stats.all-time')}
             </button>
@@ -109,6 +119,10 @@ export function Statistics({ sources }: { sources: Sources }) {
           <span class="stats-hero-value">{format(numbers.read)}</span>{' '}
           <span class="stats-hero-label">{t('stats.read-in', numbers.read, year)}</span>
         </p>
+        {query.period !== 'all' && space && (
+          // Keyed by the year: another year opens closed, with its own goal.
+          <ReadingGoal key={query.period} year={query.period} progress={numbers.goal} save={(books) => saveReadingGoal(space, query.period as number, books, read.goals, refresh)} />
+        )}
         <div class="stats-tiles">
           <Tile label={t('stats.added')} value={numbers.added} format={format} />
           <Tile label={t('stats.reading')} value={numbers.reading} format={format} />
@@ -201,6 +215,29 @@ export function Statistics({ sources }: { sources: Sources }) {
       />
     </div>
   );
+}
+
+// Saves or clears (no `books`) the Reading Goal of a year, says how it went,
+// and sends it later when the device is offline.
+async function saveReadingGoal(space: Space, year: number, books: number | undefined, goals: Listed['goals'], refresh: () => Promise<void>) {
+  try {
+    const state = books === undefined ? await deleteGoal(space, year) : await saveGoal(space, year, books, new Date(), goalOf(goals, year));
+    toast(await savedText(space, state), { error: state === 'refused' });
+    if (state === 'waiting')
+      sendWhenOnline(
+        space,
+        () => {
+          reportNetwork(true);
+          reportWaiting(0);
+          toast(t('saved.sent'));
+        },
+        (error) => toast(spaceErrorMessage(error), { error: true }),
+      );
+  } catch (error) {
+    toast(spaceErrorMessage(error), { error: true });
+  } finally {
+    await refresh();
+  }
 }
 
 // The Copies added in the picked month, each with its Book page, where the

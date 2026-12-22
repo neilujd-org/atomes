@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Edition } from '../lib/catalog/catalog';
 import { saveCopy } from '../lib/library/copy';
+import { goalCollection, saveGoal } from '../lib/library/goal';
 import { saveLabel } from '../lib/library/label';
 import { memorySpace } from '../lib/library/memory-space.fake';
 import { saveReadingStatus } from '../lib/library/reading-status';
@@ -40,14 +41,18 @@ async function statisticsScreen({
   owned = [],
   read = [],
   labels = [],
+  goals = [],
   catalog: held,
 }: {
   owned?: Edition[];
   read?: [Edition, string?][];
   labels?: [string, Edition[]][];
+  // [year, books]
+  goals?: [number, number][];
   catalog?: Promise<void>;
 }) {
-  const { space } = memorySpace();
+  const { space, stored } = memorySpace();
+  for (const [year, books] of goals) await saveGoal(space, year, books, new Date('2026-01-01T10:00:00.000Z'));
   for (const each of owned) await saveCopy(space, { isbn: each.isbn, works: [each.work.id], acquiredAt: day('2026-11-02'), createdAt: '2026-11-02T10:00:00.000Z' });
   for (const [each, finished] of read) {
     await saveReadingStatus(space, { work: each.work.id, isbn: each.isbn, status: 'read', ...(finished && { finishedAt: day(finished) }), updatedAt: '2026-11-09T00:00:00.000Z' });
@@ -61,6 +66,7 @@ async function statisticsScreen({
     },
   };
   render(<Statistics sources={sources} />);
+  return { goals: () => stored(goalCollection).map(({ rkey, value }) => [rkey, (value as { books: number }).books]) };
 }
 
 const periods = (name = 'Period') => screen.getByRole('group', { name });
@@ -193,5 +199,73 @@ describe('Statistics screen', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Authors' }));
     expect(screen.getByText('Frank Herbert')).toBeTruthy();
     expect(screen.getByText('Pages read')).toBeTruthy();
+  });
+});
+
+// 18 November is day 322 of 365: a goal of 24 books has 21 due by today.
+describe('Reading Goal (ATO-200)', () => {
+  const goalLine = (text: string) => screen.findByText((_, element) => element?.classList.contains('stats-goal-line') === true && element.textContent === text);
+
+  test('a reader with no goal sets one for the year shown, and sees the count against it', async () => {
+    const { goals } = await statisticsScreen({ read: [[dune, '2026-11-17']] });
+    await lead('1 read in 2026');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set a Reading Goal' }));
+    fireEvent.input(await screen.findByLabelText('Books to read in 2026'), { target: { value: '24' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await goalLine('1 of 24, 20 behind plan');
+    expect(screen.getByRole('heading', { name: 'Goal: 24 books' })).toBeTruthy();
+    expect(goals()).toEqual([['2026', 24]]);
+  });
+
+  test('a number out of range is refused next to the field, and nothing is saved', async () => {
+    const { goals } = await statisticsScreen({ read: [[dune, '2026-11-17']] });
+    await lead('1 read in 2026');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set a Reading Goal' }));
+    fireEvent.input(await screen.findByLabelText('Books to read in 2026'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Type a whole number from 1 to 5,000.');
+    expect(goals()).toEqual([]);
+  });
+
+  test('a Label changes the count, not the goal', async () => {
+    history.replaceState(null, '', '/statistics?period=2026&label=lbsf');
+    await statisticsScreen({ read: [[dune, '2026-11-17'], [horde, '2026-03-01']], labels: [['SF', [dune]]], goals: [[2026, 2]] });
+
+    await goalLine('1 of 2, on plan');
+    expect(screen.getByRole('heading', { name: 'Goal: 2 books' })).toBeTruthy();
+  });
+
+  test('a goal reached says so; clearing it leaves the quiet control', async () => {
+    const { goals } = await statisticsScreen({ read: [[dune, '2026-11-17'], [horde, '2026-03-01']], goals: [[2026, 2], [2025, 10]] });
+    await goalLine('Goal reached: 2 of 2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear the goal' }));
+
+    expect(await screen.findByRole('button', { name: 'Set a Reading Goal' })).toBeTruthy();
+    expect(goals()).toEqual([['2025', 10]]);
+  });
+
+  test('a past year keeps its goal and shows the count, with no plan line', async () => {
+    history.replaceState(null, '', '/statistics?period=2025');
+    await statisticsScreen({ read: [[fondation, '2025-03-01']], goals: [[2025, 12]] });
+
+    await goalLine('1 of 12');
+  });
+
+  test('the current year and a year with a goal are offered with no read in them; All time shows no goal', async () => {
+    await statisticsScreen({ read: [[fondation, '2024-03-01']], goals: [[2025, 12]] });
+
+    // A goal for 2025 and none for 2026: the default stays All time.
+    await lead('1 read in all');
+    expect(within(periods()).getAllByRole('button').map((each) => each.textContent)).toEqual(['All time', '2026', '2025', '2024']);
+    expect(screen.queryByRole('button', { name: 'Set a Reading Goal' })).toBeNull();
+
+    fireEvent.click(within(periods()).getByRole('button', { name: '2025' }));
+    await goalLine('0 of 12');
   });
 });

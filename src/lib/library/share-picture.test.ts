@@ -40,6 +40,7 @@ const numbers = (more: Partial<Statistics> = {}): Statistics => ({
   defaultPeriod: 2026,
   followed: 9,
   pagesRead: null,
+  goal: null,
   ...more,
 });
 
@@ -235,5 +236,43 @@ describe('the text alternative of the preview', () => {
     expect(pictureAlt(input({ filters: { label: null, ownedOnly: true }, language: 'fr', names: false }))).toBe(
       'Image : 47 lus en 2026, 61 ajoutés, 9 séries suivies. Filtres : Possédés seulement.',
     );
+  });
+});
+
+// ATO-200: the Reading Goal of the year, under "read", with a bar that stops at full.
+describe('a Reading Goal', () => {
+  const goal = (read: number, books: number) => numbers({ read, goal: { books, read, reached: read >= books, ahead: null } });
+  const madeWithTop = (steps: Step[]) => {
+    const made = steps.findLast((step) => step.kind === 'text');
+    return made?.kind === 'text' ? made.y - made.style.size : 0;
+  };
+
+  test.each(['story', 'square'] as const)('%s: the goal line under "read", its bar, all inside and above "Made with Atomes"', (format) => {
+    const steps = pictureSteps(input({ format, numbers: goal(47, 60) }));
+    const shown = texts(steps);
+    const { height } = pictureSize(format);
+
+    expect(shown.slice(shown.indexOf('read'), shown.indexOf('read') + 2)).toEqual(['read', 'Goal: 47 of 60']);
+    expectInside(steps, 1080, height);
+    const last = steps.filter((step) => step.kind === 'rect' && step.y > 0).map((step) => (step.kind === 'rect' ? step.y + step.height : 0));
+    expect(Math.max(...last)).toBeLessThanOrEqual(madeWithTop(steps));
+    // French tile labels are longer: two lines.
+    const french = pictureSteps(input({ format, language: 'fr', numbers: goal(47, 60) }));
+    const frenchLast = french.filter((step) => step.kind === 'rect' && step.y > 0).map((step) => (step.kind === 'rect' ? step.y + step.height : 0));
+    expect(Math.max(...frenchLast)).toBeLessThanOrEqual(madeWithTop(french));
+  });
+
+  test('a goal passed says reached, and its bar is no wider than its track', () => {
+    const steps = pictureSteps(input({ numbers: goal(30, 24), language: 'fr' }));
+    const line = steps.findIndex((step) => step.kind === 'text' && step.text === 'Objectif atteint : 30 sur 24');
+    // The track, then the bar on it.
+    const [track, bar] = steps.slice(line + 1, line + 3);
+
+    expect(line).toBeGreaterThan(0);
+    expect(bar).toMatchObject({ kind: 'rect', fill: pictureColours.accent, x: track.kind === 'rect' ? track.x : NaN, width: track.kind === 'rect' ? track.width : NaN });
+  });
+
+  test('the text alternative says the goal', () => {
+    expect(pictureAlt(input({ numbers: goal(47, 60), names: false }))).toBe('Picture: 47 read in 2026, 61 added, 9 Series followed. Goal: 47 of 60.');
   });
 });

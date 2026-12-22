@@ -118,6 +118,16 @@ describe('the Profile page content', () => {
     expect(profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date()).statuses?.map(({ status }) => status)).toEqual(['paused', 'reading']);
   });
 
+  test('Followed Series list a Followed Series and no Dropped Series, as many as Statistics count (ATO-240)', () => {
+    const follow = { series: 'wd:S1', anchorIsbn: isbn, status: 'following' as const, updatedAt: at };
+    const records: Library = { ...library, follows: [{ rkey: 'wd:S1', value: follow }, { rkey: 'wd:S2', value: { ...follow, series: 'wd:S2', status: 'dropped' } }] };
+    const parts: Parts = { ...allPartsOff, follows: true, statistics: true };
+    const shown = profileView(visibleLibrary(records, parts), parts, editions, 'en', new Date());
+
+    expect(shown.follows).toEqual([{ title: 'One Piece' }]);
+    expect(shown.statistics?.followed).toBe(1);
+  });
+
   test('Reading Statuses list their earlier reads with their days, and Statistics count them (ATO-235)', () => {
     const reread: Library = { ...library, readingStatuses: [{ rkey: 'wd:Q1', value: { ...library.readingStatuses[0].value, earlierReads: [{ finishedAt: '2024-05-02T00:00:00.000Z' }, {}] } }] };
     const parts: Parts = { ...allPartsOff, statuses: true, statistics: true };

@@ -142,6 +142,18 @@ describe('publishing', () => {
     expect(pds.records.get('app.atomes.profile/self')).toMatchObject({ parts: { owned: false, toBuy: false } });
   });
 
+  test('a Dropped Series is not published, and dropping one deletes its record there (ATO-240)', async () => {
+    fillLibrary();
+    publicProfile({ ...allPartsOff, follows: true });
+    await publishing.setPublished(owner, true);
+    expect(keys()).toEqual(['app.atomes.follow/wd:S1', 'app.atomes.profile/self']);
+
+    library.put(owner, 'app.atomes.follow', 'wd:S1', { $type: 'app.atomes.follow', series: 'wd:S1', anchorIsbn: isbn1, status: 'dropped', updatedAt: at });
+    await publishing.changed(owner);
+
+    expect(keys()).toEqual(['app.atomes.profile/self']);
+  });
+
   test('a record change follows, one record at a time', async () => {
     fillLibrary();
     publicProfile();
@@ -154,10 +166,12 @@ describe('publishing', () => {
     await publishing.recordChanged(owner, 'app.atomes.copy', 'c1');
     library.put(owner, 'app.atomes.loan', 'l2', { $type: 'app.atomes.loan', copy: 'c3', borrower: 'Bob', lentAt: at, createdAt: at });
     await publishing.recordChanged(owner, 'app.atomes.loan', 'l2');
+    library.put(owner, 'app.atomes.goal', '2026', { $type: 'app.atomes.goal', year: 2026, books: 24, createdAt: at, updatedAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.goal', '2026');
 
     expect(keys()).toContain('app.atomes.copy/c3');
     expect(keys()).not.toContain('app.atomes.copy/c1');
-    expect(keys().some((key) => key.includes('loan'))).toBe(false);
+    expect(keys().some((key) => key.includes('loan') || key.includes('goal'))).toBe(false);
     expect(pds.calls.filter((call) => call.includes('listRecords'))).toEqual([]);
   });
 
