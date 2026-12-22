@@ -211,3 +211,15 @@ describe('a typed book in a Hidden Label, write by write', () => {
     expect(stored(copyCollection)[0].value).toMatchObject({ works: [typedWork] });
   });
 });
+
+describe('a typed book in a Hidden Label, offline', () => {
+  test('a Label write that waits moves no record yet: it could still be refused', async () => {
+    const { space, stored } = memorySpace();
+    const before = library({ copies: [copy('3m2a')], readingStatuses: [status(typedWork)] });
+    const waiting = { ...space, put: (collection: string, rkey: string, value: Record<string, unknown>) => (collection === labelCollection ? Promise.resolve('waiting' as const) : space.put(collection, rkey, value)) };
+
+    expect(await saveMove(waiting, typedWork, planMove(typedWork, catalogWork, before, [label('secret', [typedWork])]))).toBe('waiting');
+    expect(stored(readingStatusCollection)).toEqual([]);
+    expect(stored(copyCollection)).toEqual([]);
+  });
+});
