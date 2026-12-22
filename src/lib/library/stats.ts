@@ -11,6 +11,7 @@ import type { Label } from './label';
 import type { Loan } from './loan';
 import { readingStatusOf, workEdition, type Editions, type Library } from './model';
 import { statuses, type Status } from './reading-status';
+import { earlierReadsOf } from './reads';
 import type { Saved } from './records';
 
 // A calendar year, or All time.
@@ -49,7 +50,7 @@ export interface Ranked {
 }
 
 export interface Statistics {
-  // The lead number: the Works read in the period.
+  // The lead number: the reads finished in the period, earlier reads included (ATO-235).
   read: number;
   // The Copies the reader still has, got in the period. An omnibus counts once.
   added: number;
@@ -227,12 +228,15 @@ function loanNumbers(loans: Loan[], inPeriod: (day: string) => boolean): Statist
   };
 }
 
-// A read is a Work read now, with its finish day if it has one. A day kept on
-// a Work marked back to another status (a bulk mark keeps it) counts nowhere.
+// A read is a Work read now, with its finish day if it has one, and each
+// earlier read of a Work read again, whatever its status now (ATO-235). A day
+// kept on a Work marked back to another status (a bulk mark keeps it) counts nowhere.
 function readsOf(books: LibraryBook[], library: Library): { book: LibraryBook; finishedAt: string | undefined }[] {
-  return books.flatMap((book) =>
-    book.status === 'read' ? [{ book, finishedAt: readingStatusOf(book.work, library)?.finishedAt }] : [],
-  );
+  return books.flatMap((book) => {
+    const record = readingStatusOf(book.work, library);
+    const earlier = record ? earlierReadsOf(record).map(({ finishedAt }) => ({ book, finishedAt })) : [];
+    return book.status === 'read' ? [...earlier, { book, finishedAt: record?.finishedAt }] : earlier;
+  });
 }
 
 function year(stored: string): number {

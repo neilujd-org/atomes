@@ -4,6 +4,7 @@
 import type { Space, WriteState } from '../space/queued-store';
 import { isIsbn13, isWorkId } from './ids';
 import { listRecords, putRecord } from './records';
+import type { Read } from './reads';
 import { statuses, type Status } from './statuses';
 
 export const readingStatusCollection = 'app.atomes.readingStatus';
@@ -18,6 +19,9 @@ export interface ReadingStatus {
   // Calendar days, as `YYYY-MM-DDT00:00:00.000Z` (day.ts, ADR 0019).
   startedAt?: string;
   finishedAt?: string;
+  // The reads before the current one, of a reader who read the Work again
+  // (ATO-235). Absent on a record with none, as on every record saved before.
+  earlierReads?: Read[];
   updatedAt: string;
 }
 

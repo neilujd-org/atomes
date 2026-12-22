@@ -23,7 +23,8 @@ export interface LibraryBook {
   labels: string[];
   // Its first Copy, else its Reading Status for a Work the reader does not own.
   addedAt: string;
-  // What has no day (ATO-144): 'read' when it is read with no finish day, else
+  // What has no day (ATO-144): 'read' when it is read with no finish day or
+  // has an earlier read with none (ATO-235), else
   // 'copy' when a Copy of it has no "Got on" day; null when nothing is missing.
   // One book counts once: the "No date" filter and the foot line of
   // Statistics (stats.ts) both count these books.
@@ -60,7 +61,11 @@ export function libraryBooks(library: Library, editions: Editions, labels: Saved
       labels: labels.filter(({ value }) => value.works.includes(work) || onSeries(value, series)).map(({ rkey }) => rkey),
       addedAt: copies.length > 0 ? copies.reduce((first, each) => (each < first ? each : first)) : statusAt,
       undated:
-        page.status === 'read' && reading?.finishedAt === undefined ? 'read' : owned.some(({ value }) => value.acquiredAt === undefined) ? 'copy' : null,
+        (page.status === 'read' && reading?.finishedAt === undefined) || page.earlierReads.some(({ finishedAt }) => finishedAt === undefined)
+          ? 'read'
+          : owned.some(({ value }) => value.acquiredAt === undefined)
+            ? 'copy'
+            : null,
     };
   });
 }

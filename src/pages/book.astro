@@ -119,6 +119,15 @@ const choices = [
             </button>
             <span class="hint">{t('book.optional')}</span>
           </div>
+          <!-- Read again: the read before becomes an Earlier Read (ATO-235). Shown when the status is read. -->
+          <button class="button" type="button" data-read-again hidden>
+            <Icon name="refresh-cw" />
+            <span>{t('book.read-again')}</span>
+          </button>
+          <div class="earlier" data-earlier hidden>
+            <h3 class="label">{t('book.earlier-reads')}</h3>
+            <ul class="earlier-reads" data-earlier-reads></ul>
+          </div>
         </section>
 
         <!-- Labels of this Work (src/islands/BookLabels.tsx). -->
@@ -143,6 +152,29 @@ const choices = [
       </div>
     </article>
   </div>
+
+  <!-- One Earlier Read: its days, each with a clear button, and Remove (Undo in its toast). -->
+  <template data-earlier-template>
+    <li class="earlier-read">
+      <label class="finished">
+        <span class="label">{t('book.started-on')}</span>
+        <input class="field" type="date" data-read-started />
+      </label>
+      <button class="button button-quiet icon-only" type="button" data-read-started-clear>
+        <Icon name="x" />
+      </button>
+      <label class="finished">
+        <span class="label">{t('book.finished-on')}</span>
+        <input class="field" type="date" data-read-finished />
+      </label>
+      <button class="button button-quiet icon-only" type="button" data-read-finished-clear>
+        <Icon name="x" />
+      </button>
+      <button class="button button-quiet button-danger icon-only" type="button" data-read-remove>
+        <Icon name="trash" />
+      </button>
+    </li>
+  </template>
 
   <template data-copy-template>
     <li class="copy">
@@ -233,7 +265,7 @@ const choices = [
   import { pageLanguage, t } from '../lib/i18n/i18n';
   import { loadLibrary, savedText, sendWhenOnline, waitingCount, worstState } from '../lib/library/library';
   import { saveLoan } from '../lib/library/loan';
-  import { bookHref, bookIsbns, bookPage, dayCorrection, lend, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
+  import { bookHref, bookIsbns, bookPage, dayCorrection, earlierReadChange, lend, readAgain, returnLoans, statusChange, type BookPage, type Library } from '../lib/library/model';
   import { followOnRead } from '../lib/library/onboarding';
   import { removeCopy, type Removed } from '../lib/library/remove-copy';
   import { saveReadingStatus, statuses, type ReadingStatus } from '../lib/library/reading-status';
@@ -268,6 +300,11 @@ const choices = [
   let library: Library = { copies: [], readingStatuses: [], follows: [], loans: [], toBuy: [] };
   let page: BookPage | undefined;
   let renderedCopies = '';
+  const readAgainButton = article.querySelector<HTMLButtonElement>('[data-read-again]')!;
+  const earlier = article.querySelector<HTMLElement>('[data-earlier]')!;
+  const earlierList = article.querySelector<HTMLUListElement>('[data-earlier-reads]')!;
+  const earlierTemplate = document.querySelector<HTMLTemplateElement>('[data-earlier-template]')!;
+  let renderedReads = '';
   let sending = false;
 
   function loaded() {
@@ -382,6 +419,26 @@ const choices = [
     finishedAt.min = startedAt.value;
     startedClear.hidden = !startedAt.value;
     finishedClear.hidden = !finishedAt.value;
+    readAgainButton.hidden = page.status !== 'read';
+
+    // Earlier Reads, latest first: rebuilt when the list changes, days set in place (as the Copies).
+    earlier.hidden = page.earlierReads.length === 0;
+    const reads = JSON.stringify(page.earlierReads.map(({ at }) => at));
+    if (reads !== renderedReads) {
+      renderedReads = reads;
+      earlierList.replaceChildren(...page.earlierReads.map(({ at }, index) => earlierRow(at, index + 1)));
+    }
+    page.earlierReads.forEach((read, index) => {
+      const row = earlierList.children[index];
+      const start = row.querySelector<HTMLInputElement>('[data-read-started]')!;
+      const finish = row.querySelector<HTMLInputElement>('[data-read-finished]')!;
+      start.value = dateFieldValue(read.startedAt);
+      finish.value = dateFieldValue(read.finishedAt);
+      start.max = finish.value;
+      finish.min = start.value;
+      row.querySelector<HTMLButtonElement>('[data-read-started-clear]')!.hidden = !start.value;
+      row.querySelector<HTMLButtonElement>('[data-read-finished-clear]')!.hidden = !finish.value;
+    });
 
     article.querySelector<HTMLElement>('[data-no-copies]')!.hidden = page.copies.length > 0;
     // Rebuilt only when they change: a reload while offline must not clear a name being typed.
@@ -447,6 +504,43 @@ const choices = [
     void refreshCorrected(edition.isbn);
     toast(text);
     render();
+  }
+
+  // One Earlier Read: `at` is its place in the record, `number` its place on the page.
+  function earlierRow(at: number, number: number): HTMLLIElement {
+    const row = earlierTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+    const days = [
+      ['startedAt', 'started', t('book.earlier-started', number), t('book.earlier-started-clear', number)],
+      ['finishedAt', 'finished', t('book.earlier-finished', number), t('book.earlier-finished-clear', number)],
+    ] as const;
+    for (const [field, name, label, clearLabel] of days) {
+      const input = row.querySelector<HTMLInputElement>(`[data-read-${name}]`)!;
+      const clear = row.querySelector<HTMLButtonElement>(`[data-read-${name}-clear]`)!;
+      input.setAttribute('aria-label', label);
+      clear.setAttribute('aria-label', clearLabel);
+      const saveDay = () => changeEarlierRead(at, { field, typed: input.value });
+      input.addEventListener('change', saveDay);
+      onClear(clear, input, saveDay);
+    }
+    const remove = row.querySelector<HTMLButtonElement>('[data-read-remove]')!;
+    remove.setAttribute('aria-label', t('book.earlier-remove', number));
+    remove.addEventListener('click', () => changeEarlierRead(at, 'remove', remove));
+    return row;
+  }
+
+  // The reader corrects or removes an Earlier Read. A finish day before the
+  // start day is refused, as on the current read. Remove offers Undo.
+  function changeEarlierRead(at: number, change: Parameters<typeof earlierReadChange>[2], button?: HTMLButtonElement) {
+    const current = readingStatus();
+    if (!current) return;
+    const next = earlierReadChange(current, at, change, new Date());
+    if ('problem' in next) {
+      toast(t('book.finished-before-started'), { error: true });
+      render();
+      return;
+    }
+    const undo = { label: t('common.undo'), run: () => void save(() => saveReadingStatus(space, current)) };
+    void save(() => saveReadingStatus(space, next), button, change === 'remove' ? { sent: t('book.earlier-removed'), action: undo } : {});
   }
 
   function copyRow(copy: BookPage['copies'][number]): HTMLLIElement {
@@ -664,6 +758,14 @@ const choices = [
     }
     void save(() => saveReadingStatus(space, next));
   }
+
+  // Read again: the read before becomes an Earlier Read; Undo puts the record back.
+  readAgainButton.addEventListener('click', () => {
+    const current = readingStatus();
+    if (!current || current.status !== 'read') return;
+    const undo = { label: t('common.undo'), run: () => void save(() => saveReadingStatus(space, current)) };
+    void save(() => saveReadingStatus(space, readAgain(current, new Date())), readAgainButton, { sent: t('book.read-again-done'), action: undo });
+  });
 
   startedAt.addEventListener('change', () => correctDay('startedAt', startedAt));
   finishedAt.addEventListener('change', () => correctDay('finishedAt', finishedAt));
@@ -972,6 +1074,35 @@ const choices = [
   .hint {
     color: var(--text-quiet);
     font-size: var(--type-small);
+  }
+
+  .earlier {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    padding-top: var(--space-12);
+    border-top: var(--hairline) solid var(--line-card);
+  }
+
+  .earlier-reads {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .earlier-read {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    padding: var(--space-8) 0;
+  }
+
+  .earlier-read + .earlier-read {
+    border-top: var(--hairline) solid var(--line-card);
   }
 
   .finished,

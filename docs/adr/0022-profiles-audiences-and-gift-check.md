@@ -79,3 +79,11 @@ Today a reader can only copy some categories of their Library to the public repo
 - Keep the PDS records of readers who share today: rejected. Every reader starts Private, so nothing is public by an old choice.
 - Import only into an empty Library, or refuse the whole file for one bad record: rejected. A reader who already started on the new instance must be able to bring the rest.
 - Encryption on the device: postponed, see Consequences.
+
+## Amendment 2026-12-22: Earlier Reads on a Profile and in an import (ATO-235)
+
+A Reading Status now holds Earlier Reads (ADR 0019, amendment 2026-12-22). Decision of the owner, 2026-12-22:
+
+- **Profile.** The Reading Statuses part shows the Earlier Reads of each Work with their days, with no new switch. The PDS record of a Public Profile holds them, and Profile Statistics count them. A Hidden Work stays off the Profile with all its reads.
+- **Two Reading Statuses of one Work meet** (an import, or the repair of a Work the Catalog dropped, `scripts/repair-shared-works.ts`). The newer gives the status and the current read; on equal dates, the existing one stays. The Earlier Reads of both records join, and the finished current read of the older record joins too. A read with the same start and finish days as one already there counts once, the current read that stays included. Of the reads with no day, the larger number of the two records stays, so the same file imported twice changes nothing. The report counts a joined record as replaced.
+- Accepted limit: a read the reader removed or corrected can come back from an old export.

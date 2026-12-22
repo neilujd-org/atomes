@@ -35,7 +35,29 @@
             "format": "datetime",
             "description": "When the reader finished the Work, if they said."
           },
+          "earlierReads": {
+            "type": "array",
+            "maxLength": 100,
+            "description": "The reads before the current one, of a reader who read the Work again. Absent when there is none. startedAt and finishedAt hold the current read.",
+            "items": { "type": "ref", "ref": "#read" }
+          },
           "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "read": {
+      "type": "object",
+      "description": "An earlier read of the Work. A read with no day is a read the reader did not date.",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "format": "datetime",
+          "description": "The day the reader started this read, written as midnight UTC (YYYY-MM-DDT00:00:00.000Z)."
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "datetime",
+          "description": "The day the reader finished this read, written as midnight UTC."
         }
       }
     }
