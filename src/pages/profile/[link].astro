@@ -116,9 +116,10 @@ const stats = view?.statistics;
             <h2 id="part-owned">{t('profile.part-owned')}</h2>
             {view.owned.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <ul>
-                {view.owned.map(({ title, acquiredAt }) => (
+                {view.owned.map(({ title, volume, acquiredAt }) => (
                   <li>
                     {title}
+                    {volume && <span class="quiet"> · {volume}</span>}
                     {acquiredAt && <span class="quiet"> · {t('profile.acquired', acquiredAt)}</span>}
                   </li>
                 ))}
@@ -134,9 +135,11 @@ const stats = view?.statistics;
             <h2 id="part-statuses">{t('profile.part-statuses')}</h2>
             {view.statuses.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <ul>
-                {view.statuses.map(({ title, status, startedAt, finishedAt, earlierReads }) => (
+                {view.statuses.map(({ title, volume, status, startedAt, finishedAt, earlierReads }) => (
                   <li>
-                    {title} <span class="quiet">· {t(`status.${status}`)}</span>
+                    {title}
+                    {volume && <span class="quiet"> · {volume}</span>}
+                    <span class="quiet"> · {t(`status.${status}`)}</span>
                     {startedAt && <span class="quiet"> · {t('profile.started', startedAt)}</span>}
                     {finishedAt && <span class="quiet"> · {t('profile.finished', finishedAt)}</span>}
                     {earlierReads.map((read) => (
@@ -159,7 +162,16 @@ const stats = view?.statistics;
         view?.toBuy && (
           <section aria-labelledby="part-to-buy">
             <h2 id="part-to-buy">{t('profile.part-toBuy')}</h2>
-            {view.toBuy.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : <ul>{view.toBuy.map(({ title }) => <li>{title}</li>)}</ul>}
+            {view.toBuy.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
+              <ul>
+                {view.toBuy.map(({ title, volume }) => (
+                  <li>
+                    {title}
+                    {volume && <span class="quiet"> · {volume}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )
       }
@@ -170,9 +182,11 @@ const stats = view?.statistics;
             <h2 id="part-loans">{t('profile.part-loans')}</h2>
             {view.loans.length === 0 ? <p class="quiet">{t('profile.empty')}</p> : (
               <ul>
-                {view.loans.map(({ title, lentAt, returnedAt }) => (
+                {view.loans.map(({ title, volume, lentAt, returnedAt }) => (
                   <li>
-                    {title ?? t('profile.unnamed-book')} <span class="quiet">· {t('profile.lent', lentAt)}</span>
+                    {title ?? t('profile.unnamed-book')}
+                    {volume && <span class="quiet"> · {volume}</span>}
+                    <span class="quiet"> · {t('profile.lent', lentAt)}</span>
                     {returnedAt && <span class="quiet"> · {t('profile.returned', returnedAt)}</span>}
                   </li>
                 ))}
