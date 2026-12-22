@@ -18,7 +18,9 @@
 // the same collections: a record this instance did not write, or that changed
 // since its last write, is never overwritten or deleted. Each write names the
 // CID it replaces (`swapRecord`, ATO-198); when the PDS refuses it, the record
-// is read again and decided once more, once. A record another writer holds at a
+// is read again and decided once more, once. Before each put, its content is
+// kept (`intent`): when the PDS applies it and every answer is lost, the next
+// sync still knows the record by that content. A record another writer holds at a
 // key this instance wants, with other content, leaves the reader pending; the
 // other records still go. A change tries at once; a failure, or the PDS write
 // limit (public-repo.ts), leaves the reader pending, and the next change, the
@@ -162,16 +164,20 @@ export function createPublishing({
     db.prepare('update pds_publish set pending = 1 where account = ?').run(account);
   };
 
-  // The CID of the last write of this instance to each record, by key.
+  // The keys of the records this instance wrote.
   const writtenOf = (account: AccountId, collection: string) =>
-    new Map((db.prepare('select rkey, cid from pds_record where account = ? and collection = ?').all(account, collection) as { rkey: string; cid: string }[]).map(({ rkey, cid }) => [rkey, cid]));
-  const writtenCid = (account: AccountId, collection: string, rkey: string) =>
-    (db.prepare('select cid from pds_record where account = ? and collection = ? and rkey = ?').get(account, collection, rkey) as { cid: string } | undefined)?.cid;
+    (db.prepare('select rkey from pds_record where account = ? and collection = ?').all(account, collection) as { rkey: string }[]).map(({ rkey }) => rkey);
+  // The CID of the last write here, and the content of a write sent and not yet answered.
+  const written = (account: AccountId, collection: string, rkey: string) =>
+    db.prepare('select cid, intent from pds_record where account = ? and collection = ? and rkey = ?').get(account, collection, rkey) as { cid: string | null; intent: string | null } | undefined;
   // `cid` undefined: this instance no longer holds that record.
   const remember = (account: AccountId, collection: string, rkey: string, cid: string | undefined) => {
     if (cid === undefined) db.prepare('delete from pds_record where account = ? and collection = ? and rkey = ?').run(account, collection, rkey);
-    else db.prepare('insert into pds_record (account, collection, rkey, cid) values (?, ?, ?, ?) on conflict do update set cid = excluded.cid').run(account, collection, rkey, cid);
+    else db.prepare('insert into pds_record (account, collection, rkey, cid) values (?, ?, ?, ?) on conflict do update set cid = excluded.cid, intent = null').run(account, collection, rkey, cid);
   };
+  // Before a write: when its answer is lost, the next sync knows the record by its content.
+  const intend = (account: AccountId, collection: string, rkey: string, record: object) =>
+    db.prepare('insert into pds_record (account, collection, rkey, intent) values (?, ?, ?, ?) on conflict do update set intent = excluded.intent').run(account, collection, rkey, JSON.stringify(record));
   // The collections whose records on the PDS were all written here (see the top of the file).
   const claimed = (account: AccountId): readonly string[] => {
     if (rowOf(account)?.claim) return publishedCollections;
@@ -231,8 +237,8 @@ export function createPublishing({
   // PDS refuses (InvalidSwap: the record changed since `present`) reads the
   // record again and decides once more; refused again, it stays not in line.
   async function settle(account: AccountId, repo: PublicRepo, collection: string, rkey: string, want: object | undefined, present: PresentRecord | undefined, again = true): Promise<boolean> {
-    const mine = writtenCid(account, collection, rkey);
-    const ours = present !== undefined && present.cid === mine;
+    const mine = written(account, collection, rkey);
+    const ours = present !== undefined && mine !== undefined && (present.cid === mine.cid || (mine.intent !== null && sameRecord(present.value, JSON.parse(mine.intent))));
     // Gone, or changed by another writer: no longer this instance's record.
     if (mine !== undefined && !ours) remember(account, collection, rkey, undefined);
     if (present !== undefined && !ours) return want === undefined || sameRecord(present.value, want);
@@ -240,7 +246,10 @@ export function createPublishing({
       if (want === undefined) {
         if (present !== undefined) await repo.delete(collection, rkey, present.cid);
         remember(account, collection, rkey, undefined);
-      } else if (present === undefined || !sameRecord(present.value, want)) remember(account, collection, rkey, await repo.put(collection, rkey, want, present?.cid ?? null));
+      } else if (present === undefined || !sameRecord(present.value, want)) {
+        intend(account, collection, rkey, want);
+        remember(account, collection, rkey, await repo.put(collection, rkey, want, present?.cid ?? null));
+      } else remember(account, collection, rkey, present.cid);
       return true;
     } catch (error) {
       if (!isInvalidSwap(error)) throw error;
@@ -256,7 +265,7 @@ export function createPublishing({
     for (const [collection, records] of wanted) {
       const present = new Map((await repo.list(collection)).map(({ rkey, value, cid }) => [rkey, { value, cid }]));
       if (claim.includes(collection)) for (const [rkey, { cid }] of present) remember(account, collection, rkey, cid);
-      for (const rkey of new Set([...records.keys(), ...present.keys(), ...writtenOf(account, collection).keys()])) {
+      for (const rkey of new Set([...records.keys(), ...present.keys(), ...writtenOf(account, collection)])) {
         if (!(await settle(account, repo, collection, rkey, records.get(rkey), present.get(rkey)))) inLine = false;
       }
     }
@@ -382,8 +391,8 @@ export function createPublishing({
           if (!repo) return markPending(account);
           // No list first: the record is taken to be as this instance last wrote it, and the PDS refuses the write when it is not.
           const [[only, key]] = relevant as [[string, string]];
-          const mine = writtenCid(account, only, key);
-          const inLine = await settle(account, repo, only, key, wantedOf(account).get(only)?.get(key), mine === undefined ? undefined : { cid: mine, value: undefined });
+          const mine = written(account, only, key)?.cid;
+          const inLine = await settle(account, repo, only, key, wantedOf(account).get(only)?.get(key), mine ? { cid: mine, value: undefined } : undefined);
           if (!inLine) markPending(account);
         } catch (error) {
           logFailure('publishing', error);

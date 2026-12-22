@@ -465,6 +465,34 @@ describe('records this instance wrote, whatever the PDS answered', () => {
     expect(keys()).toEqual([]);
   });
 
+  test('a new record applied whose every answer was lost is still deleted by switching off', async () => {
+    fillLibrary();
+    publicProfile();
+    pds.network.lostAnswers = 99;
+    expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: true });
+    expect(keys().length).toBeGreaterThan(0);
+
+    pds.network.lostAnswers = 0;
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([]);
+  });
+
+  test('a change applied whose every answer was lost is still deleted by switching off', async () => {
+    fillLibrary();
+    publicProfile();
+    await publishing.setPublished(owner, true);
+    pds.network.lostAnswers = 99;
+    library.put(owner, 'app.atomes.readingStatus', 'wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'reading', updatedAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.readingStatus', 'wd:Q1');
+    expect(pds.records.get('app.atomes.readingStatus/wd:Q1')).toMatchObject({ status: 'reading' });
+
+    pds.network.lostAnswers = 0;
+    await publishing.setPublished(owner, false);
+
+    expect(keys()).toEqual([]);
+  });
+
   test('an Account that published before this instance kept its records takes every record on the PDS as its own, once', async () => {
     fillLibrary();
     publicProfile();
