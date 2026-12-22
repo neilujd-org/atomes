@@ -695,6 +695,16 @@ button.chip {
   box-shadow: 0 0 0 1px var(--cover-edge);
 }
 
+/*
+ * A tap lands on the box, never on what cover.ts puts in it: an image that
+ * fails between the press and the release is replaced by the default cover,
+ * and a browser sends no click when the pressed element has left the page.
+ * The tap on the link around the cover was then lost.
+ */
+.book-cover > * {
+  pointer-events: none;
+}
+
 .book-cover img {
   display: block;
   width: 100%;
