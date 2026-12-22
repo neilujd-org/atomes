@@ -88,7 +88,7 @@ export const fr: typeof en = {
   'signin.heading': 'Se connecter à Atomes',
   'signin.hint': 'Utilisez votre compte AT Protocol. Vous vous connectez sur la page de votre PDS : Atomes ne voit jamais votre mot de passe.',
   'signin.publishing':
-    'Atomes demande aussi à votre PDS la permission d’écrire un profil public sur votre compte AT Protocol. Rien n’est publié tant que vous ne l’activez pas dans Réglages.',
+    'Atomes demande à votre PDS seulement de confirmer qui vous êtes. Il ne demande la permission d’écrire que si vous publiez votre profil sur votre compte AT Protocol, depuis Réglages.',
   'signin.handle': 'Votre identifiant',
   'signin.submit': 'Se connecter',
   'signin.legal': 'Mentions légales',
@@ -294,6 +294,7 @@ Ce que cette instance garde : ${privacy}`,
   'publish.hint':
     'Seulement un profil public. Atomes met ce que votre profil montre, et votre nom affiché, sur votre compte AT Protocol. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes.',
   'publish.on': 'Publié : public pour tout le réseau.',
+  'publish.published': 'Profil publié sur votre compte AT Protocol.',
   'publish.off': 'Non publié.',
   'publish.confirm-title': 'Publier sur votre compte AT Protocol ?',
   'publish.confirm-text':
@@ -308,7 +309,9 @@ Ce que cette instance garde : ${privacy}`,
   'publish.leave': 'Quitter Public',
   'publish.cancel': 'Annuler',
   'publish.consent':
-    'Pour publier, Atomes a besoin de la permission d’écrire les données de votre profil sur votre compte AT Protocol. Elle vous est demandée une fois, quand vous vous reconnectez.',
+    'Atomes n’a plus la permission d’écrire les données de votre profil sur votre compte AT Protocol. Reconnectez-vous pour la donner, et la publication reprend.',
+  'publish.confirm-consent':
+    'Votre PDS vous demande ensuite d’autoriser Atomes à écrire ces données sur votre compte. Vous revenez ici, et Atomes publie.',
   'publish.sign-in-again': 'Se reconnecter',
   'publish.pending': 'Certains changements ne sont pas encore arrivés sur votre compte AT Protocol : Atomes réessaie.',
   'publish.retry': 'Réessayer',

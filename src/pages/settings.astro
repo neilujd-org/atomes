@@ -388,6 +388,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
   import { accountName, addAddress, askLinkCode, linkResultMessage } from '../lib/auth/link';
   import { inviteDate, inviteStatus, makeInviteLink, readInvite, type InviteState } from '../lib/auth/invite';
   import { toast } from '../lib/toast';
+  import { publishAfterConsentWaits } from '../islands/PublishProfile';
   import { indexedDbLocalCopy } from '../lib/space/local-copy';
   import { alertsSupport, currentSubscription, forgetAlerts, keepSubscription, pushKey, turnOnAlerts } from '../lib/push/device';
 
@@ -594,11 +595,12 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
 
   // Link an AT Protocol Account: a plain form post; the PDS sends the reader
   // back here with `?link=`, which is told once, then dropped from the address.
+  // Back from the consent to publish, the Profile island says "Published" instead.
   const linkForm = auth.querySelector<HTMLFormElement>('#link-atproto')!;
   opener(auth.querySelector('[data-link-open]')!, linkForm, linkForm.querySelector('input')!);
   const linked = linkResultMessage(new URLSearchParams(location.search).get('link'));
   if (linked) {
-    toast(linked.text, { error: linked.error });
+    if (linked.error || !publishAfterConsentWaits()) toast(linked.text, { error: linked.error });
     history.replaceState(history.state, '', location.pathname);
   }
 
