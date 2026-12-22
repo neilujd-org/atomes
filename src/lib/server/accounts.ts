@@ -148,6 +148,7 @@ export function createAccounts(db: DatabaseSync): Accounts {
         db.prepare('update invite set made_by = null where made_by = ?').run(account);
         db.prepare('delete from identity where account = ?').run(account);
         db.prepare('delete from account_role where account = ?').run(account);
+        db.prepare('delete from inventaire_link where account = ?').run(account);
         db.prepare('delete from account where id = ?').run(account);
       });
     },

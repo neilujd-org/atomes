@@ -375,6 +375,26 @@ const fillAgainForEditions: Step = (db) =>
     delete from line_fill;
   `);
 
+// What an Admin did with each Series Correction on Inventaire, and the Series
+// an Admin made there for a Series of this Catalog (ATO-202, ADR 0017
+// amendment 2026-12-22). `series`, `edition_line` and `volume`: what the
+// Correction gave when the Admin acted. No author: the Corrections keep it.
+const correctionSends: Step = (db) =>
+  db.exec(`
+    create table if not exists correction_send (
+      isbn text primary key,
+      state text not null check (state in ('sent', 'dismissed', 'done', 'failed')),
+      series integer,
+      edition_line text,
+      volume real,
+      at text not null,
+      uri text,
+      reason text,
+      written text not null default '[]'
+    );
+    create table if not exists inventaire_series (series text primary key, uri text not null);
+  `);
+
 // What the Catalog steps read of `library.sqlite`, after its own steps ran.
 export type DidAccounts = { findDid(did: Did): AccountId | undefined };
 
@@ -401,4 +421,5 @@ export const catalogSteps = (accounts: DidAccounts): readonly Step[] => [
   watchPushes,
   watchReports,
   seriesLogos,
+  correctionSends,
 ];
