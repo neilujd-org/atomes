@@ -2,7 +2,8 @@
 // (LibraryList.tsx) or Cover flow (LibraryCoverFlow.tsx), under one toolbar
 // (search, Search in, Sort, filters, count, Clear all, the Books / Series
 // switch and the mode switch, one icon on the phone).
-// On the phone the controls open in a sheet. "Select" starts bulk select
+// The filters open in a sheet: from the bottom on the phone, from the right on
+// desktop (ATO-257); the filters on show as chips under the toolbar. "Select" starts bulk select
 // (src/islands/Selection.tsx): a tap picks a book instead of opening it.
 // The rules are in src/lib/library/browse.ts; this file only renders them.
 import type { ComponentChildren } from 'preact';
@@ -178,7 +179,9 @@ export function Library({ sources }: { sources: Sources }) {
       {found.filtered && (cards ? t('library.count-series', shown, new Set(series.values()).size, true) : t('library.count', shown, found.total, true))}
     </p>
   );
-  const clearButton = found.filtered && (
+  const on = filtersOn(query, found);
+  const anyOn = found.filtered || on.length > 0;
+  const clearButton = anyOn && (
     <button class="button button-quiet library-clear" type="button" onClick={clear}>
       {t('library.clear-all')}
     </button>
@@ -240,33 +243,33 @@ export function Library({ sources }: { sources: Sources }) {
             <>
               {searchInput}
               {groupingSwitch}
-              {count}
-              {clearButton}
-              {modeSwitch}
-              {selectButton}
+              <SortSelect query={query} change={change} quiet />
             </>
           ) : (
-            <>
-              <button class="icon-button library-search-toggle" type="button" aria-label={t(searchOpen ? 'library.search-close' : 'library.search-open')} onClick={toggleSearch}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  {searchOpen ? closeIcon : searchIcon}
-                </svg>
-              </button>
-              <Sheet query={query} found={found} change={change} show={cards ? t('library.show-series', shown) : t('library.show', shown)} />
-              {modeSwitch}
-              {selectButton}
-            </>
+            <button class="icon-button library-search-toggle" type="button" aria-label={t(searchOpen ? 'library.search-close' : 'library.search-open')} onClick={toggleSearch}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                {searchOpen ? closeIcon : searchIcon}
+              </svg>
+            </button>
           )}
+          <Sheet query={query} found={found} change={change} on={on.length} wide={wide} show={cards ? t('library.show-series', shown) : t('library.show', shown)} />
+          {modeSwitch}
+          {selectButton}
         </div>
         {!wide && searchOpen && searchInput}
-        {wide ? (
-          <Controls query={query} found={found} change={change} />
-        ) : (
-          <div class={found.filtered ? 'library-count-row' : 'visually-hidden'}>
-            {count}
-            {clearButton}
-          </div>
-        )}
+        {/* The filters on, each a chip that removes it, then the count and Clear all: only while one is on. */}
+        <div class={anyOn ? 'library-count-row' : 'visually-hidden'}>
+          {on.map(({ name, off }) => (
+            <button key={Object.keys(off)[0]} class="chip library-on" type="button" aria-label={t('library.remove-filter', name)} onClick={() => change(off)}>
+              <span class="library-chip-name">{name}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                {closeIcon}
+              </svg>
+            </button>
+          ))}
+          {count}
+          {clearButton}
+        </div>
         {listed && <LetterIndex index={listed.index} />}
       </div>
 
@@ -325,9 +328,31 @@ interface ControlsProps {
   change: (part: Partial<LibraryQuery>) => void;
 }
 
-// Search in, Sort, the author and Series filters, and the chips: in the
-// toolbar on desktop, in the sheet on the phone.
-function Controls({ query, found, change }: ControlsProps) {
+// The filters on, in the order of the sheet: each its name and what turns it off.
+// Sort is not one: it never hides a book.
+interface FilterOn {
+  name: string;
+  off: Partial<LibraryQuery>;
+}
+function filtersOn(query: LibraryQuery, found: Browsed): FilterOn[] {
+  const { searchIn, author, series, status, owned, label, rating, undated, catalogKnows } = query;
+  const each: (FilterOn | false)[] = [
+    searchIn !== 'all' && { name: t('library.search-in-on', t(`library.search-in.${searchIn}`)), off: { searchIn: 'all' } },
+    author !== null && { name: author, off: { author: null } },
+    series !== null && { name: series, off: { series: null } },
+    status !== null && { name: t(`status.${status}`), off: { status: null } },
+    owned !== null && { name: t(owned ? 'library.owned' : 'library.not-owned'), off: { owned: null } },
+    label !== null && { name: found.labels.find((each) => each.label === label)?.name ?? '', off: { label: null } },
+    rating !== null && { name: rating === 'none' ? t('library.no-rating') : t('library.rating-at-least', rating), off: { rating: null } },
+    undated && { name: t('library.undated'), off: { undated: false } },
+    catalogKnows && { name: t('library.catalog-knows'), off: { catalogKnows: false } },
+  ];
+  return each.filter((filter) => filter !== false);
+}
+
+// Search in, Sort (on the phone only: desktop keeps it in the toolbar), the
+// author and Series filters, and the chips: in the sheet.
+function Controls({ query, found, change, sort }: ControlsProps & { sort: boolean }) {
   // With no search or filter on, each count is the Library itself: none shows (CORE-110).
   const shown = (count: number) => (found.filtered ? count : undefined);
   return (
@@ -340,13 +365,7 @@ function Controls({ query, found, change }: ControlsProps) {
             </option>
           ))}
         </Select>
-        <Select id="library-sort" label={t('library.sort')} value={query.sort} onChange={(value) => change({ sort: value as SortBy })}>
-          {sorts.map((each) => (
-            <option key={each} value={each}>
-              {t(`library.sort.${each}`)}
-            </option>
-          ))}
-        </Select>
+        {sort && <SortSelect query={query} change={change} />}
         <Select id="library-author" label={t('library.author')} value={query.author ?? ''} onChange={(value) => change({ author: value || null })}>
           <option value="">{t('library.any-author')}</option>
           {found.authors.map((each) => (
@@ -419,19 +438,32 @@ function Controls({ query, found, change }: ControlsProps) {
   );
 }
 
-// The phone: one button opens the controls in a sheet; it shows how many are on.
+function SortSelect({ query, change, quiet = false }: Pick<ControlsProps, 'query' | 'change'> & { quiet?: boolean }) {
+  return (
+    <Select id={quiet ? 'library-sort-bar' : 'library-sort'} label={t('library.sort')} quiet={quiet} value={query.sort} onChange={(value) => change({ sort: value as SortBy })}>
+      {sorts.map((each) => (
+        <option key={each} value={each}>
+          {t(`library.sort.${each}`)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+// One button opens the controls in a sheet; its badge counts the filters on (`on`).
+// Phone: an icon, as the other buttons of the row; the sheet comes from the bottom.
+// Desktop: the icon and "Filters" (Sort stays in the toolbar); the sheet comes from the right.
 // `show`: its button, which says how many books or Series show.
-function Sheet({ query, found, change, show }: ControlsProps & { show: string }) {
+function Sheet({ query, found, change, on, wide, show }: ControlsProps & { on: number; wide: boolean; show: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const on = [query.searchIn !== 'all', query.author, query.series, query.status, query.label, query.owned !== null, query.undated, query.catalogKnows, query.rating !== null].filter(Boolean).length;
+  const name = t(wide ? 'library.more-filters' : 'library.filters');
   return (
     <>
-      {/* An icon, as the other buttons of the row; the badge counts the filters on. */}
-      <button class="icon-button library-filters" type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button class={wide ? 'button button-quiet library-filters' : 'icon-button library-filters'} type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           {filtersIcon}
         </svg>
-        <span class="visually-hidden">{t('library.filters')}</span>
+        <span class={wide ? undefined : 'visually-hidden'}>{name}</span>
         {on > 0 && (
           <span class="library-badge">
             <span aria-hidden="true">{on}</span>
@@ -443,10 +475,10 @@ function Sheet({ query, found, change, show }: ControlsProps & { show: string })
       <dialog
         ref={dialog}
         class="library-sheet"
-        aria-label={t('library.filters')}
+        aria-label={name}
         onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       >
-        <Controls query={query} found={found} change={change} />
+        <Controls query={query} found={found} change={change} sort={!wide} />
         <button class="button button-main library-show" type="button" onClick={() => dialog.current?.close()}>
           {show}
         </button>
@@ -455,10 +487,13 @@ function Sheet({ query, found, change, show }: ControlsProps & { show: string })
   );
 }
 
-function Select({ id, label, value, onChange, children }: { id: string; label: string; value: string; onChange: (value: string) => void; children: ComponentChildren }) {
+// `quiet`: the label for screen readers only, so the select fits a toolbar row.
+function Select({ id, label, quiet = false, value, onChange, children }: { id: string; label: string; quiet?: boolean; value: string; onChange: (value: string) => void; children: ComponentChildren }) {
   return (
     <div class="library-select">
-      <label for={id}>{label}</label>
+      <label class={quiet ? 'visually-hidden' : undefined} for={id}>
+        {label}
+      </label>
       <select class="field" id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
         {children}
       </select>
@@ -532,7 +567,7 @@ function ModeMenu({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => vo
   );
 }
 
-// Lucide's search and x (https://lucide.dev, ISC): the phone's search toggle.
+// Lucide's search and x (https://lucide.dev, ISC): the phone's search toggle; x also removes a filter on.
 const searchIcon = (
   <>
     <path d="m21 21-4.34-4.34" />
@@ -540,7 +575,7 @@ const searchIcon = (
   </>
 );
 const closeIcon = <path d="M18 6 6 18M6 6l12 12" />;
-// Lucide's sliders-horizontal (https://lucide.dev, ISC): the phone's Sort and filter.
+// Lucide's sliders-horizontal (https://lucide.dev, ISC): Sort and filter, Filters on desktop.
 const filtersIcon = <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" />;
 // Lucide's square-check-big (https://lucide.dev, ISC): the phone's Select.
 const selectIcon = (

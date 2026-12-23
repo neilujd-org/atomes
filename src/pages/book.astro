@@ -103,98 +103,106 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
           </button>
         </section>
 
-        <section class="group card" aria-labelledby="status-title">
-          <h2 class="small-heading" id="status-title">{t('book.reading-status')}</h2>
-          <span class="status-chip">
-            <select aria-labelledby="status-title" data-status>
-              {choices.map((choice) => <option value={choice.value}>{choice.label}</option>)}
-            </select>
-            <Icon name="chevron-down" />
-          </span>
-          <!-- Each day has a clear button: a date field on iOS cannot be emptied (ADR 0019). -->
-          <div class="finished" data-started hidden>
-            <label class="label" for="started-at">{t('book.started-on')}</label>
-            <input class="field" id="started-at" type="date" data-started-at />
-            <button class="button button-quiet icon-only" type="button" aria-label={t('book.started-on-clear')} data-started-clear hidden>
-              <Icon name="x" />
-            </button>
-            <span class="hint">{t('book.optional')}</span>
+        <!-- Two columns on desktop, one on the phone (display: contents): what the reader changes most comes first.
+             The DOM order is the reading order, column by column, for the keyboard and screen readers. -->
+        <div class="columns">
+          <div class="column">
+            <section class="group card" aria-labelledby="status-title">
+              <h2 class="small-heading" id="status-title">{t('book.reading-status')}</h2>
+              <span class="status-chip">
+                <select aria-labelledby="status-title" data-status>
+                  {choices.map((choice) => <option value={choice.value}>{choice.label}</option>)}
+                </select>
+                <Icon name="chevron-down" />
+              </span>
+              <!-- Each day has a clear button: a date field on iOS cannot be emptied (ADR 0019). -->
+              <div class="finished" data-started hidden>
+                <label class="label" for="started-at">{t('book.started-on')}</label>
+                <input class="field" id="started-at" type="date" data-started-at />
+                <button class="button button-quiet icon-only" type="button" aria-label={t('book.started-on-clear')} data-started-clear hidden>
+                  <Icon name="x" />
+                </button>
+                <span class="hint">{t('book.optional')}</span>
+              </div>
+              <div class="finished" data-finished hidden>
+                <label class="label" for="finished-at">{t('book.finished-on')}</label>
+                <input class="field" id="finished-at" type="date" data-finished-at />
+                <button class="button button-quiet icon-only" type="button" aria-label={t('book.finished-on-clear')} data-finished-clear hidden>
+                  <Icon name="x" />
+                </button>
+                <span class="hint">{t('book.optional')}</span>
+              </div>
+              <!-- Read again: the read before becomes an Earlier Read (ATO-235). Shown when the status is read. -->
+              <button class="button" type="button" data-read-again hidden>
+                <Icon name="refresh-cw" />
+                <span>{t('book.read-again')}</span>
+              </button>
+              <div class="earlier" data-earlier hidden>
+                <h3 class="label">{t('book.earlier-reads')}</h3>
+                <ul class="earlier-reads" data-earlier-reads></ul>
+              </div>
+              <!-- The Rating (ATO-234): 10 radios, two per star, so a half star is one tap. -->
+              <fieldset class="rating" data-rating>
+                <legend class="label">{t('book.rating')}</legend>
+                <div class="stars">
+                  {ratings.map((value) => (
+                    <label class="star-half" data-star-half={value}>
+                      <input class="visually-hidden" type="radio" name="rating" value={value} aria-label={t('rating.stars', value / 2)} />
+                    </label>
+                  ))}
+                </div>
+                <button class="button button-quiet" type="button" data-rating-remove hidden>{t('book.rating-remove')}</button>
+              </fieldset>
+            </section>
+
+            <!-- The Private Note of this Work (src/islands/BookNote.tsx). -->
+            <section class="group card" aria-labelledby="note-title">
+              <h2 class="small-heading" id="note-title">{t('note.title')}</h2>
+              <BookNote client:only="preact" />
+            </section>
           </div>
-          <div class="finished" data-finished hidden>
-            <label class="label" for="finished-at">{t('book.finished-on')}</label>
-            <input class="field" id="finished-at" type="date" data-finished-at />
-            <button class="button button-quiet icon-only" type="button" aria-label={t('book.finished-on-clear')} data-finished-clear hidden>
-              <Icon name="x" />
-            </button>
-            <span class="hint">{t('book.optional')}</span>
-          </div>
-          <!-- Read again: the read before becomes an Earlier Read (ATO-235). Shown when the status is read. -->
-          <button class="button" type="button" data-read-again hidden>
-            <Icon name="refresh-cw" />
-            <span>{t('book.read-again')}</span>
-          </button>
-          <div class="earlier" data-earlier hidden>
-            <h3 class="label">{t('book.earlier-reads')}</h3>
-            <ul class="earlier-reads" data-earlier-reads></ul>
-          </div>
-          <!-- The Rating (ATO-234): 10 radios, two per star, so a half star is one tap. -->
-          <fieldset class="rating" data-rating>
-            <legend class="label">{t('book.rating')}</legend>
-            <div class="stars">
-              {ratings.map((value) => (
-                <label class="star-half" data-star-half={value}>
-                  <input class="visually-hidden" type="radio" name="rating" value={value} aria-label={t('rating.stars', value / 2)} />
+
+          <div class="column">
+            <section class="group card" aria-labelledby="copies-title">
+              <h2 class="small-heading" id="copies-title">{t('book.copies')}</h2>
+              <p class="hint" data-no-copies hidden>{t('book.no-copies')}</p>
+              <ul class="copies" data-copies></ul>
+              <!-- The main action of the page (Q7): "Add a Copy" while the reader has none (render()). -->
+              <a class="button button-main" href="/check" data-add-copy>
+                <Icon name="plus" />
+                <span data-add-copy-label>{t('book.add-copy')}</span>
+              </a>
+            </section>
+
+            <!-- Labels of this Work (src/islands/BookLabels.tsx). -->
+            <section class="group card" aria-labelledby="labels-title">
+              <h2 class="small-heading" id="labels-title">{t('labels.title')}</h2>
+              <BookLabels client:only="preact" />
+            </section>
+
+            <!-- Keep this Work off the Profile (src/islands/Hidden.tsx). -->
+            <Hidden client:only="preact" />
+
+            <!-- Cover Photo (ATO-34): for a book with a Copy and no Catalog cover, or
+                 with a photo (renderPhoto()). The file field is the button: no crop tool. -->
+            <section class="group card" aria-labelledby="photo-title" data-photo hidden>
+              <h2 class="small-heading" id="photo-title">{t('book.photo')}</h2>
+              <p class="hint" data-photo-text></p>
+              <div class="photo-actions">
+                <label class="button photo-pick" data-photo-pick>
+                  <input class="visually-hidden" type="file" accept="image/*" data-photo-file />
+                  <Icon name="plus" />
+                  <span data-photo-pick-label>{t('book.photo-add')}</span>
                 </label>
-              ))}
-            </div>
-            <button class="button button-quiet" type="button" data-rating-remove hidden>{t('book.rating-remove')}</button>
-          </fieldset>
-        </section>
-
-        <!-- The Private Note of this Work (src/islands/BookNote.tsx). -->
-        <section class="group card" aria-labelledby="note-title">
-          <h2 class="small-heading" id="note-title">{t('note.title')}</h2>
-          <BookNote client:only="preact" />
-        </section>
-
-        <!-- Labels of this Work (src/islands/BookLabels.tsx). -->
-        <section class="group card" aria-labelledby="labels-title">
-          <h2 class="small-heading" id="labels-title">{t('labels.title')}</h2>
-          <BookLabels client:only="preact" />
-        </section>
-
-        <!-- Keep this Work off the Profile (src/islands/Hidden.tsx). -->
-        <Hidden client:only="preact" />
-
-        <section class="group card" aria-labelledby="copies-title">
-          <h2 class="small-heading" id="copies-title">{t('book.copies')}</h2>
-          <p class="hint" data-no-copies hidden>{t('book.no-copies')}</p>
-          <ul class="copies" data-copies></ul>
-          <!-- The main action of the page (Q7): "Add a Copy" while the reader has none (render()). -->
-          <a class="button button-main" href="/check" data-add-copy>
-            <Icon name="plus" />
-            <span data-add-copy-label>{t('book.add-copy')}</span>
-          </a>
-        </section>
-
-        <!-- Cover Photo (ATO-34): for a book with a Copy and no Catalog cover, or
-             with a photo (renderPhoto()). The file field is the button: no crop tool. -->
-        <section class="group card" aria-labelledby="photo-title" data-photo hidden>
-          <h2 class="small-heading" id="photo-title">{t('book.photo')}</h2>
-          <p class="hint" data-photo-text></p>
-          <div class="photo-actions">
-            <label class="button photo-pick" data-photo-pick>
-              <input class="visually-hidden" type="file" accept="image/*" data-photo-file />
-              <Icon name="plus" />
-              <span data-photo-pick-label>{t('book.photo-add')}</span>
-            </label>
-            <button class="button button-quiet" type="button" data-photo-remove hidden>
-              <Icon name="trash" />
-              <span>{t('book.photo-remove')}</span>
-            </button>
+                <button class="button button-quiet" type="button" data-photo-remove hidden>
+                  <Icon name="trash" />
+                  <span>{t('book.photo-remove')}</span>
+                </button>
+              </div>
+              <p class="hint" data-photo-offline hidden>{t('book.photo-offline')}</p>
+            </section>
           </div>
-          <p class="hint" data-photo-offline hidden>{t('book.photo-offline')}</p>
-        </section>
+        </div>
       </div>
     </article>
   </div>
@@ -1241,8 +1249,15 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     display: contents;
   }
 
-  .content > section {
+  .content > section,
+  .column > section {
     grid-column: 1 / -1;
+  }
+
+  /* On the phone the two columns are one: the sections stay items of the grid above. */
+  .columns,
+  .column {
+    display: contents;
   }
 
   /* The big cover (Q9): large corners, behind the sections. Every size follows the cover width (--w). */
@@ -1539,7 +1554,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     font-size: var(--type-small);
   }
 
-  /* Desktop: cover at the left, the rest beside it; the title is content
+  /* Desktop: a bigger cover, the title beside it; the title is content
      (ui-direction: Detail). CSS reads no variable in a media condition. */
   @media (min-width: 960px) {
     .book-page {
@@ -1557,23 +1572,31 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       mask-composite: intersect;
     }
 
+    /* Cover and title side by side, then the sections in two columns under
+       them (ATO-260): the first column for reading, the second for the Copies
+       and the rest. Each column grows on its own, so a long Private Note or
+       many Labels never leave a gap in the other one. */
     .book {
-      display: flex;
-      align-items: flex-start;
-      gap: calc(var(--space-20) * 2);
+      gap: var(--space-24) calc(var(--space-20) * 2);
     }
 
-    .content {
-      flex: 1;
-      min-width: 0;
+    .columns {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-16);
+      align-items: start;
+    }
+
+    .column {
       display: flex;
       flex-direction: column;
       gap: var(--space-16);
+      min-width: 0;
     }
 
     .head-text {
       gap: var(--space-6);
-      margin-bottom: var(--space-12);
     }
 
     .lend-field {
@@ -1673,14 +1696,38 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     color: var(--text-quiet);
   }
 
-  /* The reader's other Labels sit in the row of "+ Label". */
-  .labels-others {
-    display: contents;
+  /* "+ Label" opens the New Label field: an action on its own row, in neither group, so it never moves when the other Labels change. */
+  .labels-new-button {
+    align-self: flex-start;
+    background: transparent;
+    color: var(--text-quiet);
   }
 
-  /* One of the reader's other Labels: a tap puts it on this book. "+ Label" opens the New Label field. */
+  .labels-new-button:hover {
+    background: var(--fill-chip);
+    color: var(--ink);
+  }
+
+  /* The reader's other Labels: under a hairline and a small title when this book has Labels too. */
+  .labels-others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .labels-others[data-apart] {
+    padding-top: var(--space-12);
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  /* One of the reader's other Labels: a dashed outline and no fill, so it does not read as a Label of this book. A tap puts it on. */
+  .labels-chip-add {
+    border: var(--hairline) dashed var(--line-control);
+    background: transparent;
+  }
+
   .labels-chip-add:hover:not(:disabled) {
-    background: linear-gradient(var(--fill-chip), var(--fill-chip)), var(--fill-chip);
+    background: var(--fill-chip);
   }
 
   .labels-chip-plus {
