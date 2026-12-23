@@ -1,0 +1,66 @@
+/* The command menu (src/islands/CommandMenu.tsx; ui-direction "Command menu"):
+   a raised card near the top of the window, as wide as the phone allows. */
+.command-menu {
+  --menu-width: 560px;
+  width: min(100% - 2 * var(--space-16), var(--menu-width));
+  max-height: min(80dvh, var(--notice-width));
+  margin: 10dvh auto auto;
+  padding: 0;
+  border: var(--hairline) solid var(--line-card);
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--fill-card), var(--fill-card)), var(--surface);
+  color: var(--ink);
+}
+
+.command-menu[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.command-menu::backdrop {
+  background: var(--scrim);
+}
+
+.command-menu-words {
+  min-height: var(--button-height);
+  padding: 0 var(--space-16);
+  border: none;
+  border-bottom: var(--hairline) solid var(--line-card);
+  background: none;
+  color: var(--ink);
+  font-size: var(--type-body);
+}
+
+.command-menu-options {
+  overflow-y: auto;
+  padding: var(--space-6);
+  list-style: none;
+}
+
+.command-menu-option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  min-height: var(--row);
+  padding: var(--space-6) var(--space-10);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.command-menu-option[aria-selected='true'] {
+  background: var(--fill-chip);
+}
+
+.command-menu-label,
+.command-menu-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-menu-detail {
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: var(--type-small);
+}
