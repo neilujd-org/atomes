@@ -41,7 +41,7 @@ test('A turns on "Show Unconfirmed Release Reports" and sees the Unconfirmed rep
   await page.goto('/new');
   await expect(page.getByText(/No New or Upcoming Volume/)).toBeVisible();
 
-  await page.goto('/settings');
+  await page.goto('/settings/experimental');
   const experimental = page.getByRole('region', { name: 'Experimental' });
   const toggle = experimental.getByRole('switch', { name: 'Show Unconfirmed Release Reports' });
   await expect(toggle).toBeEnabled();

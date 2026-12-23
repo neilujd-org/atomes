@@ -15,7 +15,7 @@ test('A reader makes an Invite in Settings; a friend signs up with it; then the 
   const forged = await page.request.post('/api/account/invite', { headers: { origin: 'https://evil.example' } });
   expect(forged.status()).toBe(403);
 
-  await page.goto('/settings');
+  await page.goto('/settings/invite');
   const section = page.getByRole('region', { name: 'Invite a friend' });
   await expect(section.getByText('One person can make an Atomes account with your Invite.', { exact: false })).toBeVisible();
   await section.getByRole('button', { name: 'Make an Invite' }).click();

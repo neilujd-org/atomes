@@ -9,7 +9,7 @@ type Exported = { records: Record<string, { value: Record<string, unknown> }[] |
 test('a reader imports their BookHive library, sees the report, and a second run changes nothing', async ({ page, signIn }) => {
   await signIn();
   const recordsOf = async (collection: string) => ((await (await page.request.get('/api/account/export')).json()) as Exported).records[collection] ?? [];
-  await page.goto('/settings');
+  await page.goto('/settings/data');
   const status = page.getByRole('status').filter({ hasText: /books|Import finished/ });
 
   await page.getByRole('button', { name: 'Read my BookHive library' }).click();
@@ -37,7 +37,7 @@ test('a reader imports their BookHive library, sees the report, and a second run
   await page.goto('/library');
   await expect(page.getByRole('link', { name: /^One Piece Volume 56/ })).toBeVisible();
 
-  await page.goto('/settings');
+  await page.goto('/settings/data');
   await page.getByRole('button', { name: 'Read my BookHive library' }).click();
   await page.getByRole('button', { name: 'Import into my Library' }).click();
   await expect(status).toContainText('Import finished: 0 added, 0 updated, 1 kept.');

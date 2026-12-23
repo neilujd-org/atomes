@@ -26,12 +26,14 @@ interface Props {
   // Detail page (Book, Series): the content has its own large title, so the
   // phone does not show the view title above it.
   detail?: boolean;
+  // A page under another (a section of Settings): the back arrow before the title, to that page.
+  back?: string;
   // Flow screen (sign-in): no sidebar, no tab bar, the content centred. The
   // page brings its own heading (ui-direction: Flow).
   flow?: boolean;
 }
 
-const { title, current, detail = false, flow = false } = Astro.props;
+const { title, current, detail = false, flow = false, back } = Astro.props;
 // <html lang> tells the page scripts which language to use (src/lib/i18n).
 const language = requestLanguage(Astro.request);
 const t = translator(language);
@@ -152,8 +154,8 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
             <header class:list={['view-header', { detail }]}>
               <div class="view-heading">
                 {
-                  detail && (
-                    <a class="frame-icon back" href="/library" aria-label={t('nav.back')} data-back>
+                  (detail || back) && (
+                    <a class="frame-icon back" href={back ?? '/library'} aria-label={t('nav.back')} data-back>
                       <Icon name="arrow-left" />
                     </a>
                   )

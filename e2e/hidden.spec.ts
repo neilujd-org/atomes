@@ -30,7 +30,7 @@ test('A hides a Label: B no longer sees its Works, and the Statistics count drop
   await expect.poll(async () => (await saved('app.atomes.copy')).length).toBe(1);
   await expect.poll(async () => (await saved('app.atomes.label')).length).toBe(1);
 
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
   await profile.getByLabel('Audience').selectOption('Shared');
@@ -64,7 +64,7 @@ test('A hides a Label: B no longer sees its Works, and the Statistics count drop
 
   // A sees what is Hidden in Profile settings and shows it again.
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const hidden = page.getByRole('region', { name: 'Profile' }).getByRole('list', { name: 'Hidden' });
   await expect(hidden.getByRole('listitem')).toContainText('Shōnen');
   await hidden.getByRole('button', { name: 'Show Shōnen again' }).click();

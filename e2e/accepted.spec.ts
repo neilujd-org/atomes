@@ -20,7 +20,7 @@ test('A accepts the request of B, who has an email address: the mail fake gets o
   const address = `e2e-${browserName}-accepted@example.org`;
 
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
   await profile.getByRole('switch', { name: 'Statistics' }).check();
@@ -29,10 +29,11 @@ test('A accepts the request of B, who has an email address: the mail fake gets o
 
   // B adds an email address to their Account (a Sign-in Code from the outbox).
   await signIn('other');
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const switchOfB = page.getByRole('switch', { name: 'Email me when a reader accepts my request' });
   await expect(switchOfB).toBeEnabled();
   await expect(switchOfB).toBeChecked();
+  await page.goto('/settings/account');
   await page.getByRole('main').getByRole('button', { name: 'Add an email address' }).click();
   await page.getByLabel('Your email address').fill(address);
   await page.getByRole('button', { name: 'Send me a code' }).click();
@@ -42,6 +43,7 @@ test('A accepts the request of B, who has an email address: the mail fake gets o
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Email address added. You can sign in with it now.')).toBeVisible();
 
+  await page.goto('/settings/profile');
   const finder = page.getByRole('region', { name: 'Profile' });
   await finder.getByLabel('Find a reader by name').fill(name);
   await finder.getByRole('button', { name: 'Find', exact: true }).click();
@@ -51,7 +53,7 @@ test('A accepts the request of B, who has an email address: the mail fake gets o
   const profileUrl = page.url();
 
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const guests = page.getByRole('region', { name: 'Guests' });
   await guests.getByRole('button', { name: 'Accept' }).click();
   await expect(guests.getByRole('list', { name: 'Guests', exact: true }).getByRole('listitem')).toHaveCount(1);

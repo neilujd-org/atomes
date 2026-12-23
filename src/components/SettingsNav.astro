@@ -1,0 +1,94 @@
+---
+// The list of the sections of Settings (ATO-264): `/settings`, and on desktop the column
+// beside the open section. The page script shows the rows for some readers only, as it did their sections.
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+import { requestLanguage, translator } from '../lib/i18n/i18n';
+import { sectionTitle, type SettingsSection } from '../lib/settings-sections';
+
+const { open } = Astro.props as { open?: SettingsSection };
+const t = translator(requestLanguage(Astro.request));
+const section = (id: SettingsSection, icon: IconName) => ({ id, href: `/settings/${id}`, icon, title: t(sectionTitle[id]), hint: t(`settings.${id}-entry` as const) });
+const entries: { id: string; href: string; icon: IconName; title: string; hint: string }[] = [
+  section('account', 'user'),
+  { id: 'statistics', href: '/statistics', icon: 'chart-column', title: t('nav.statistics'), hint: t('settings.statistics-hint') },
+  section('alerts', 'bell'),
+  { id: 'admin', href: '/admin', icon: 'lock', title: t('admin.title'), hint: t('settings.admin-hint') },
+  section('display', 'monitor'),
+  section('invite', 'gift'),
+  section('data', 'database'),
+  section('profile', 'share'),
+  section('experimental', 'wrench'),
+  section('about', 'book-open'),
+];
+---
+
+<nav class="settings-nav" aria-label={t('settings.title')}>
+  <ul class="card">
+    {
+      entries.map(({ id, href, icon, title, hint }) => (
+        <li hidden={id === 'alerts' || id === 'admin'} data-alerts-entry={id === 'alerts' ? '' : undefined} data-admin-link={id === 'admin' ? '' : undefined}>
+          <a class="entry" href={href} aria-current={id === open ? 'page' : undefined}>
+            <Icon name={icon} />
+            <span class="entry-text">
+              <span class="entry-title">{title}</span>
+              <span class="entry-hint">{hint}</span>
+              {/* The counts of Unconfirmed Release Reports (ADR 0023) and of pending Access Requests (ADR 0025), from the admin API. */}
+              {id === 'admin' && <span class="entry-hint" data-admin-count hidden />}
+            </span>
+            <Icon name="chevron-right" />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: var(--space-4);
+    list-style: none;
+  }
+
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    min-height: var(--row);
+    padding: var(--space-10) var(--space-12);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .entry:hover,
+  .entry[aria-current='page'] {
+    background: var(--soft);
+  }
+
+  .entry-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .entry-title {
+    font-weight: 600;
+  }
+
+  .entry-hint {
+    color: var(--text-quiet);
+    font-size: var(--type-small);
+    text-wrap: pretty;
+  }
+
+  .entry > :global(svg) {
+    flex: none;
+    color: var(--secondary);
+  }
+</style>

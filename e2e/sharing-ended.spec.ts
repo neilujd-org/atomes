@@ -26,9 +26,9 @@ test('A reader who shared before Profiles sees the notice once, and Settings has
   const notice = page.getByRole('region', { name: 'Sharing by category has ended' });
   await expect(notice).toContainText('Your Library is no longer public');
   await expect(notice).toContainText('Copies others hold may stay');
-  await expect(notice.getByRole('link', { name: 'Open Profile settings' })).toHaveAttribute('href', '/settings#profile-title');
+  await expect(notice.getByRole('link', { name: 'Open Profile settings' })).toHaveAttribute('href', '/settings/profile');
 
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   await expect(page.getByRole('region', { name: 'Sharing' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
 

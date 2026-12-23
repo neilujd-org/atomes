@@ -1,0 +1,8 @@
+---
+// Each section of Settings has its own address (ATO-264), from a fixed list:
+// settings.astro draws the page, and reads the section from this address.
+import { isSettingsSection } from '../../lib/settings-sections';
+
+if (!isSettingsSection(Astro.params.section)) return new Response(null, { status: 404 });
+return Astro.rewrite('/settings');
+---

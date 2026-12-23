@@ -2,7 +2,7 @@ import { expect, quickAdd, test } from './test';
 
 test('Sign-out asks for confirmation, then the reader is signed out', async ({ page, signIn }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const confirm = page.getByRole('dialog', { name: 'Sign out of this device?' });
 
   // Cancel keeps the reader signed in.
@@ -48,7 +48,7 @@ test('Sign-out deletes the Editions of the Library kept on this device', async (
   await expect(page.getByText(/Horde du Contrevent/i).first()).toBeVisible();
   await expect.poll(() => keptEditions(page)).toBeGreaterThan(0);
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('dialog', { name: 'Sign out of this device?' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
