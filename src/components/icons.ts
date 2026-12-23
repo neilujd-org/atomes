@@ -30,6 +30,7 @@ import Menu from '@lucide/astro/icons/menu';
 import Minus from '@lucide/astro/icons/minus';
 import Monitor from '@lucide/astro/icons/monitor';
 import Moon from '@lucide/astro/icons/moon';
+import PanelLeft from '@lucide/astro/icons/panel-left';
 import Plus from '@lucide/astro/icons/plus';
 import RefreshCw from '@lucide/astro/icons/refresh-cw';
 import Scale from '@lucide/astro/icons/scale';
@@ -82,6 +83,7 @@ export const icons = {
   minus: Minus,
   monitor: Monitor,
   moon: Moon,
+  'panel-left': PanelLeft,
   plus: Plus,
   'refresh-cw': RefreshCw,
   scale: Scale,

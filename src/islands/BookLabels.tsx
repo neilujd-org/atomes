@@ -150,11 +150,12 @@ export function BookLabels({ work, sources }: { work: string; sources: Sources }
   }
 
   const { carried, fromSeries, others, all } = workLabels(work, labels, pageLanguage(), series);
+  const onBook = carried.length + fromSeries.length > 0;
 
   return (
     <div class="labels">
-      {carried.length + fromSeries.length > 0 ? (
-        <ul class="labels-chips">
+      {onBook ? (
+        <ul class="labels-chips" aria-label={t('labels.on-book')}>
           {fromSeries.map(({ rkey, value }) => (
             <li key={rkey} class="chip labels-chip labels-chip-series">
               <span class="labels-chip-name">{value.name}</span>
@@ -181,32 +182,12 @@ export function BookLabels({ work, sources }: { work: string; sources: Sources }
       )}
       {fromSeries.length > 0 && <p class="labels-hint">{t('labels.series-hint')}</p>}
 
-      <div class="labels-chips">
-        {others.length > 0 && (
-          <div class="labels-others" role="group" aria-label={t('labels.yours')}>
-            {others.map(({ rkey, value }) => (
-              <button
-                key={rkey}
-                class="chip labels-chip labels-chip-add"
-                type="button"
-                disabled={saving}
-                onClick={() => save(async (own) => (await saveLabel(own, attach(value, work), rkey)).state)}
-              >
-                <span class="labels-chip-plus" aria-hidden="true">
-                  +
-                </span>
-                <span class="labels-chip-name">{value.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <button class="chip labels-chip labels-chip-add" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-          <span class="labels-chip-plus" aria-hidden="true">
-            +
-          </span>
-          <span class="labels-chip-name">{t('labels.add-label')}</span>
-        </button>
-      </div>
+      <button class="chip labels-new-button" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+        <span class="labels-chip-plus" aria-hidden="true">
+          +
+        </span>
+        {t('labels.add-label')}
+      </button>
 
       {adding && (
         <form class="labels-new" onSubmit={add} noValidate>
@@ -231,6 +212,32 @@ export function BookLabels({ work, sources }: { work: string; sources: Sources }
             {problem ?? t('labels.private')}
           </p>
         </form>
+      )}
+
+      {others.length > 0 && (
+        <div class="labels-others" role="group" aria-label={t('labels.yours')} data-apart={onBook ? '' : undefined}>
+          {onBook && (
+            <p class="labels-hint" aria-hidden="true">
+              {t('labels.yours')}
+            </p>
+          )}
+          <div class="labels-chips">
+            {others.map(({ rkey, value }) => (
+              <button
+                key={rkey}
+                class="chip labels-chip labels-chip-add"
+                type="button"
+                disabled={saving}
+                onClick={() => save(async (own) => (await saveLabel(own, attach(value, work), rkey)).state)}
+              >
+                <span class="labels-chip-plus" aria-hidden="true">
+                  +
+                </span>
+                <span class="labels-chip-name">{value.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {all.length > 0 && (
