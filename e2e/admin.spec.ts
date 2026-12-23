@@ -26,7 +26,7 @@ test('An Admin makes Invites, adds an Account, shows its identity, deletes it an
   // The operator grants the role with the script; the open session is an Admin at its next request.
   await adminRole(page.request, 'grant', did);
   await page.goto('/settings');
-  await page.getByRole('link', { name: 'Admin panel' }).click();
+  await page.locator('[data-admin-link]').getByRole('link', { name: 'Admin panel' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Admin panel' })).toBeVisible();
 

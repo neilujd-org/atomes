@@ -126,6 +126,9 @@ test('a browser that cannot share a file shows Download only; one that can sends
     });
   });
   await page.reload();
+  // The sync with the server gives new numbers, so the picture is drawn again, and a tap
+  // meanwhile does nothing: wait for the sync before the dialog opens.
+  await page.waitForLoadState('networkidle');
   await share.click();
   // "Share the picture" shows at once; it sends the PNG once the picture is drawn.
   await expect(dialog.locator('canvas[data-ready]')).toBeAttached();
