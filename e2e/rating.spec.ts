@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, quickAdd, test } from './test';
 
 // Rate a Work (ATO-234), on a 390 px phone: the reader rates a book with no
-// Reading Status, changes and removes the Rating, and rates it offline.
+// Reading Status, changes and removes the Rating, and rates it offline. A mouse
+// previews a Rating before the click (ATO-255).
 
 const islandsLoaded = (page: Page) => expect(page.locator('astro-island[ssr]')).toHaveCount(0);
 
@@ -22,13 +23,25 @@ test('rate a book, change and remove the Rating, and rate it offline', async ({ 
   const status = page.getByRole('combobox', { name: 'Reading Status' });
   await expect(remove).toBeHidden();
   // The reader taps the half star (its label): the radio inside has no size of its own.
-  const tap = (name: string) => rating.locator('label').filter({ has: page.getByRole('radio', { name, exact: true }) }).click();
+  const half = (name: string) => rating.locator('label').filter({ has: page.getByRole('radio', { name, exact: true }) });
+  const tap = (name: string) => half(name).tap();
+  // The filled half stars: what the reader sees.
+  const filled = rating.locator('label[data-on]');
 
   // A half star is one tap; the Reading Status stays "Not yet".
   await tap('3.5 stars out of 5');
   await expect(page.getByText('Saved to your Library.')).toBeVisible();
+  await expect(filled).toHaveCount(7);
   await expect(status).toHaveValue('unread');
   await expect(remove).toBeVisible();
+
+  // A mouse over a half star fills the stars up to it, and saves nothing;
+  // when the mouse leaves, the saved Rating shows again.
+  await half('4.5 stars out of 5').hover();
+  await expect(filled).toHaveCount(9);
+  await expect(rating.getByRole('radio', { name: '3.5 stars out of 5', exact: true })).toBeChecked();
+  await rating.getByText('My rating', { exact: true }).hover();
+  await expect(filled).toHaveCount(7);
   await page.reload();
   await expect(rating.getByRole('radio', { name: '3.5 stars out of 5', exact: true })).toBeChecked();
 

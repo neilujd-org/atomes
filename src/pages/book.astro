@@ -496,11 +496,8 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     startedClear.hidden = !startedAt.value;
     finishedClear.hidden = !finishedAt.value;
     readAgainButton.hidden = page.status !== 'read';
-    // Every half star up to the Rating is filled.
-    for (const input of ratingInputs) {
-      input.checked = Number(input.value) === page.rating;
-      input.parentElement!.toggleAttribute('data-on', page.rating !== undefined && Number(input.value) <= page.rating);
-    }
+    for (const input of ratingInputs) input.checked = Number(input.value) === page.rating;
+    drawStars(hovered ?? page.rating ?? 0);
     ratingRemove.hidden = page.rating === undefined;
 
     // Earlier Reads, latest first: rebuilt when the list changes, days set in place (as the Copies).
@@ -833,7 +830,49 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     const change = ratingChange(work, page.isbn, rating, library, new Date());
     if (change) void save(() => saveReadingStatus(space, change), undefined, then);
   }
-  for (const input of ratingInputs) input.addEventListener('change', () => rate(Number(input.value)));
+  // Every half star up to `value` is filled. Only a half that changes gets a
+  // --step, so a second draw of the same value keeps a fill that runs (ATO-255).
+  // `replay` empties the stars first, with no motion, then fills them from the first.
+  const stars = article.querySelector<HTMLElement>('[data-rating] .stars')!;
+  const starHalves = ratingInputs.map((input) => input.parentElement!);
+  let drawn = 0;
+  let hovered: number | undefined;
+  function drawStars(value: number, replay = false) {
+    if (replay) {
+      stars.toggleAttribute('data-instant', true);
+      for (const half of starHalves) half.removeAttribute('data-on');
+      void stars.offsetWidth;
+      stars.removeAttribute('data-instant');
+      drawn = 0;
+    }
+    starHalves.forEach((half, index) => {
+      const on = index < value;
+      if (on === half.hasAttribute('data-on')) return;
+      half.style.setProperty('--step', String(on ? index - drawn : 0));
+      half.toggleAttribute('data-on', on);
+    });
+    drawn = value;
+  }
+  // A mouse previews the Rating under it; leaving the stars draws the saved one.
+  // Not on touch: a touch browser can keep the hover after a tap.
+  starHalves.forEach((half, index) =>
+    half.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      hovered = index + 1;
+      drawStars(hovered);
+    }),
+  );
+  stars.addEventListener('pointerleave', () => {
+    if (hovered === undefined) return;
+    hovered = undefined;
+    drawStars(page?.rating ?? 0);
+  });
+  for (const input of ratingInputs) {
+    input.addEventListener('change', () => {
+      drawStars(Number(input.value), true);
+      rate(Number(input.value));
+    });
+  }
   // Remove keeps the Reading Status; Undo gives the Rating back.
   ratingRemove.addEventListener('click', () => {
     const before = page?.rating;
@@ -1016,30 +1055,46 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   .rating legend {
     padding: 0;
   }
+  /*
+   * Each star is a square of --star, centred on the edge between its two
+   * halves, so its shape does not follow the size of a half (ATO-255).
+   */
   .stars {
+    --star: 36px;
     display: flex;
   }
   .star-half {
+    --step: 0;
     position: relative;
     width: var(--target-min);
-    height: var(--row);
+    height: max(var(--row), var(--star));
     overflow: hidden;
     cursor: pointer;
   }
   .star-half::before {
     content: '';
     position: absolute;
-    inset-block: 0;
-    left: 0;
-    width: calc(2 * var(--target-min));
+    top: calc(50% - var(--star) / 2);
+    left: calc(100% - var(--star) / 2);
+    width: var(--star);
+    height: var(--star);
     background: var(--line-control);
-    clip-path: polygon(50% 22%, 57% 40%, 76% 40%, 61% 52%, 66% 71%, 50% 60%, 34% 71%, 39% 52%, 24% 40%, 43% 40%);
+    clip-path: polygon(50% 2.4%, 61.8% 38.8%, 100% 38.8%, 69.1% 61.2%, 80.9% 97.6%, 50% 75.1%, 19.1% 97.6%, 30.9% 61.2%, 0% 38.8%, 38.2% 38.8%);
   }
   .star-half:nth-child(even)::before {
-    left: calc(-1 * var(--target-min));
+    left: calc(-1 * var(--star) / 2);
   }
   .star-half[data-on]::before {
     background: var(--ink);
+  }
+  /* The fill runs from the first star: each half waits --step halves (set by drawStars()). */
+  @media (prefers-reduced-motion: no-preference) {
+    .star-half::before {
+      transition: background-color var(--motion-fade) var(--ease-wave) calc(var(--step) * var(--motion-stagger));
+    }
+    .stars[data-instant] .star-half::before {
+      transition: none;
+    }
   }
   .star-half:has(input:focus-visible) {
     outline: var(--stroke) solid var(--accent);
