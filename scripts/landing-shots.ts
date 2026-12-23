@@ -56,6 +56,8 @@ const picks: Pick[] = [
 // Shelf Check: a book of the Library (orange), then one not in it (green).
 const checkOwned = '9782723478991'; // One Piece 56
 const checkNotOwned = ['9782344068922', '9782723488532']; // One Piece 112, else One Piece 2
+// A book the reader added to To Buy by hand: La Peste, else Fahrenheit 451.
+const toBuyByHand = ['9782070360420', '9782070415731'];
 const seriesPage = '9782203085053'; // Kaamelott 9
 const probeOnly = process.argv.includes('--probe');
 const previewOnly = process.argv.includes('--preview');
@@ -232,6 +234,8 @@ async function seed(browser: Browser) {
   }
   notOwned = (await firstWithCover(page, checkNotOwned)) ?? checkNotOwned[0];
   if (probeOnly) return undefined;
+  const wanted = await firstWithCover(page, toBuyByHand);
+  if (!wanted) throw new Error(`no cover for any of ${toBuyByHand.join(', ')}`);
 
   // Through Quick Add and Series Onboarding, as a reader does.
   for (const pick of found) await add(page, pick.isbn, pick.onboard);
@@ -240,15 +244,31 @@ async function seed(browser: Browser) {
   await islandsLoaded(page);
   console.log('backdate');
   const novels = found.filter((pick) => pick.kind === 'novel').map((pick) => pick.isbn);
-  await page.evaluate(backdate, { books: Object.fromEntries(books), novels, today: new Date().toISOString().slice(0, 10) });
+  const today = new Date().toISOString().slice(0, 10);
+  await page.evaluate(backdate, { books: Object.fromEntries(books), novels, wanted, today });
+  profileLink = await page.evaluate(publicProfile, profileName);
   const state = await context.storageState();
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await context.close();
   return state;
 }
 
+// Runs in the page: a Public Profile with every part and Gift Check on; its link.
+async function publicProfile(name: string): Promise<string> {
+  const parts = { owned: true, statuses: true, toBuy: true, loans: true, follows: true, statistics: true };
+  const response = await fetch('/api/profile', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name, audience: 'public', parts, indexing: false, giftCheck: true }),
+  });
+  if (!response.ok) throw new Error(`PUT profile: ${response.status} ${await response.text()}`);
+  return ((await response.json()) as { link: string }).link;
+}
+
 // The Shelf Check book not in the Library: the first of `checkNotOwned` with a cover.
 let notOwned = checkNotOwned[0];
+const profileName = 'Camille';
+let profileLink = '';
 
 async function hasCover(page: Page, code: string): Promise<boolean> {
   const answer = await page.request.get(`/api/catalog/editions/${code}`);
@@ -265,11 +285,14 @@ async function firstWithCover(page: Page, codes: string[]): Promise<string | und
   return undefined;
 }
 
+let sessionCookie = '';
+
 async function signIn(page: Page) {
   const query = new URLSearchParams(reader).toString();
   const answer = await page.request.get(`/dev/sign-in-as?${query}`, { maxRedirects: 0 });
   if (answer.status() !== 303) throw new Error(`sign-in-as answered ${answer.status()}`);
   const [name, value] = answer.headers()['set-cookie'].split(';')[0].split(/=(.*)/);
+  sessionCookie = name;
   await page.context().addCookies([{ name, value, url: origin, httpOnly: true, sameSite: 'Lax' }]);
 }
 
@@ -300,7 +323,7 @@ async function add(page: Page, code: string, onboard: Onboard = {}) {
 // Runs in the page: dates, Reading Statuses, Labels and a Loan, through the
 // instance API (same origin, so the CSRF check passes). Volumes are read and
 // got in order over the last year, as a reader would have done.
-async function backdate({ books, novels, today }: { books: Record<string, Book>; novels: string[]; today: string }) {
+async function backdate({ books, novels, wanted, today }: { books: Record<string, Book>; novels: string[]; wanted: string; today: string }) {
   type Saved<T> = { rkey: string; value: T };
   type Copy = { isbn: string; works: string[]; acquiredAt?: string; createdAt: string };
   const api = (path: string, init?: RequestInit) =>
@@ -342,6 +365,7 @@ async function backdate({ books, novels, today }: { books: Record<string, Book>;
     Kaamelott: { read: 0.6, startedDaysAgo: 240 },
   };
   const now = new Date().toISOString();
+  // The finish day of each read, for the Reading Goal.
   const read: string[] = [];
   // A book alone (a novel, an album): read; one in four not finished, reading or not started yet; days spread over the year.
   for (const [index, [name, list]] of [...series].entries()) {
@@ -358,11 +382,13 @@ async function backdate({ books, novels, today }: { books: Record<string, Book>;
       if (!work) continue;
       const finished = plan.startedDaysAgo - (i / Math.max(1, readCount)) * (plan.startedDaysAgo - 5);
       const status = i < readCount ? 'read' : i === readCount && !plan.unread ? 'reading' : 'unread';
-      const value: Record<string, string> = { work, isbn: copy.value.isbn, status, updatedAt: now };
+      const value: Record<string, string | number> = { work, isbn: copy.value.isbn, status, updatedAt: now };
+      // A Rating from 3 to 5 stars on each read book (10 = 5 stars).
+      if (status === 'read') value.rating = 6 + ((index + i * 3) % 5);
       if (status !== 'unread') value.startedAt = day(status === 'read' ? finished + 4 : 3);
       if (status === 'read') value.finishedAt = day(finished);
       await put('app.atomes.readingStatus', work, value);
-      if (status === 'read') read.push(work);
+      if (status === 'read') read.push(day(finished));
     }
   }
 
@@ -376,6 +402,11 @@ async function backdate({ books, novels, today }: { books: Record<string, Book>;
   await put('app.atomes.label', tid(), { name: 'Novels', works: works((copy) => novels.includes(copy.isbn)), createdAt: now });
   const lent = series.get([...series.keys()].find((key) => key.includes('Naruto')) ?? '')?.[0];
   if (lent) await put('app.atomes.loan', tid(), { copy: lent.rkey, borrower: 'Sam', lentAt: day(12), createdAt: now });
+  await put('app.atomes.toBuy', wanted, { isbn: wanted, createdAt: now });
+  // A Reading Goal one book ahead of this year's reads, so Statistics shows progress.
+  const year = today.slice(0, 4);
+  const goal = read.filter((finishedAt) => finishedAt.startsWith(year)).length + 1;
+  await put('app.atomes.goal', year, { year: Number(year), books: goal, createdAt: now, updatedAt: now });
 }
 
 // The demo reader writes their Labels in the language of the pictures.
@@ -413,6 +444,11 @@ const screens: Record<string, (page: Page, language: Language) => Promise<void>>
   'check-not-owned': (page, language) => check(page, notOwned, language),
   'to-buy': (page) => goto(page, '/to-buy'),
   statistics: (page) => goto(page, '/statistics'),
+  // Last: it signs the context out, to show the Profile as a visitor sees it.
+  profile: async (page) => {
+    await page.context().clearCookies({ name: sessionCookie });
+    await goto(page, `/profile/${profileLink}`);
+  },
 };
 
 async function goto(page: Page, path: string) {

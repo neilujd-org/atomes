@@ -16,6 +16,7 @@ import CodeXml from '@lucide/astro/icons/code-xml';
 import Database from '@lucide/astro/icons/database';
 import Download from '@lucide/astro/icons/download';
 import Ellipsis from '@lucide/astro/icons/ellipsis';
+import Gift from '@lucide/astro/icons/gift';
 import Handshake from '@lucide/astro/icons/handshake';
 import Heart from '@lucide/astro/icons/heart';
 import House from '@lucide/astro/icons/house';
@@ -39,6 +40,7 @@ import Settings from '@lucide/astro/icons/settings';
 import Share from '@lucide/astro/icons/share';
 import ShoppingBag from '@lucide/astro/icons/shopping-bag';
 import Sparkles from '@lucide/astro/icons/sparkles';
+import Star from '@lucide/astro/icons/star';
 import Sun from '@lucide/astro/icons/sun';
 import Tag from '@lucide/astro/icons/tag';
 import Trash from '@lucide/astro/icons/trash';
@@ -66,6 +68,7 @@ export const icons = {
   database: Database,
   download: Download,
   ellipsis: Ellipsis,
+  gift: Gift,
   handshake: Handshake,
   heart: Heart,
   house: House,
@@ -89,6 +92,7 @@ export const icons = {
   share: Share,
   'shopping-bag': ShoppingBag,
   sparkles: Sparkles,
+  star: Star,
   sun: Sun,
   tag: Tag,
   trash: Trash,
