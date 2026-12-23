@@ -22,6 +22,7 @@ export const fr: typeof en = {
   'nav.check': 'Vérifier',
   'nav.settings': 'Réglages',
   'nav.you': 'Vous',
+  'nav.admin': 'Admin',
   'nav.private': 'Privé par défaut',
   'nav.back': 'Retour',
   'common.close': 'Fermer',

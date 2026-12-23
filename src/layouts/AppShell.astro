@@ -127,6 +127,12 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                   </li>
                 ))
               }
+              <li data-admin-entry="nav" hidden>
+                <a class="nav-item" href="/admin">
+                  <Icon name="wrench" />
+                  <span>{t('admin.title')}</span>
+                </a>
+              </li>
             </ul>
 
             <div class="sidebar-bottom">
@@ -149,6 +155,12 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
           <main class="panel" data-frame="panel">
             <EnvironmentBadge place="top" />
+            <a class="admin-strip" href="/admin" data-admin-entry="strip" hidden>
+              <Icon name="wrench" />
+              <span class="admin-strip-title">{t('admin.title')}</span>
+              <span class="admin-strip-count" data-admin-entry-count hidden></span>
+              <Icon name="chevron-right" />
+            </a>
             <header class:list={['view-header', { detail }]}>
               <div class="view-heading">
                 {
@@ -160,6 +172,9 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 }
                 <h1 class="view-title" data-view-title>{title}</h1>
               </div>
+              <a class="frame-icon admin-header" href="/admin" aria-label={t('admin.title')} title={t('admin.title')} data-admin-entry="header" hidden>
+                <Icon name="wrench" />
+              </a>
               <slot name="actions" />
             </header>
             <div class="view-body">
@@ -185,8 +200,17 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                   </a>
                 ))
               }
+              <a class="tab" href="/admin" data-admin-entry="nav" hidden>
+                <span class="tab-icon">
+                  <Icon name="wrench" size={22} />
+                </span>
+                <span>{t('nav.admin')}</span>
+              </a>
             </nav>
           </div>
+          <a class="admin-fab" href="/admin" aria-label={t('admin.title')} title={t('admin.title')} data-admin-entry="fab" hidden>
+            <Icon name="wrench" />
+          </a>
           </>
         )
       }
@@ -227,6 +251,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   import { startBackArrow } from '../lib/back';
   import { startConnectionStatus } from '../lib/connection';
   import { startGuestBadge } from '../lib/guest-badge';
+  import { startAdminEntry } from '../lib/admin-entry';
   import { stopGlowsAway } from '../lib/glow';
   import { toast } from '../lib/toast';
 
@@ -249,6 +274,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
+  if (!openPaths.includes(location.pathname)) void startAdminEntry();
   startBackArrow();
   stopGlowsAway();
 
@@ -411,7 +437,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
   /* Phone: the environment pill already takes the safe area. */
   @media (max-width: 959.98px) {
-    :global(.environment.top) + .view-header {
+    :global(.environment.top) ~ .view-header {
       padding-top: 12px;
     }
   }
@@ -740,6 +766,149 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
     .app:has(.bottom :global([data-connection-body]:not([hidden]))) .toasts {
       bottom: calc(80px + var(--row) + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* PROTOTYPE (ATO-258): the four admin entries (src/lib/admin-entry.ts). */
+
+  /* A: floating button. Phone: above the tab bar, right; desktop: bottom right
+     of the panel. Chrome, so grey: cobalt stays for the main action. */
+  .admin-fab {
+    position: fixed;
+    right: var(--space-16);
+    bottom: calc(var(--tab-bar-room) + var(--space-16) + env(safe-area-inset-bottom));
+    z-index: 4;
+    width: var(--button-height);
+    height: var(--button-height);
+    display: grid;
+    place-items: center;
+    border: var(--hairline) solid var(--line-control);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.06),
+      0 8px 24px rgb(0 0 0 / 0.14);
+  }
+
+  .admin-fab :global(svg) {
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
+
+  /* In the panel itself, and while the selection bar takes the same place. */
+  .admin-fab[aria-current],
+  :global(body:has(.selection-bar)) .admin-fab {
+    display: none;
+  }
+
+  .app:has(.bottom :global([data-connection-body]:not([hidden]))) .admin-fab {
+    bottom: calc(var(--tab-bar-room) + var(--row) + var(--space-16) + env(safe-area-inset-bottom));
+  }
+
+  :global(:root[data-admin-entry='fab']) .toasts {
+    bottom: calc(var(--tab-bar-room) + var(--button-height) + var(--space-28) + env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 960px) {
+    .admin-fab {
+      right: var(--space-28);
+      bottom: var(--space-28);
+    }
+
+    :global(:root[data-admin-entry='fab']) .toasts {
+      bottom: calc(var(--button-height) + var(--space-28) + var(--space-16));
+    }
+  }
+
+  /* C: an icon in the view header, before the actions of the page. */
+  .admin-header {
+    margin-left: auto;
+    flex: none;
+  }
+
+  .admin-header[aria-current] {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  /* Phone: a round button on the ground, as the back arrow, so it reads over a cover. */
+  @media (max-width: 959.98px) {
+    .admin-header {
+      width: var(--icon-button);
+      height: var(--icon-button);
+      border: var(--hairline) solid var(--line-control);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--ink);
+      pointer-events: auto;
+    }
+  }
+
+  /* D: a strip at the top of the panel, with what waits for an Admin. */
+  .admin-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    min-height: var(--row);
+    margin: var(--space-12) var(--space-20) 0;
+    padding: var(--space-6) var(--space-12);
+    border: var(--hairline) solid var(--line-card);
+    border-radius: var(--radius-control);
+    background: var(--fill-card);
+    color: var(--secondary);
+    font-size: var(--type-small);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .admin-strip-title {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .admin-strip-count {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-strip :global(svg:last-child) {
+    margin-left: auto;
+  }
+
+  .admin-strip:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  .admin-strip[aria-current] {
+    display: none;
+  }
+
+  @media (max-width: 959.98px) {
+    .admin-strip {
+      margin-top: max(var(--space-12), env(safe-area-inset-top));
+    }
+
+    :global(.environment.top) + .admin-strip {
+      margin-top: var(--space-8);
+    }
+
+    .admin-strip + .view-header {
+      padding-top: var(--space-16);
+    }
+  }
+
+  @media (min-width: 960px) {
+    .admin-strip {
+      margin: 0;
+      padding: var(--space-6) var(--space-24);
+      border: 0;
+      border-bottom: var(--hairline) solid var(--line);
+      border-radius: 0;
     }
   }
 
