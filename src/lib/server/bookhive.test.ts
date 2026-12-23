@@ -34,7 +34,7 @@ describe('bookOfRecord', () => {
           finishedAt: '2026-02-10T00:00:00.000Z',
           stars: 7,
           owned: true,
-          review: 'Great',
+          review: '  Great\n\nReally.  ',
           identifiers: { isbn10: '2723478998' },
           previousReads: [{ startedAt: '2024-05-01T00:00:00.000Z', finishedAt: '2024-05-03T00:00:00.000Z' }, { finishedAt: '2022-01-02T00:00:00.000Z' }],
         }),
@@ -50,13 +50,22 @@ describe('bookOfRecord', () => {
       earlierReads: [{ finishedAt: '2022-01-02T00:00:00.000Z' }, { startedAt: '2024-05-01T00:00:00.000Z', finishedAt: '2024-05-03T00:00:00.000Z' }],
       rating: 7,
       owned: true,
-      review: true,
+      review: 'Great\n\nReally.',
     });
   });
 
   test('wantToRead becomes unread; tab-separated authors; ISBN-13 before ISBN-10', () => {
     const mapped = bookOfRecord(book({ status: 'buzz.bookhive.defs#wantToRead', authors: 'A\tB', identifiers: { isbn13: '978-2-7234-7899-1', isbn10: '0000000000' } }));
-    expect(mapped).toMatchObject({ status: 'unread', authors: ['A', 'B'], isbn: '9782723478991', owned: false, review: false });
+    expect(mapped).toMatchObject({ status: 'unread', authors: ['A', 'B'], isbn: '9782723478991', owned: false });
+    expect(mapped).not.toHaveProperty('review');
+  });
+
+  test('a review over the limit of a Private Note does not travel: only its mark does', () => {
+    expect(bookOfRecord(book({ review: 'a'.repeat(10_001) }))).toMatchObject({ reviewTooLong: true });
+    expect(bookOfRecord(book({ review: 'a'.repeat(10_001) }))).not.toHaveProperty('review');
+    // 10,000 characters as the reader sees them, each of two code units.
+    expect(bookOfRecord(book({ review: '👍'.repeat(10_000) }))?.review).toHaveLength(20_000);
+    expect(bookOfRecord(book({ review: '   ' }))).not.toHaveProperty('review');
   });
 
   test('a record with no title, or with fields of the wrong kind, is checked field by field', () => {
@@ -68,7 +77,6 @@ describe('bookOfRecord', () => {
       status: null,
       earlierReads: [],
       owned: false,
-      review: false,
     });
     expect(bookOfRecord(book({ title: 'x'.repeat(5000) }))?.title).toHaveLength(300);
   });

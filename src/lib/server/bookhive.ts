@@ -52,7 +52,7 @@ export function bookOfRecord(value: unknown): ImportedBook | undefined {
     }),
     rating: record.stars,
     owned: record.owned,
-    review: typeof record.review === 'string' && record.review.trim() !== '',
+    review: record.review,
   });
 }
 

@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
-import { bookImportRequest, type BookImportDeps, type BookImportReport } from './book-import';
+import { bookImportRequest, largestBody, type BookImportDeps, type BookImportReport } from './book-import';
 import { createLibraryStore, type LibraryStore } from './library-store';
 import { openDatabase } from './migrate';
 import { librarySteps } from './migrations';
 
 const copy = 'app.atomes.copy';
 const status = 'app.atomes.readingStatus';
+const note = 'app.atomes.note';
 const isbn = '9782723478991';
 const unknown = '9791099999993';
 const work = 'wd:Q1';
@@ -51,7 +52,7 @@ const deps = (): BookImportDeps => ({
   onWrite: (collection, rkey) => written.push(`${collection}/${rkey}`),
 });
 
-const book = (extra: Record<string, unknown> = {}) => ({ title: 'One Piece 56', authors: ['Eiichiro Oda'], isbn, status: 'read', earlierReads: [], owned: false, review: false, ...extra });
+const book = (extra: Record<string, unknown> = {}) => ({ title: 'One Piece 56', authors: ['Eiichiro Oda'], isbn, status: 'read', earlierReads: [], owned: false, ...extra });
 
 async function send(books: unknown): Promise<{ status: number; body: BookImportReport & { error?: string } }> {
   const response = await bookImportRequest(new Request('http://127.0.0.1/api/account/books', { method: 'POST', body: JSON.stringify(books) }), deps());
@@ -66,7 +67,7 @@ describe('book import', () => {
       books: [book({ startedAt: day('2026-02-01'), finishedAt: day('2026-02-10'), rating: 7, earlierReads: [{ finishedAt: day('2022-01-02') }] })],
     });
     expect(code).toBe(200);
-    expect(body).toEqual({ added: 1, replaced: 0, kept: 0, copies: 0, skipped: 0, notMatched: [], duplicates: [], reviews: 0 });
+    expect(body).toEqual({ added: 1, replaced: 0, kept: 0, copies: 0, skipped: 0, notMatched: [], duplicates: [], notes: 0, notesLeftOut: [], notesNotMatched: 0 });
     expect(statusOf()).toEqual({
       $type: status,
       work,
@@ -122,9 +123,9 @@ describe('book import', () => {
     expect(library.list(account, copy)).toEqual([{ rkey: '3lcopy1', value: { $type: copy, isbn, works: [work], createdAt: now.toISOString() } }]);
   });
 
-  test('a book with no ISBN, or one the Catalog does not know, is only listed; reviews are counted', async () => {
+  test('a book with no ISBN, or one the Catalog does not know, is only listed; its review is counted', async () => {
     const { body } = await send({
-      books: [book({ isbn: null, title: 'No ISBN', owned: true }), book({ isbn: unknown, title: 'Unknown', review: true }), { title: '' }, 'junk'],
+      books: [book({ isbn: null, title: 'No ISBN', owned: true }), book({ isbn: unknown, title: 'Unknown', review: 'Good so far.' }), { title: '' }, 'junk'],
     });
     expect(body).toEqual({
       added: 0,
@@ -137,9 +138,49 @@ describe('book import', () => {
         { title: 'Unknown', isbn: unknown },
       ],
       duplicates: [],
-      reviews: 1,
+      notes: 0,
+      notesLeftOut: [],
+      notesNotMatched: 1,
     });
     expect(written).toEqual([]);
+  });
+
+  test('a review text becomes the Private Note of its Work, even with no status; never written to the PDS', async () => {
+    const { body } = await send({ books: [book({ status: null, review: 'Line one\n<b>two</b>' })] });
+    expect(body).toMatchObject({ added: 0, notes: 1, notesLeftOut: [], notesNotMatched: 0 });
+    expect(statusOf()).toBeUndefined();
+    expect(library.get(account, note, work)).toEqual({ $type: note, work, isbn, text: 'Line one\n<b>two</b>', createdAt: now.toISOString(), updatedAt: now.toISOString() });
+  });
+
+  test('a note that has a text never changes; the same text says nothing, another one is listed', async () => {
+    const mine = { $type: note, work, isbn, text: 'Mine', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+    library.put(account, note, work, mine);
+    expect((await send({ books: [book({ review: 'Mine' })] })).body).toMatchObject({ notes: 0, notesLeftOut: [] });
+    expect((await send({ books: [book({ review: 'Theirs' })] })).body).toMatchObject({ notes: 0, notesLeftOut: [{ title: 'One Piece 56', reason: 'HasNote' }] });
+    expect(library.get(account, note, work)).toEqual(mine);
+  });
+
+  test('two books of one Work: the first text fills the note, the second is listed; a second run is quiet', async () => {
+    const books = { books: [book({ review: 'First' }), book({ title: 'One Piece 56 (again)', review: 'Second' })] };
+    expect((await send(books)).body).toMatchObject({ notes: 1, notesLeftOut: [{ title: 'One Piece 56 (again)', reason: 'HasNote' }] });
+    expect(library.get(account, note, work)).toMatchObject({ text: 'First' });
+    expect((await send({ books: [book({ review: 'First' })] })).body).toMatchObject({ notes: 0, notesLeftOut: [] });
+  });
+
+  test('a text over the limit is listed and never cut, whether the browser sends the mark or the text', async () => {
+    const { body } = await send({ books: [book({ reviewTooLong: true }), book({ title: 'Raw', review: 'a'.repeat(10_001) })] });
+    expect(body).toMatchObject({ notes: 0, notesLeftOut: [{ title: 'One Piece 56', reason: 'TooLong' }, { title: 'Raw', reason: 'TooLong' }] });
+    expect(library.get(account, note, work)).toBeUndefined();
+  });
+
+  test('a full BookHive library with its review texts fits in one body', async () => {
+    // The BookHive read stops at 40 MB in all (bookhive.ts): the list the browser sends back is smaller.
+    expect(largestBody).toBeGreaterThanOrEqual(40 * 1024 * 1024 + 4 * 1024 * 1024);
+    const review = 'é'.repeat(5_000);
+    const { status: code, body } = await send({ books: Array.from({ length: 1_000 }, () => book({ review })) });
+    expect(code).toBe(200);
+    expect(body).toMatchObject({ notes: 1 });
+    expect(body.notesLeftOut).toHaveLength(0);
   });
 
   test('a body that is not a list of books, or too many books, is refused', async () => {

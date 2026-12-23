@@ -9,8 +9,11 @@
 // browser asked the Catalog for each ISBN first); any other book is only
 // listed. An existing Reading Status keeps its status and days: no field of
 // BookHive says when a book last changed, so the safe side wins. Only reads
-// and a missing rating join (joinReadingStatuses).
+// and a missing rating join (joinReadingStatuses). A review text fills the
+// Private Note of its Work only when the Work has none (ATO-238): an import never
+// changes a note, nor joins two.
 import { importedBookOf, type ImportedBook } from '../library/imported-book';
+import { noteCollection } from '../library/note';
 import { joinReadingStatuses } from '../library/reads';
 import { lexicons } from '../library/records';
 import type { AccountId } from './accounts';
@@ -18,7 +21,9 @@ import { bodyUpTo } from './account-import';
 import type { LibraryStore } from './library-store';
 
 export const mostBooks = 10_000;
-const largestBody = 8 * 1024 * 1024;
+// The BookHive read stops at 40 MB of records (bookhive.ts); the list the
+// browser sends back holds less than those records, review texts included.
+export const largestBody = 48 * 1024 * 1024;
 const copyCollection = 'app.atomes.copy';
 const readingStatusCollection = 'app.atomes.readingStatus';
 
@@ -46,8 +51,12 @@ export interface BookImportReport {
   notMatched: { title: string; isbn: string | null }[];
   // Titles of books whose Work an earlier book of the list already had: possible duplicates.
   duplicates: string[];
-  // Books whose review text did not come (ATO-238).
-  reviews: number;
+  // Review texts that became Private Notes (ATO-238).
+  notes: number;
+  // Review texts of matched books that did not, and why: titles only, never texts.
+  notesLeftOut: { title: string; reason: 'HasNote' | 'TooLong' }[];
+  // Review texts of the books in notMatched.
+  notesNotMatched: number;
 }
 
 type Json = Record<string, unknown>;
@@ -79,7 +88,7 @@ const isValid = (collection: string, value: object) => {
 };
 
 export function importBooks(list: unknown[], { account, library, workOf, newKey, now, onWrite }: BookImportDeps): BookImportReport {
-  const report: BookImportReport = { added: 0, replaced: 0, kept: 0, copies: 0, skipped: 0, notMatched: [], duplicates: [], reviews: 0 };
+  const report: BookImportReport = { added: 0, replaced: 0, kept: 0, copies: 0, skipped: 0, notMatched: [], duplicates: [], notes: 0, notesLeftOut: [], notesNotMatched: 0 };
   const write = (collection: string, rkey: string, value: object) => {
     library.put(account, collection, rkey, value);
     onWrite?.(collection, rkey);
@@ -94,10 +103,10 @@ export function importBooks(list: unknown[], { account, library, workOf, newKey,
   for (const raw of list) {
     const book = importedBookOf(raw);
     if (!book) continue;
-    if (book.review) report.reviews += 1;
     const work = book.isbn ? workOf(book.isbn) : undefined;
     if (!book.isbn || !work) {
       report.notMatched.push({ title: book.title, isbn: book.isbn });
+      if (book.review !== undefined || book.reviewTooLong) report.notesNotMatched += 1;
       continue;
     }
     if (seen.has(work)) report.duplicates.push(book.title);
@@ -119,8 +128,21 @@ export function importBooks(list: unknown[], { account, library, workOf, newKey,
       owned.add(book.isbn);
       report.copies += 1;
     }
+    const reason = book.review === undefined ? (book.reviewTooLong ? 'TooLong' : undefined) : addNote(work, book.isbn, book.review);
+    if (reason) report.notesLeftOut.push({ title: book.title, reason });
   }
   return report;
+
+  // Undefined when the note holds the text now, or held it already.
+  function addNote(work: string, isbn: string, text: string): 'HasNote' | 'TooLong' | undefined {
+    const existing = library.get(account, noteCollection, work) as Json | undefined;
+    if (existing) return existing.text === text ? undefined : 'HasNote';
+    const note = { $type: noteCollection, work, isbn, text, createdAt: at.toISOString(), updatedAt: at.toISOString() };
+    if (!isValid(noteCollection, note)) return 'TooLong';
+    write(noteCollection, work, note);
+    report.notes += 1;
+    return undefined;
+  }
 }
 
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });

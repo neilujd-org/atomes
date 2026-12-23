@@ -811,6 +811,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     display: grid;
     gap: var(--space-4);
     padding: var(--space-8) var(--space-12);
+    /* A title from another app can be one long word: it breaks, the page does not scroll sideways. */
+    overflow-wrap: anywhere;
   }
 
   .settings :global(.row-error) {
