@@ -21,6 +21,8 @@ const SECTIONS: [Kind, string][] = [
 ];
 const BUMP_INDEX: Record<Kind, number | null> = { breaking: 0, new: 1, improvement: 2, fix: 2, chore: null }; // major, minor, patch, none
 const SKIP_NOTES = new Set(['none', 'n/a', '-']);
+// The last line of a PR body that Claude Code wrote. It sits under the last heading, but it is not part of that text.
+const TOOL_LINE = /^🤖 Generated with \[Claude Code\]\([^)]*\)\s*$/;
 
 export const RELEASE_PREFIX = 'chore(release): v';
 export const RELEASE_SUBJECT = /^chore\(release\): v(\d+\.\d+\.\d+)(?: \(#\d+\))?$/;
@@ -60,7 +62,7 @@ function stripComments(text: string): string {
 
 /** Splits `markdown` at the `level` heading named `heading`: the text under it, up to the next
  *  heading of that level or higher (`#` lines in code fences are not headings), or null if absent;
- *  and the text around it. */
+ *  and the text around it. The tool line is in neither. */
 function splitSection(markdown: string, heading: string, level: number) {
   const inside: string[] = [];
   const outside: string[] = [];
@@ -69,6 +71,7 @@ function splitSection(markdown: string, heading: string, level: number) {
   let fenced = false;
   for (const line of stripComments(markdown).split('\n')) {
     if (line.trimStart().startsWith('```')) fenced = !fenced;
+    if (!fenced && TOOL_LINE.test(line)) continue;
     const match = fenced ? null : /^(#{1,6})[ \t]+(.*?)[ \t]*$/.exec(line);
     if (match && match[1].length <= level && !done) {
       if (found) {
