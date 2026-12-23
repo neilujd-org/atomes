@@ -38,6 +38,8 @@ const t = translator(requestLanguage(Astro.request));
     /* The select over the phone mode icon: 16 px, as iOS zooms into a smaller field it focuses. */
     --library-select-text: 16px;
     --library-sheet-height: 85dvh;
+    /* Desktop: the filters sheet, from the right. */
+    --library-drawer: 420px;
     /* Phone: the A to Z rail, one letter. */
     --library-rail-letter: 16px;
     --library-rail-width: 20px;
@@ -168,12 +170,28 @@ const t = translator(requestLanguage(Astro.request));
     flex: none;
   }
 
+  /* The filters on as chips, the count, and Clear all at the end. */
   .library-count-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-8);
     min-height: var(--row);
+  }
+
+  .library-count-row .library-clear {
+    margin-left: auto;
+  }
+
+  /* A filter on: a chip with an x that turns it off. */
+  .library-on {
+    max-width: 100%;
+  }
+
+  .library-on svg {
+    flex: none;
+    width: var(--icon-size-inline);
+    height: var(--icon-size-inline);
   }
 
   /* "Sort and filter": a round icon button; the count of filters on sits on its top right corner. */
@@ -390,21 +408,49 @@ const t = translator(requestLanguage(Astro.request));
       mask-image: none;
     }
 
-    /* The search keeps a width to type in. When the row is too long (a filter
-       on, in a narrow window), the mode switch goes to a second line, still at the right. */
+    /* The search keeps a width to type in. The mode switch and Select sit at
+       the right; in a narrow window they go to a second line, still at the right. */
     .library-search-row {
       flex-wrap: wrap;
       justify-content: flex-end;
+    }
+
+    /* Filters: the icon, the word and the badge in a row; it pushes the mode switch to the right. */
+    .library-filters {
+      width: auto;
+      height: auto;
+      margin-right: auto;
+    }
+
+    .library-filters svg {
+      width: var(--icon-size-inline);
+      height: var(--icon-size-inline);
+    }
+
+    .library-filters .library-badge {
+      position: static;
+    }
+
+    /* The sheet comes from the right, as high as the window: the books stay in sight on its left. */
+    .library-sheet {
+      inset: 0 0 0 auto;
+      width: min(var(--library-drawer), 100%);
+      height: 100dvh;
+      max-height: none;
+      overflow-y: auto;
+      border-top: 0;
+      border-left: var(--hairline) solid var(--line);
+      border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+    }
+
+    .library-sheet .library-show {
+      margin-top: auto;
     }
 
     .library-search {
       flex: 1 1 var(--library-search);
       min-width: var(--library-search);
       max-width: var(--library-search-max);
-    }
-
-    .library-search-row .library-count {
-      margin-left: auto;
     }
 
     /* In a narrow window the four selects get narrower, to stay on one line. */

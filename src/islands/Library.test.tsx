@@ -69,6 +69,12 @@ async function libraryScreen(owned = books, labelled: Edition[] = [], state: Wri
   return space;
 }
 
+// Desktop: the filters are in the sheet that "Filters" opens (ATO-257); open it when it is closed.
+const filterGroup = (name: string) => {
+  if (!screen.queryByRole('dialog', { name: 'Filters' })) fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+  return within(screen.getByRole('group', { name }));
+};
+
 const titles = () => within(screen.getByRole('list')).getAllByRole('link').map((link) => link.querySelector('.library-book-title')?.textContent);
 
 afterEach(() => {
@@ -105,7 +111,7 @@ describe('Library screen', () => {
 
   test('the Reading Status chips show their counts only once a search or a filter is on', async () => {
     await libraryScreen();
-    const statusChips = () => within(screen.getAllByRole('group', { name: 'Reading Status' })[0]).getAllByRole('button').map((chip) => chip.textContent);
+    const statusChips = () => filterGroup('Reading Status').getAllByRole('button').map((chip) => chip.textContent);
 
     expect(statusChips()).toEqual(['All', 'Not yet', 'Reading', 'Paused', 'Read', 'Abandoned']);
 
@@ -123,7 +129,7 @@ describe('Library screen', () => {
 
   test('a Label filter whose Label is deleted on another device falls away: every book shows and "All" is the Label chip pressed', async () => {
     const space = await libraryScreen(books, [books[1]]);
-    const labelChips = () => within(screen.getAllByRole('group', { name: 'Label' })[0]);
+    const labelChips = () => filterGroup('Label');
     fireEvent.click(labelChips().getByRole('button', { name: /Sci-fi/ }));
 
     expect(titles()).toEqual(['Dune']);
@@ -213,7 +219,7 @@ describe('Owned or not', () => {
 
   test('the "Not owned" filter lists only the Works with no Copy; Clear all brings every book back', async () => {
     await readNotOwned();
-    const ownedChips = () => within(screen.getAllByRole('group', { name: 'Owned or not' })[0]);
+    const ownedChips = () => filterGroup('Owned or not');
     fireEvent.click(ownedChips().getByRole('button', { name: /Not owned/ }));
 
     expect(titles()).toEqual(['Dune']);
@@ -229,6 +235,34 @@ describe('Owned or not', () => {
   });
 });
 
+describe('Filters on (ATO-257)', () => {
+  test('with none on, no chip and no badge; each filter on is a chip under the toolbar, counted on Filters; a chip removes its filter', async () => {
+    await libraryScreen([books[0], books[2]], [books[1]]);
+    const filters = () => screen.getByRole('button', { name: /^Filters/ });
+    const chips = () => screen.queryAllByRole('button', { name: /^Remove filter/ }).map((chip) => chip.getAttribute('aria-label'));
+
+    expect([filters().textContent, chips()]).toEqual(['Filters', []]);
+
+    fireEvent.click(filterGroup('Owned or not').getByRole('button', { name: /Not owned/ }));
+    fireEvent.click(filterGroup('Label').getByRole('button', { name: /Sci-fi/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 book' }));
+
+    expect(titles()).toEqual(['Dune']);
+    expect(filters().textContent).toBe('Filters22 filters on');
+    expect(chips()).toEqual(['Remove filter: Not owned', 'Remove filter: Sci-fi']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Not owned' }));
+
+    expect(titles()).toEqual(['Dune']);
+    expect(chips()).toEqual(['Remove filter: Sci-fi']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Sci-fi' }));
+
+    expect(titles()).toEqual(['Astérix', 'Dune', 'La Horde du Contrevent']);
+    expect([filters().textContent, chips()]).toEqual(['Filters', []]);
+  });
+});
+
 describe('No date (ATO-144)', () => {
   // Astérix has a "Got on" day; La Horde has a Copy with no day; Dune is read with no finish day.
   async function undatedLibrary() {
@@ -239,7 +273,7 @@ describe('No date (ATO-144)', () => {
     render(<Library sources={{ open: () => Promise.resolve(space), editions: (isbns) => Promise.resolve(new Map(books.filter((each) => isbns.includes(each.isbn)).map((each) => [each.isbn, each]))), selection: noSelectionCalls }} />);
     await screen.findAllByRole('list');
   }
-  const noDate = () => within(screen.getAllByRole('group', { name: 'Dates' })[0]).getByRole('button', { name: /No date/ });
+  const noDate = () => filterGroup('Dates').getByRole('button', { name: /No date/ });
 
   afterEach(() => history.replaceState(null, '', '/library'));
 
@@ -350,7 +384,7 @@ describe('Library modes', () => {
 
   test('a Label filter narrows List and Cover flow', async () => {
     await libraryScreen(books, [books[1], books[2]]);
-    fireEvent.click(screen.getAllByRole('button', { name: /Sci-fi/ })[0]);
+    fireEvent.click(filterGroup('Label').getByRole('button', { name: /Sci-fi/ }));
     choose('List');
 
     expect(headings()).toEqual(['D', 'L']);

@@ -65,6 +65,15 @@ test('mark a book read, then a bulk mark; the period and the Label survive Back 
   await expect(page.getByText(/no date/)).toHaveCount(0);
   // The recorded BnF answer gives La Horde "1 vol. (700 p.)" (CORE-152).
   await expect(page.locator('dl').filter({ has: page.getByRole('term').getByText('Pages read', { exact: true }) }).getByRole('definition')).toHaveText('700');
+  // Most read: one icon per dimension, each named; the name of the current one shows beside them.
+  const mostReadBy = page.getByRole('radiogroup', { name: 'Most read by' });
+  const dimensionName = page.locator('.stats-dimension-name');
+  await expect(mostReadBy.getByRole('radio')).toHaveCount(4);
+  await expect(mostReadBy.getByRole('radio', { name: 'Series' })).toBeChecked();
+  await expect(dimensionName).toHaveText('Series');
+  await mostReadBy.getByRole('radio', { name: 'Authors' }).check();
+  await expect(dimensionName).toHaveText('Authors');
+  await expect(page.getByRole('list', { name: 'Most read' })).toContainText('Damasio');
   await islandsLoaded(page);
 
   // A bulk mark in the Library: One Piece 56 read, with no day. Also a Label on La Horde.

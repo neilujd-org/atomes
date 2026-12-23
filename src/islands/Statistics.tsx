@@ -6,6 +6,7 @@
 // comes from src/lib/library/stats.ts; this file only renders them. The
 // numbers that need no Catalog facts show as soon as the Library is read;
 // Most read, Pages read and the owned Series wait for the facts (ATO-145).
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openOwnSpace } from '../lib/auth/server-client';
 import { onDevice } from '../lib/catalog/device';
@@ -281,17 +282,59 @@ function MostRead({ numbers, dimension, onDimension }: { numbers: Numbers; dimen
   const note = outside > 0 ? t(`stats.outside.${dimension}`, outside) : rows.length === 0 ? t('stats.most-read-none') : undefined;
   return (
     <RankedBars title={t('stats.most-read')} nameHead={t(`stats.dimension.${dimension}`)} valueHead={t('stats.read')} rows={rows} note={note} format={pageFormat()}>
-      <div class="segmented" role="radiogroup" aria-label={t('stats.most-read-by')}>
-        {dimensions.map((each) => (
-          <label key={each} class="segment">
-            <input type="radio" name="stats-dimension" value={each} checked={each === dimension} onChange={() => onDimension(each)} />
-            {t(`stats.dimension.${each}`)}
-          </label>
-        ))}
+      {/* One icon per choice, named for screen readers and as a tooltip; the
+          name of the current one stays on the page, for a sighted reader. */}
+      <div class="stats-most-read-by">
+        <div class="segmented" role="radiogroup" aria-label={t('stats.most-read-by')}>
+          {dimensions.map((each) => (
+            <label key={each} class="segment stats-dimension" title={t(`stats.dimension.${each}`)}>
+              <input type="radio" name="stats-dimension" value={each} checked={each === dimension} onChange={() => onDimension(each)} />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                {dimensionIcons[each]}
+              </svg>
+              <span class="visually-hidden">{t(`stats.dimension.${each}`)}</span>
+            </label>
+          ))}
+        </div>
+        <span class="stats-dimension-name" aria-hidden="true">
+          {t(`stats.dimension.${dimension}`)}
+        </span>
       </div>
     </RankedBars>
   );
 }
+
+// Lucide icons (https://lucide.dev, ISC): layers (as the Series of the
+// Landing page), user-pen, tag (as Label in Select), building.
+const dimensionIcons: Record<Dimension, ComponentChildren> = {
+  series: (
+    <>
+      <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+      <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+      <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+    </>
+  ),
+  authors: (
+    <>
+      <path d="M11.5 15H7a4 4 0 0 0-4 4v2" />
+      <path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+      <circle cx="10" cy="7" r="4" />
+    </>
+  ),
+  labels: (
+    <>
+      <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+      <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+    </>
+  ),
+  publishers: (
+    <>
+      <path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" />
+      <path d="M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+      <rect x="4" y="2" width="16" height="20" rx="2" />
+    </>
+  ),
+};
 
 // My ratings (ATO-239): the average and one bar per whole star of the Works
 // read in the period, and how many have no rating. No rated Work: that line
