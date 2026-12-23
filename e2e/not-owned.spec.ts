@@ -3,7 +3,8 @@ import { expect, quickAdd, test } from './test';
 
 // A Work read whose only Copy is removed stays in the Library, told apart from
 // the owned ones (CORE-100): a grey cover and "Not owned" in Grid, List and
-// Cover flow, and the "Not owned" filter lists only it.
+// Cover flow, and the "Not owned" filter lists only it. The Book page says
+// the ownership in words (ATO-256): "In your Library", then "Not owned".
 
 // Leave a Book page only once its islands have loaded: an island whose load
 // the navigation stops is an unhandled rejection in WebKit.
@@ -17,6 +18,10 @@ test('read, then its only Copy removed: the Work shows as not owned in every mod
   await page.getByRole('link', { name: 'Skip' }).click();
   await expect(page).toHaveURL(/\/book/);
   await islandsLoaded(page);
+  const owned = page.getByText('In your Library', { exact: true });
+  const notOwned = page.getByText('Not owned', { exact: true });
+  await expect(owned).toBeVisible();
+  await expect(notOwned).toBeHidden();
   await page.getByRole('combobox', { name: 'Reading Status' }).selectOption({ label: 'Read' });
   await expect(page.getByText('Saved to your Library.')).toBeVisible();
   await page.getByRole('button', { name: 'More actions for the Copy with ISBN 9782723478991' }).click();
@@ -24,6 +29,8 @@ test('read, then its only Copy removed: the Work shows as not owned in every mod
   await expect(page.getByRole('button', { name: 'More actions for the Copy with ISBN 9782723478991' })).toHaveCount(0);
   // No Copy left: the main action says "Add a Copy", not "Add another Copy".
   await expect(page.getByRole('link', { name: 'Add a Copy' })).toBeVisible();
+  await expect(notOwned).toBeVisible();
+  await expect(owned).toBeHidden();
   // La Horde du Contrevent: owned, a standalone novel, so no Series Onboarding.
   await quickAdd(page, '9782072927515');
   await expect(page.getByText(/is in your Library/)).toBeVisible();

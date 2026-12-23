@@ -280,7 +280,7 @@
 }
 
 /* The Edition Line drawn, in the colours of the Series page spines (Q10):
-   not owned faint, owned the orange shade (--spine-owned), read full ink, read
+   not owned faint, owned the green shade (--spine-owned), read full ink, read
    and not owned faint with the read mark (an ink dot); this Volume in the tone
    with a glow. A segment does not know Missing, so not owned stays faint. */
 .result-segments {
@@ -398,7 +398,7 @@
   cursor: pointer;
 }
 
-/* Filled with the tone; dark text on green and orange, in both themes. */
+/* Filled with the tone; dark text on amber and green, in both themes. */
 .result-primary {
   --busy-ink: var(--tone-on);
   height: var(--button-height-large);

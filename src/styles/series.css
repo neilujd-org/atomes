@@ -5,7 +5,7 @@
  * (tokens.test.ts checks it); the page sets only its tone colours.
  */
 
-/* Orange when the reader owns every Volume the Catalog lists, green otherwise (Q9). */
+/* Green when the reader owns every Volume the Catalog lists, amber otherwise (Q9). */
 .series {
   --tone: var(--not-owned);
   --tone-deep: var(--not-owned-deep);
@@ -172,7 +172,7 @@
   font-size: var(--type-small);
 }
 
-/* Ownership (Q8): the owned count in orange, the missing count in green. */
+/* Ownership (Q8): the owned count in green, the missing count in amber. */
 .series-count[data-tone='owned'] dd {
   color: var(--owned-text);
 }
@@ -296,7 +296,7 @@ li.series-label-chip {
   font-weight: 600;
 }
 
-/* "Missing Volumes": a card with the small heading (Q11); the list in green (Q8). */
+/* "Missing Volumes": a card with the small heading (Q11); the list in amber (Q8). */
 .series-missing {
   display: flex;
   flex-direction: column;
@@ -384,7 +384,7 @@ li.series-label-chip {
 
 /*
  * The spine row (Q10): one spine per Volume, filled, no outline. Read is full
- * ink, owned the medium shade in orange, not owned the faint shade (green when
+ * ink, owned the medium shade in green, not owned the faint shade (amber when
  * Missing); read but not owned keeps the read mark. Readable without colour:
  * the shade and the mark. One column width for the whole Series, from its
  * widest number (--spine-digits, Series.tsx), so the rows line up past Volume 99.
