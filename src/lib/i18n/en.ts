@@ -22,7 +22,6 @@ export const en = {
   'nav.check': 'Check',
   'nav.settings': 'Settings',
   'nav.you': 'You',
-  'nav.admin': 'Admin',
   'nav.private': 'Private by default',
   'nav.back': 'Back',
   'common.close': 'Close',

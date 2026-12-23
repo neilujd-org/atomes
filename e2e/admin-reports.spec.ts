@@ -31,7 +31,7 @@ test('B reports "It\'s out"; the Admin sees it with the Unconfirmed reports, app
   await adminRole(page.request, 'grant', readerDid(testInfo.project.name, testInfo.file, 'a'));
   await page.goto('/settings');
   await expect(page.getByText(/\d+ Unconfirmed Release Reports?/)).toBeVisible();
-  await page.getByRole('link', { name: 'Admin panel' }).click();
+  await page.locator('[data-admin-link]').getByRole('link', { name: 'Admin panel' }).click();
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
 
   const unconfirmed = page.getByRole('region', { name: 'Unconfirmed' });
