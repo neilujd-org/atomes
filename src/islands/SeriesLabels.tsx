@@ -113,42 +113,26 @@ export function SeriesLabels({ series, sources }: { series: SeriesIds; sources: 
 
   return (
     <div class="series-labels" role="group" aria-label={t('labels.series-title')}>
-      <ul class="series-labels-chips">
-        {carried.map(({ rkey, value }) => (
-          <li key={rkey} class="chip series-label-chip">
-            <span class="series-label-name">{value.name}</span>
-            <button class="series-label-remove" type="button" disabled={saving} onClick={() => void save(detachSeries(value, series), rkey)}>
-              <span aria-hidden="true">×</span>
-              <span class="visually-hidden">{t('labels.series-remove', value.name)}</span>
-            </button>
-          </li>
-        ))}
-        <li>
-          <button class="chip series-label-chip series-label-add" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            <span aria-hidden="true">+ </span>
-            {t('labels.add-series')}
-          </button>
-        </li>
-      </ul>
+      {carried.length > 0 && (
+        <ul class="series-labels-chips" aria-label={t('labels.on-series')}>
+          {carried.map(({ rkey, value }) => (
+            <li key={rkey} class="chip series-label-chip">
+              <span class="series-label-name">{value.name}</span>
+              <button class="series-label-remove" type="button" disabled={saving} onClick={() => void save(detachSeries(value, series), rkey)}>
+                <span aria-hidden="true">×</span>
+                <span class="visually-hidden">{t('labels.series-remove', value.name)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button class="chip series-label-chip series-label-new" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+        <span aria-hidden="true">+ </span>
+        {t('labels.add-series')}
+      </button>
 
       {adding && (
         <div class="series-labels-add">
-          {others.length > 0 && (
-            <div class="series-labels-chips" role="group" aria-label={t('labels.yours')}>
-              {others.map(({ rkey, value }) => (
-                <button
-                  key={rkey}
-                  class="chip series-label-chip series-label-add"
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void save(attachSeries(value, series), rkey)}
-                >
-                  <span aria-hidden="true">+ </span>
-                  <span class="series-label-name">{value.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
           <form class="series-switch-row" onSubmit={add} noValidate>
             <input
               class="field"
@@ -167,6 +151,29 @@ export function SeriesLabels({ series, sources }: { series: SeriesIds; sources: 
           <p class="series-hint" id="series-labels-hint" data-error={problem ? '' : undefined}>
             {problem ?? t('labels.series-applies')}
           </p>
+          {others.length > 0 && (
+            <div class="series-labels-others" role="group" aria-label={t('labels.yours')} data-apart={carried.length > 0 ? '' : undefined}>
+              {carried.length > 0 && (
+                <p class="series-hint" aria-hidden="true">
+                  {t('labels.yours')}
+                </p>
+              )}
+              <div class="series-labels-chips">
+                {others.map(({ rkey, value }) => (
+                  <button
+                    key={rkey}
+                    class="chip series-label-chip series-label-add"
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void save(attachSeries(value, series), rkey)}
+                  >
+                    <span aria-hidden="true">+ </span>
+                    <span class="series-label-name">{value.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1675,14 +1675,38 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     color: var(--text-quiet);
   }
 
-  /* The reader's other Labels sit in the row of "+ Label". */
-  .labels-others {
-    display: contents;
+  /* "+ Label" opens the New Label field: an action on its own row, in neither group, so it never moves when the other Labels change. */
+  .labels-new-button {
+    align-self: flex-start;
+    background: transparent;
+    color: var(--text-quiet);
   }
 
-  /* One of the reader's other Labels: a tap puts it on this book. "+ Label" opens the New Label field. */
+  .labels-new-button:hover {
+    background: var(--fill-chip);
+    color: var(--ink);
+  }
+
+  /* The reader's other Labels: under a hairline and a small title when this book has Labels too. */
+  .labels-others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .labels-others[data-apart] {
+    padding-top: var(--space-12);
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  /* One of the reader's other Labels: a dashed outline and no fill, so it does not read as a Label of this book. A tap puts it on. */
+  .labels-chip-add {
+    border: var(--hairline) dashed var(--line-control);
+    background: transparent;
+  }
+
   .labels-chip-add:hover:not(:disabled) {
-    background: linear-gradient(var(--fill-chip), var(--fill-chip)), var(--fill-chip);
+    background: var(--fill-chip);
   }
 
   .labels-chip-plus {

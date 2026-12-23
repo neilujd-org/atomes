@@ -23,7 +23,7 @@ test('a Label put on One Piece from its Series page goes on every One Piece Work
   await page.getByRole('button', { name: 'Label', exact: true }).click();
   await page.getByRole('textbox', { name: 'New Label for the Series' }).fill('Shōnen');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remove the Label Shōnen from this Series' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Labels on this Series' }).getByRole('button', { name: 'Remove the Label Shōnen from this Series' })).toBeVisible();
   await islandsLoaded(page);
 
   // La Horde du Contrevent: a standalone novel, not in the Series. One Piece 112: a Volume added after the Label.
