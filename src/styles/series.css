@@ -237,10 +237,32 @@ li.series-label-chip {
   cursor: pointer;
 }
 
-.series-label-add {
+/* "+ Label" opens the add panel: an action on its own row, in neither group. */
+.series-label-new {
+  align-self: flex-start;
+  background: transparent;
   color: var(--text-quiet);
 }
 
+/* The reader's other Labels, in the add panel: under a hairline and a small title when the Series has Labels too. */
+.series-labels-others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.series-labels-others[data-apart] {
+  padding-top: var(--space-12);
+  border-top: var(--hairline) solid var(--line);
+}
+
+/* One of the reader's other Labels: a dashed outline and no fill, so it does not read as a Label of the Series. */
+.series-label-add {
+  border: var(--hairline) dashed var(--line-control);
+  background: transparent;
+}
+
+.series-label-new:hover,
 .series-label-add:hover:not(:disabled),
 .series-label-remove:hover:not(:disabled) {
   background: var(--fill-chip);
