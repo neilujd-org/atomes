@@ -49,6 +49,23 @@ const t = translator(requestLanguage(Astro.request));
     gap: var(--space-20);
   }
 
+  /* A classic scrollbar (Windows, a Mac with a mouse) stays when the list is
+     too short to scroll, so long Books and short Series are the same width
+     (ATO-263). Not scrollbar-gutter: WebKit keeps no room for a styled one.
+     Phone frame: the page scrolls. Desktop: the panel of AppShell, whose own
+     rule (.panel, scoped) this one outweighs. */
+  @media (max-width: 959.98px) {
+    html {
+      overflow-y: scroll;
+    }
+  }
+
+  @media (min-width: 960px) {
+    main.panel[data-frame='panel'] {
+      overflow-y: scroll;
+    }
+  }
+
   .library-message {
     font-size: var(--type-body);
   }
@@ -141,6 +158,12 @@ const t = translator(requestLanguage(Astro.request));
     position: relative;
     width: var(--row);
     height: var(--row);
+  }
+
+  /* The mode and Select sit at the right, so Select keeps its place in Series,
+     which has no mode (ATO-263). */
+  .library-filters {
+    margin-right: auto;
   }
 
   .library-view select {
@@ -415,11 +438,10 @@ const t = translator(requestLanguage(Astro.request));
       justify-content: flex-end;
     }
 
-    /* Filters: the icon, the word and the badge in a row; it pushes the mode switch to the right. */
+    /* Filters: the icon, the word and the badge in a row. */
     .library-filters {
       width: auto;
       height: auto;
-      margin-right: auto;
     }
 
     .library-filters svg {
