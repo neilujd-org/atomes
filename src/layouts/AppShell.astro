@@ -232,6 +232,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   import { startBackArrow } from '../lib/back';
   import { startConnectionStatus } from '../lib/connection';
   import { startGuestBadge } from '../lib/guest-badge';
+  import { startAdminEntry } from '../lib/admin-entry';
   import { stopGlowsAway } from '../lib/glow';
   import { applySidebar, saveSidebar } from '../lib/sidebar';
   import { toast } from '../lib/toast';
@@ -265,6 +266,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
+  if (!openPaths.includes(location.pathname)) void startAdminEntry();
   startBackArrow();
   stopGlowsAway();
 
@@ -839,6 +841,80 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
 
     .app:has(.bottom :global([data-connection-body]:not([hidden]))) .toasts {
       bottom: calc(80px + var(--row) + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* The admin button (src/lib/admin-entry.ts): made by the script for an Admin only, so
+     its rules are global. Chrome, so grey: cobalt stays for the main action of the screen.
+     Phone: right, above the tab bar and the safe area; desktop: bottom right of the panel.
+     The content and the toasts keep clear of it. */
+  :global(.admin-fab) {
+    position: fixed;
+    right: var(--space-16);
+    bottom: calc(var(--tab-bar-room) + var(--space-16) + env(safe-area-inset-bottom));
+    z-index: 4;
+    width: var(--button-height);
+    height: var(--button-height);
+    display: grid;
+    place-items: center;
+    border: var(--hairline) solid var(--line-control);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.06),
+      0 8px 24px rgb(0 0 0 / 0.14);
+  }
+
+  :global(.admin-fab:hover) {
+    background: var(--soft);
+  }
+
+  :global(.admin-fab svg) {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    stroke-width: var(--icon-stroke);
+  }
+
+  /* The selection bar takes the same place. */
+  :global(body:has(.selection-bar) .admin-fab) {
+    display: none;
+  }
+
+  .app:has(:global(.admin-fab)) .view-body {
+    padding-bottom: calc(var(--tab-bar-room) + var(--button-height) + var(--space-28) + env(safe-area-inset-bottom));
+  }
+
+  .app:has(:global(.admin-fab)) .toasts {
+    bottom: calc(var(--tab-bar-room) + var(--button-height) + var(--space-28) + env(safe-area-inset-bottom));
+  }
+
+  @media (max-width: 959.98px) {
+    .app:has(.bottom :global([data-connection-body]:not([hidden]))) :global(.admin-fab) {
+      bottom: calc(var(--tab-bar-room) + var(--row) + var(--space-16) + env(safe-area-inset-bottom));
+    }
+
+    .app:has(:global(.admin-fab)):has(.bottom :global([data-connection-body]:not([hidden]))) .view-body {
+      padding-bottom: calc(var(--tab-bar-room) + var(--row) + var(--button-height) + var(--space-28) + env(safe-area-inset-bottom));
+    }
+
+    .app:has(:global(.admin-fab)):has(.bottom :global([data-connection-body]:not([hidden]))) .toasts {
+      bottom: calc(var(--tab-bar-room) + var(--row) + var(--button-height) + var(--space-28) + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (min-width: 960px) {
+    :global(.admin-fab) {
+      right: var(--space-28);
+      bottom: var(--space-28);
+    }
+
+    .app:has(:global(.admin-fab)) .view-body {
+      padding-bottom: calc(var(--button-height) + var(--space-28) * 2);
+    }
+
+    .app:has(:global(.admin-fab)) .toasts {
+      bottom: calc(var(--button-height) + var(--space-28) + var(--space-16));
     }
   }
 
