@@ -88,7 +88,7 @@ test('Shelf Check: Back and Close leave the result screen, not the page; after A
   await expect(page.getByLabel('ISBN', { exact: true })).toBeFocused();
   await expect(page.getByLabel('ISBN', { exact: true })).toHaveValue('');
 
-  // Checked again: owned, in orange words, with the date of the Copy and the title to its Book page.
+  // Checked again: owned, in green words, with the date of the Copy and the title to its Book page.
   await check(page, horde);
   await expect(screen.getByText('Already in your Library', { exact: true })).toBeVisible();
   await expect(screen.getByText(/^Added on /)).toBeAttached();

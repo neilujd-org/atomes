@@ -401,8 +401,8 @@ export function Series({ isbn, markVolume = false, sources }: { isbn: string; ma
   const from = Number(follow?.fromVolume);
   // The latest Volume the reader owns; none owned, the Series cover (as in Library Series mode).
   const cover = latestOwned(volumes, library, others) ?? seriesCover(volumes) ?? anchor;
-  // The tone of the glow (Q9): orange when the reader owns every Volume the
-  // Catalog lists (owned or read and owned) and none is Missing; green otherwise.
+  // The tone of the glow (Q9): green when the reader owns every Volume the
+  // Catalog lists (owned or read and owned) and none is Missing; amber otherwise.
   const ownsAll = standing.spines.length > 0 && standing.unknown.length === 0 && standing.spines.every(({ state }) => state === 'owned' || state === 'read');
   const tone = ownsAll ? 'owned' : 'not-owned';
   const missing = new Set(standing.missing.map(({ volume }) => volume));

@@ -126,7 +126,7 @@ function level(name: string, share: number): number {
   return share + (1 - share) * base;
 }
 
-// Green says the reader does not own the book, orange that they do
+// Green says the reader has the book, amber that it is a gap they do not own
 // (ui-direction: colour roles); the one look puts them wherever ownership is answered.
 const ownership = ['--not-owned', '--owned'] as const;
 
@@ -197,6 +197,31 @@ describe('theme colours of the one look (ADR 0018)', () => {
   for (const tone of ownership) {
     it(`the filled button keeps dark text at 4.5:1 or more on ${tone}, in both themes`, () => {
       expect(contrast(single('--on-ownership'), single(tone))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  // OKLab hue in degrees. Owned is a green, not owned an amber, and neither
+  // comes near the cobalt accent or the danger red, in either theme.
+  const hue = (colour: Rgb) => {
+    const [, a, b] = toOklab(colour);
+    return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  };
+  const apart = (x: number, y: number) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
+
+  it('owned is a green and not owned an amber', () => {
+    expect(hue(single('--owned'))).toBeGreaterThan(130);
+    expect(hue(single('--owned'))).toBeLessThan(180);
+    expect(hue(single('--not-owned'))).toBeGreaterThan(60);
+    expect(hue(single('--not-owned'))).toBeLessThan(100);
+  });
+
+  for (const tone of ownership) {
+    it(`${tone} keeps 45° of hue or more from the accent and from danger`, () => {
+      for (const theme of ['light', 'dark'] as const) {
+        for (const other of ['--accent', '--danger-base']) {
+          expect(apart(hue(single(tone)), hue(pair(other)[theme])), `${other} ${theme}`).toBeGreaterThanOrEqual(45);
+        }
+      }
     });
   }
 });

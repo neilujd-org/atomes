@@ -352,7 +352,7 @@ select.field {
   text-align: left;
 }
 
-/* A flag and a state: a small chip, in ink levels. Green, orange and yellow answer other questions (ui-direction: colour roles). */
+/* A flag and a state: a small chip, in ink levels. Green and amber answer other questions (ui-direction: colour roles). */
 .flag,
 .state {
   min-height: var(--badge-height);
