@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { afterEach, describe, expect, test } from 'vitest';
 import { labelCollection, saveLabel, type Label, type SeriesIds } from '../lib/library/label';
 import { memorySpace } from '../lib/library/memory-space.fake';
@@ -87,6 +87,38 @@ describe('Labels on the Book page', () => {
 
     expect(await screen.findByRole('button', { name: 'Classics' })).toBeTruthy();
     expect(saved()).toEqual([['Classics', [fondation]]]);
+  });
+
+  test('the Labels on the book and the other Labels are two named groups, apart under a title only when both have a Label', async () => {
+    await duneLabels([label('Sci-fi', [dune]), label('Classics', [fondation])]);
+
+    const onBook = screen.getByRole('list', { name: 'Labels on this book' });
+    const others = screen.getByRole('group', { name: 'Add one of your Labels' });
+    expect(within(onBook).getByText('Sci-fi')).toBeTruthy();
+    expect(within(others).getByRole('button', { name: 'Classics' })).toBeTruthy();
+    expect(within(others).getByText('Add one of your Labels')).toBeTruthy();
+    // "+ Label" makes a new Label: it is in neither group.
+    expect(within(onBook).queryByRole('button', { name: 'Label' })).toBeNull();
+    expect(within(others).queryByRole('button', { name: 'Label' })).toBeNull();
+  });
+
+  test('with no Label on the book, the other Labels show with no title', async () => {
+    await duneLabels([label('Classics', [fondation])]);
+
+    expect(screen.queryByRole('list', { name: 'Labels on this book' })).toBeNull();
+    expect(screen.getByText('No Label on this book.')).toBeTruthy();
+    const others = screen.getByRole('group', { name: 'Add one of your Labels' });
+    expect(within(others).getByRole('button', { name: 'Classics' })).toBeTruthy();
+    expect(screen.queryByText('Add one of your Labels')).toBeNull();
+  });
+
+  test('with no other Label, the Labels on the book show alone, and "+ Label" stays', async () => {
+    await duneLabels([label('Sci-fi', [dune])]);
+
+    expect(within(screen.getByRole('list', { name: 'Labels on this book' })).getByText('Sci-fi')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Add one of your Labels' })).toBeNull();
+    expect(screen.queryByText('Add one of your Labels')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Label' })).toBeTruthy();
   });
 
   test('a Label gets a new name; the name of another Label is refused and nothing is saved', async () => {

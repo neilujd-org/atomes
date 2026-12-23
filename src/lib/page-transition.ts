@@ -24,9 +24,13 @@ export function pageDepth(page: string): number {
   return path === '/book' ? 2 : path === '/series' || path.startsWith('/settings/') ? 1 : 0;
 }
 
+export type Direction = 'forward' | 'back';
+
 // Deeper pushes the new page in, shallower slides the old page out; between
-// pages at the same depth, no direction (a fade).
-export function transitionDirection(from: string, to: string): 'forward' | 'back' | null {
+// pages at the same depth, no direction (a fade). A link can state its own
+// (`data-page-direction`): Next and Previous of a Book page go to a Book too.
+export function transitionDirection(from: string, to: string, stated: Direction | null = null): Direction | null {
+  if (stated) return stated;
   const step = pageDepth(to) - pageDepth(from);
   return step > 0 ? 'forward' : step < 0 ? 'back' : null;
 }
@@ -51,6 +55,7 @@ function installPageTransitions(): void {
   const fromKey = 'atomes-page-from';
   const coverKey = 'atomes-page-cover';
   const tripKey = 'atomes-page-trip';
+  const directionKey = 'atomes-page-direction';
   const root = document.documentElement;
   const here = () => location.pathname + location.search;
   // Storage can be refused (private browsing): then no flight, never an error.
@@ -136,10 +141,14 @@ function installPageTransitions(): void {
     // page opened from there has no Atomes page before it (src/lib/back.ts).
     write(fromKey, event.activation === null ? null : from);
     write(coverKey, null);
+    write(directionKey, null);
     const entry = event.activation?.entry;
     if (!event.viewTransition || !entry?.url) return;
     const url = new URL(entry.url);
     const to = url.pathname + url.search;
+    // Only for the page of the tapped link: a later navigation can replace its own.
+    const stated = tapped?.href === url.href ? tapped.dataset.pageDirection : undefined;
+    if (stated === 'forward' || stated === 'back') write(directionKey, stated);
     if (url.pathname === '/book') {
       const link = [tapped, ...document.querySelectorAll('a')].find((a) => a?.getAttribute('href') === to && a.querySelector('.book-cover'));
       const cover = link?.querySelector<HTMLElement>('.book-cover');
@@ -161,13 +170,15 @@ function installPageTransitions(): void {
     const from = read<string>(fromKey);
     const cover = read<{ book: string; src: string | null; ratio: string }>(coverKey);
     const trip = read<Trip>(tripKey);
+    const stated = read<Direction>(directionKey);
     const to = here();
     write(coverKey, null);
+    write(directionKey, null);
     // A trip ends on the first page that is not a Book: the cover flies home once.
     if (pageDepth(to) < 2) write(tripKey, null);
     if (!transition || !from) return;
     if (sameScreen(from, to)) return transition.skipTransition();
-    const direction = transitionDirection(from, to);
+    const direction = transitionDirection(from, to, stated);
     if (direction) transition.types.add(direction);
     let landed = () => {};
     if (cover?.book === to) {

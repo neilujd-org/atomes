@@ -5,7 +5,7 @@
  * (tokens.test.ts checks it); the page sets only its tone colours.
  */
 
-/* Orange when the reader owns every Volume the Catalog lists, green otherwise (Q9). */
+/* Green when the reader owns every Volume the Catalog lists, amber otherwise (Q9). */
 .series {
   --tone: var(--not-owned);
   --tone-deep: var(--not-owned-deep);
@@ -172,7 +172,7 @@
   font-size: var(--type-small);
 }
 
-/* Ownership (Q8): the owned count in orange, the missing count in green. */
+/* Ownership (Q8): the owned count in green, the missing count in amber. */
 .series-count[data-tone='owned'] dd {
   color: var(--owned-text);
 }
@@ -237,10 +237,32 @@ li.series-label-chip {
   cursor: pointer;
 }
 
-.series-label-add {
+/* "+ Label" opens the add panel: an action on its own row, in neither group. */
+.series-label-new {
+  align-self: flex-start;
+  background: transparent;
   color: var(--text-quiet);
 }
 
+/* The reader's other Labels, in the add panel: under a hairline and a small title when the Series has Labels too. */
+.series-labels-others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.series-labels-others[data-apart] {
+  padding-top: var(--space-12);
+  border-top: var(--hairline) solid var(--line);
+}
+
+/* One of the reader's other Labels: a dashed outline and no fill, so it does not read as a Label of the Series. */
+.series-label-add {
+  border: var(--hairline) dashed var(--line-control);
+  background: transparent;
+}
+
+.series-label-new:hover,
 .series-label-add:hover:not(:disabled),
 .series-label-remove:hover:not(:disabled) {
   background: var(--fill-chip);
@@ -296,7 +318,7 @@ li.series-label-chip {
   font-weight: 600;
 }
 
-/* "Missing Volumes": a card with the small heading (Q11); the list in green (Q8). */
+/* "Missing Volumes": a card with the small heading (Q11); the list in amber (Q8). */
 .series-missing {
   display: flex;
   flex-direction: column;
@@ -384,7 +406,7 @@ li.series-label-chip {
 
 /*
  * The spine row (Q10): one spine per Volume, filled, no outline. Read is full
- * ink, owned the medium shade in orange, not owned the faint shade (green when
+ * ink, owned the medium shade in green, not owned the faint shade (amber when
  * Missing); read but not owned keeps the read mark. Readable without colour:
  * the shade and the mark. One column width for the whole Series, from its
  * widest number (--spine-digits, Series.tsx), so the rows line up past Volume 99.

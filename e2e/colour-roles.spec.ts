@@ -3,7 +3,7 @@ import { expect, test } from './test';
 
 // The colour of an action, and the colour a theme token paints, as the
 // browser computes them (ui-direction: colour roles).
-type Token = '--accent' | '--accent-fill' | '--on-accent' | '--danger' | '--ink' | '--line-button' | '--not-owned' | '--on-ownership';
+type Token = '--accent' | '--accent-fill' | '--on-accent' | '--danger' | '--ink' | '--line-button' | '--not-owned' | '--owned-text' | '--on-ownership';
 type Property = 'color' | 'backgroundColor' | 'borderTopColor';
 
 async function colourRole(action: Locator, token: Token, property: Property) {
@@ -39,7 +39,7 @@ async function expectSecondary(action: Locator, text: Token = '--ink') {
   await expect(action).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 }
 
-test('Cobalt fills the main action of each screen, green and orange the Shelf Check result; the muted red marks Remove a Copy', async ({ page, signIn }) => {
+test('Cobalt fills the main action of each screen, amber and green the Shelf Check result and the Book page; the muted red marks Remove a Copy', async ({ page, signIn }) => {
   // A long journey: every screen with a main action.
   test.slow();
   await signIn();
@@ -54,7 +54,7 @@ test('Cobalt fills the main action of each screen, green and orange the Shelf Ch
   await expectMainAction(page.getByRole('button', { name: 'Add to Library' }));
   await expectSecondary(page.getByRole('button', { name: 'Look up' }));
 
-  // The Shelf Check result, for a book the reader does not own: "I have it" is filled green, in dark text.
+  // The Shelf Check result, for a book the reader does not own: "I have it" is filled amber, in dark text.
   // One Piece 56, Glénat: a recorded Catalog answer.
   await page.goto('/check');
   await page.getByLabel('ISBN', { exact: true }).fill('9782723478991');
@@ -69,8 +69,9 @@ test('Cobalt fills the main action of each screen, green and orange the Shelf Ch
   await expectMainAction(page.getByRole('button', { name: 'Save', exact: true }));
   await page.getByRole('link', { name: 'Skip' }).click();
 
-  // The Book page: Remove a Copy destroys.
+  // The Book page: the reader owns a Copy, said in green words. Remove a Copy destroys.
   await expect(page).toHaveURL(/\/book/);
+  await expectRole(page.getByText('In your Library', { exact: true }), '--owned-text');
   await page.getByRole('button', { name: 'More actions for the Copy with ISBN 9782723478991' }).click();
   await expectRole(page.getByRole('button', { name: 'Remove the Copy with ISBN 9782723478991' }), '--danger');
   await page.keyboard.press('Escape');

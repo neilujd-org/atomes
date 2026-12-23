@@ -114,8 +114,8 @@ const sources: { name: string; by: string; href: string }[] = [
 
   <section class="section shelf" aria-labelledby="shelf-title">
     <div class="glow shelf-glow" aria-hidden="true">
-      <div class="glow-blob glow-b1 shelf-green"></div>
-      <div class="glow-blob glow-b2 shelf-orange"></div>
+      <div class="glow-blob glow-b1 shelf-not-owned"></div>
+      <div class="glow-blob glow-b2 shelf-owned"></div>
     </div>
     <div class="column shelf-inner">
       <div class="shelf-text">
@@ -127,8 +127,8 @@ const sources: { name: string; by: string; href: string }[] = [
             <span class="step-number">2</span>
             <span>
               <strong>{t('landing.step-answer')}</strong>{' '}
-              <span class="owned">{t('landing.step-orange')}</span>{t('landing.step-orange-text')}{' '}
-              <span class="not-owned">{t('landing.step-green')}</span>{t('landing.step-green-text')}
+              <span class="owned">{t('landing.step-owned')}</span>{t('landing.step-owned-text')}{' '}
+              <span class="not-owned">{t('landing.step-not-owned')}</span>{t('landing.step-not-owned-text')}
             </span>
           </li>
           <li><span class="step-number">3</span><span><strong>{t('landing.step-add')}</strong>{t('landing.step-add-text')}</span></li>
@@ -475,7 +475,7 @@ docker run -d -p 4321:4321 -v atomes-data:/data \
     }
   }
 
-  /* The glows (glow.css): cobalt behind the hero and the end; green and orange only where Shelf Check answers ownership. */
+  /* The glows (glow.css): cobalt behind the hero and the end; green and amber only where Shelf Check answers ownership. */
   .hero-glow,
   .final-glow {
     --tone: var(--accent-fill);
@@ -516,14 +516,14 @@ docker run -d -p 4321:4321 -v atomes-data:/data \
     overflow: hidden;
   }
 
-  .shelf-green {
+  .shelf-not-owned {
     left: 30%;
     top: calc(var(--glow-unit) * 10);
     width: calc(var(--glow-unit) * 50);
     height: calc(var(--glow-unit) * 50);
   }
 
-  .shelf-orange {
+  .shelf-owned {
     --blob: var(--owned);
     right: calc(var(--glow-unit) * -10);
     top: calc(var(--glow-unit) * 20);

@@ -78,3 +78,50 @@ test('leaving for another site forgets the page before: back on Atomes, no Atome
 
   expect(sessionStorage.getItem('atomes-page-from')).toBeNull();
 });
+
+describe('a link that states its direction (Next and Previous of a Book page)', () => {
+  // One installed script for these tests; the one above may run too: it adds the same types.
+  Object.assign(window, { onpagereveal: null });
+  runInThisContext(pageTransitionScript);
+
+  // A tap on the link, the old page swaps out, the new one reveals.
+  function step(link: HTMLAnchorElement | null, to: string, from = '/book?work=a') {
+    history.replaceState(null, '', from);
+    if (link) {
+      document.body.append(link);
+      link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      link.click();
+    }
+    const swapping = { types: new Set<string>() };
+    dispatchEvent(Object.assign(new Event('pageswap'), { activation: { entry: { url: new URL(to, location.href).href } }, viewTransition: swapping }));
+    link?.remove();
+    history.replaceState(null, '', to);
+    const revealing = { types: new Set<string>(), finished: Promise.resolve(), skipTransition: () => {} };
+    dispatchEvent(Object.assign(new Event('pagereveal'), { viewTransition: revealing }));
+    return [...revealing.types];
+  }
+  const link = (href: string, direction?: string) => {
+    const a = document.createElement('a');
+    a.href = href;
+    if (direction) a.dataset.pageDirection = direction;
+    return a;
+  };
+
+  test('Next moves the page forward, Previous moves it back', () => {
+    expect(step(link('/book?work=b', 'forward'), '/book?work=b')).toEqual(['forward']);
+    expect(step(link('/book?work=c', 'back'), '/book?work=c')).toEqual(['back']);
+  });
+
+  test('another Book with no stated direction keeps its fade', () => {
+    expect(step(link('/book?work=b'), '/book?work=b')).toEqual([]);
+  });
+
+  test('the direction holds only for the page of the tapped link', () => {
+    // A tapped link whose navigation another one replaced: its direction does not apply.
+    expect(step(link('/book?work=b', 'back'), '/book?work=d')).toEqual([]);
+    // Then a navigation with no tap (Back of the browser) gets the direction of its depth.
+    expect(step(link('/book?work=b', 'back'), '/book?work=b')).toEqual(['back']);
+    expect(step(null, '/library')).toEqual(['back']);
+    expect(step(null, '/book?work=e', '/library')).toEqual(['forward']);
+  });
+});
