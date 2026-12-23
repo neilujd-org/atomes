@@ -36,6 +36,9 @@ const features: { icon: IconName; title: string; text: string }[] = [
   { icon: 'database', title: t('landing.feature-catalog'), text: t('landing.feature-catalog-text') },
   { icon: 'download', title: t('landing.feature-data'), text: t('landing.feature-data-text') },
   { icon: 'languages', title: t('landing.feature-language'), text: t('landing.feature-language-text') },
+  { icon: 'user', title: t('landing.feature-profile'), text: t('landing.feature-profile-text') },
+  { icon: 'gift', title: t('landing.feature-gift'), text: t('landing.feature-gift-text') },
+  { icon: 'star', title: t('landing.feature-rating'), text: t('landing.feature-rating-text') },
 ];
 
 const principles: { icon: IconName; title: string; text: string }[] = [
@@ -154,6 +157,10 @@ const sources: { name: string; by: string; href: string }[] = [
         <figure>
           <LandingShot view="to-buy" device="phone" alt={t('landing.alt-to-buy')} />
           <figcaption>{t('landing.caption-to-buy')}</figcaption>
+        </figure>
+        <figure>
+          <LandingShot view="profile" device="phone" alt={t('landing.alt-profile')} />
+          <figcaption>{t('landing.caption-profile')}</figcaption>
         </figure>
       </div>
       <ul class="features">
@@ -597,7 +604,7 @@ docker run -d -p 4321:4321 -v atomes-data:/data \
     margin-top: var(--landing-section);
   }
 
-  /* Features: three screens, then a card per feature. */
+  /* Features: four screens, then a card per feature. */
   .gallery {
     display: flex;
     gap: var(--space-20);
@@ -621,7 +628,8 @@ docker run -d -p 4321:4321 -v atomes-data:/data \
     text-align: center;
   }
 
-  @media (min-width: 960px) {
+  /* From the full width of the page, the four screens fit side by side. */
+  @media (min-width: 1160px) {
     .gallery {
       justify-content: center;
       overflow: visible;
