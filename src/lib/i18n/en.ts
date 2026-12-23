@@ -957,6 +957,10 @@ What this instance keeps: ${privacy}`,
   'library.clear-all': 'Clear all',
   'library.filters': 'Sort and filter',
   'library.filters-on': (count: number) => `${count} ${count === 1 ? 'filter' : 'filters'} on`,
+  // Desktop: the button that opens the filters; Sort stays in the toolbar (ATO-257).
+  'library.more-filters': 'Filters',
+  'library.search-in-on': (field: string) => `Search in: ${field}`,
+  'library.remove-filter': (name: string) => `Remove filter: ${name}`,
   'library.show': (count: number) => `Show ${count} ${count === 1 ? 'book' : 'books'}`,
   'library.no-match': 'No book matches these filters.',
   // The Books / Series switch
