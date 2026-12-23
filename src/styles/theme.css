@@ -205,6 +205,8 @@
   --glow-blur-ring: 24px;
   --glow-blur-mark: 12px;
   --shadow-cover-large: 0 24px 48px light-dark(rgb(23 24 28 / 0.2), rgb(0 0 0 / 0.55));
+  /* The light on the Book page cover (card effect), in both themes: it lights the cover, not the page. */
+  --card-light: rgb(255 255 255 / 0.6);
 
   /* Motion. None of it runs with reduced motion. */
   --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
@@ -235,6 +237,9 @@
   --motion-shake: 0.3s;
   --motion-pop: 0.2s;
   --motion-state: 0.15s;
+  /* The card effect of the Book page cover: it follows the pointer, then goes back to rest. */
+  --motion-card-follow: 0.1s;
+  --motion-card-rest: 0.9s;
 
   /*
    * The Shelf Check result screen (src/styles/shelf-check-result.css): the

@@ -55,7 +55,7 @@ const checked: Record<string, string[]> = {
   '../pages/to-buy.astro': [],
   '../pages/new.astro': [],
   '../pages/statistics.astro': [],
-  '../pages/book.astro': [],
+  '../pages/book.astro': ['../pages/book.astro', '../lib/cover.ts'],
   '../pages/settings.astro': [],
   '../components/SettingsNav.astro': [],
   '../pages/check.astro': [],
