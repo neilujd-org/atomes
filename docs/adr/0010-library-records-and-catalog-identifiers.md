@@ -281,7 +281,6 @@ Statistics (ADR 0019) show a reader's count of books read in a year against a go
 - **A Library record, never Shared.** Like Labels and Loans, it is never written to the PDS and is never in `publishedCollections`: no new OAuth scope, no new sign-in. It is saved on the device first (works offline), syncs through the server, which validates it against its lexicon for the signed-in Account only, and is in the export and the delete of ADR 0012.
 - **Import (ADR 0022):** the same year in both keeps the newer record, by `updatedAt`, as for every record keyed by its meaning.
 - **A goal in books only.** A goal in pages is out of scope.
-- **An import from another app fills only an empty note** (ADR 0022, "Import from other apps"): it never changes a note with a text and never joins two.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
 
 ## Amendment 2026-12-22: `rating` on the Reading Status (ATO-234)
@@ -320,4 +319,5 @@ The reader writes a plain text about a Work, "My note" on the Book page, that on
 - **A Library record, never Shared**, like the Reading Goal: never written to the PDS and never in `publishedCollections` (a test fails if it is), so no new OAuth scope. No Profile, Gift Check or share picture reads it. Saved on the device first, synced through the server, which checks it against its lexicon for the signed-in Account only; in the export and the delete of ADR 0012. An import of an Atomes export keeps the newer note, by `updatedAt` (ADR 0022).
 - **Limits:** plain text with line breaks, at most 10,000 characters, counted as graphemes (`maxGraphemes` in the lexicon; `maxLength` of 400,000 UTF-8 bytes only stops a huge record). The app and the server count the same way. The app saves the text with no spaces around it; an empty text deletes the record. The app shows it as text, never as HTML. No formatting and no spoiler mark.
 - **Two notes of one Work join.** When a note moves to a Work that has one (the repair of shared Works, amendment 2026-11-21; the move of a typed book, amendment (3)), the text there comes first, then an empty line, then the moving text, with the newer `updatedAt`. A text already at the end is not added again, so a move that stopped before its delete does not add it twice. When the two together are over 10,000 characters, nothing joins: the moving note stays under its old key, in the export, and the repair lists its record key (never its text) in its log.
+- **An import from another app fills only an empty note** (ADR 0022, "Import from other apps"): it never changes a note with a text and never joins two.
 - The owner publishes the new lexicon (`scripts/publish-lexicons.ts`).
