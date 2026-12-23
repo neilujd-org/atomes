@@ -14,6 +14,7 @@ import type { IconName } from '../components/icons';
 import { bootScript } from '../lib/appearance';
 import { gateBootScript } from '../lib/auth/gate-boot';
 import { pageTransitionScript } from '../lib/page-transition';
+import { sidebarBootScript } from '../lib/sidebar';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
 import { landingPage } from '../lib/server/settings';
 
@@ -36,10 +37,11 @@ const { title, current, detail = false, flow = false } = Astro.props;
 const language = requestLanguage(Astro.request);
 const t = translator(language);
 // Before first paint: the forced theme, on every screen but the sign-in screen
-// the screen hidden until the gate answers (src/lib/auth/gate-boot.ts), and the
-// page transitions (src/lib/page-transition.ts). Flow screens need them too:
-// they keep the previous page right for the next transition.
-const boot = (flow ? bootScript : bootScript + gateBootScript) + pageTransitionScript;
+// the screen hidden until the gate answers (src/lib/auth/gate-boot.ts) and the
+// collapsed sidebar (src/lib/sidebar.ts), and the page transitions
+// (src/lib/page-transition.ts). Flow screens need them too: they keep the
+// previous page right for the next transition.
+const boot = (flow ? bootScript : bootScript + gateBootScript + sidebarBootScript) + pageTransitionScript;
 
 // New & upcoming (CORE-68) has no tab: the phone reaches it from the Home section.
 const sidebarItems: { key: Section; href: string; label: string; icon: IconName }[] = [
@@ -106,8 +108,9 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <span>Atomes</span>
               </a>
               <EnvironmentBadge place="sidebar" />
-              <a class="frame-icon" href="/library" aria-label={t('nav.search')}>
+              <a class="frame-icon" href="/library">
                 <Icon name="search" />
+                <span class="visually-hidden">{t('nav.search')}</span>
               </a>
             </div>
 
@@ -140,10 +143,12 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <Icon name="log-out" />
                 <span>{t('settings.sign-out')}</span>
               </button>
-              <p class="privacy">
-                <Icon name="lock" size={14} />
-                <span>{t('nav.private')}</span>
-              </p>
+              <!-- Disabled until the page script attaches its handler (ui-direction: "Before the scripts run"). -->
+              <button class="nav-item" type="button" data-sidebar-toggle disabled>
+                <Icon name="panel-left" />
+                <span class="when-open">{t('nav.collapse')}</span>
+                <span class="when-collapsed">{t('nav.expand')}</span>
+              </button>
             </div>
           </nav>
 
@@ -229,6 +234,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   import { startGuestBadge } from '../lib/guest-badge';
   import { startAdminEntry } from '../lib/admin-entry';
   import { stopGlowsAway } from '../lib/glow';
+  import { applySidebar, saveSidebar } from '../lib/sidebar';
   import { toast } from '../lib/toast';
 
   // Every screen but the sign-in screen and the privacy notice needs a
@@ -247,6 +253,16 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
       if (message) toast(message, { error: true });
     });
   });
+
+  // Collapse the sidebar to its icons, or open it again; kept on the device.
+  const sidebarToggle = document.querySelector<HTMLButtonElement>('[data-sidebar-toggle]');
+  sidebarToggle?.addEventListener('click', () => {
+    // From the page, not from storage: blocked storage keeps the choice for the page only.
+    const state = document.documentElement.dataset.sidebar === 'collapsed' ? 'open' : 'collapsed';
+    saveSidebar(state);
+    applySidebar(document, state);
+  });
+  if (sidebarToggle) sidebarToggle.disabled = false;
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
@@ -633,13 +649,96 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
     gap: 4px;
   }
 
-  .privacy {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 8px;
-    color: var(--secondary);
-    font-size: 12px;
+  /* The toggle names the action it does: one label per state. */
+  :global(:root[data-sidebar='collapsed']) .when-open,
+  :global(:root:not([data-sidebar='collapsed'])) .when-collapsed {
+    display: none;
+  }
+
+  /* Desktop, collapsed (ATO-259): one column of icons. Each label stays in
+     the item, so the item keeps its name, and shows as a tooltip on hover and
+     on keyboard focus. Any item of the sidebar gets this, with no own rule. */
+  @media (min-width: 960px) {
+    :global(:root[data-sidebar='collapsed']) .app {
+      grid-template-columns: calc(var(--row) + 20px) minmax(0, 1fr);
+    }
+
+    :global(:root[data-sidebar='collapsed']) .sidebar {
+      /* The tooltips go over the panel. */
+      position: relative;
+      z-index: 2;
+      overflow: visible;
+    }
+
+    /* The environment pill reads top to bottom, as on a spine. */
+    :global(:root[data-sidebar='collapsed']) .sidebar-top :global(.environment) {
+      margin: 0;
+      writing-mode: vertical-rl;
+    }
+
+    :global(:root[data-sidebar='collapsed']) .sidebar-top :global(.pill) {
+      padding: var(--space-8) 0;
+    }
+
+    :global(:root[data-sidebar='collapsed']) .sidebar-top {
+      flex-direction: column;
+      gap: 4px;
+      padding-left: 0;
+    }
+
+    :global(:root[data-sidebar='collapsed']) .brand {
+      width: var(--row);
+      height: var(--row);
+      justify-content: center;
+    }
+
+    :global(:root[data-sidebar='collapsed']) :is(.brand, .frame-icon, .nav-item, .check-button) {
+      position: relative;
+      justify-content: center;
+      padding: 0;
+    }
+
+    :global(:root[data-sidebar='collapsed']) :is(.brand, .frame-icon, .nav-item, .check-button) > span:not(.nav-badge) {
+      position: absolute;
+      left: calc(100% + var(--space-8));
+      top: 50%;
+      z-index: 6;
+      padding: var(--space-4) var(--space-8);
+      border-radius: var(--radius-control);
+      background: var(--ink);
+      color: var(--surface);
+      font-size: var(--type-small);
+      font-weight: 500;
+      white-space: nowrap;
+      transform: translateY(-50%);
+      /* Over .visually-hidden (Search): the label is drawn. */
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    :global(:root[data-sidebar='collapsed']) :is(.brand, .frame-icon, .nav-item, .check-button):is(:hover, :focus-visible) > span:not(.nav-badge) {
+      opacity: 1;
+    }
+
+    /* The guest badge on the corner of the Settings icon, as on the tab bar. */
+    :global(:root[data-sidebar='collapsed']) .nav-item > .nav-badge {
+      position: absolute;
+      top: calc(-1 * var(--space-4));
+      left: calc(50% + var(--space-4));
+      margin: 0;
+    }
+
+    /* Offline: the box keeps its words and goes over the panel, on the ground. */
+    :global(:root[data-sidebar='collapsed']) .sidebar-bottom > :global(.connection) {
+      right: auto;
+      width: max-content;
+      border-radius: var(--radius-control);
+      background: var(--ground);
+    }
   }
 
   /* Phone: centred above the tab bar. Desktop: bottom right of the panel. */

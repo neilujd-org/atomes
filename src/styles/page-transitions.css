@@ -3,7 +3,8 @@
  * The frame stays still; only the panel changes. Phone: a page deeper in
  * (Library > Series > Book) pushes in from the right, back slides it out, and
  * the tabs fade. Desktop: a small shift and fade inside the panel. The cover of
- * a book flies between the Library and its Book page. No transition with
+ * a book flies between the Library and its Book page. Next and Previous of
+ * a Book page play forward and back. No transition with
  * reduced motion.
  */
 @media (prefers-reduced-motion: no-preference) {

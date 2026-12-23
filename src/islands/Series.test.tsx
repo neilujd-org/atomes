@@ -171,7 +171,7 @@ describe('Series page', () => {
   const tone = () => document.querySelector<HTMLElement>('.series')?.dataset.tone;
   const two = volume(3, 'A', { volumes: [2], volume: 2 });
 
-  test('the glow is green while the reader does not own every Volume the Catalog lists, even with none Missing', async () => {
+  test('the glow is amber while the reader does not own every Volume the Catalog lists, even with none Missing', async () => {
     // Volumes 1 and 2 owned, 3 and 4 not: nothing is Missing (none before the latest owned), yet 3 and 4 are not owned.
     const line = [lineA[0], two, volume(4, 'A', { volumes: [3], volume: 3 }), volume(5, 'A', { volumes: [4], volume: 4 })];
     await seriesPage('following', [...line, ...lineB], blacksad.id, [line, lineB]);
@@ -180,7 +180,7 @@ describe('Series page', () => {
     expect(tone()).toBe('not-owned');
   });
 
-  test('the glow is orange when the reader owns every Volume the Catalog lists', async () => {
+  test('the glow is green when the reader owns every Volume the Catalog lists', async () => {
     const line = [lineA[0], two];
     await seriesPage('following', [...line, ...lineB], blacksad.id, [line, lineB]);
 
