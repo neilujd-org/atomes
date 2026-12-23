@@ -47,7 +47,7 @@ function screenFor(check: ShelfCheck, change: Partial<ResultProps> = {}) {
 }
 
 describe('the Shelf Check result screen', () => {
-  test('not in the Library: green, the Series title and Volume, authors and publisher, chips, I have it, Add and mark as read, Add to To Buy', () => {
+  test('not in the Library: amber, the Series title and Volume, authors and publisher, chips, I have it, Add and mark as read, Add to To Buy', () => {
     const { calls, screen: shown } = screenFor({ kind: 'new', status: 'unread', followed: null });
 
     expect(shown.dataset.tone).toBe('go');
@@ -102,7 +102,7 @@ describe('the Shelf Check result screen', () => {
     expect([...shown.querySelectorAll('.result-chip')].map((chip) => chip.textContent)).toEqual(['ISBN 9782072927515', 'Private']);
   });
 
-  test('missing from a Followed Series and read not owned: green, their pill', () => {
+  test('missing from a Followed Series and read not owned: amber, their pill', () => {
     screenFor({ kind: 'missing', status: 'unread', followed: onePiece });
     expect(screen.getByText('Missing from One Piece')).toBeTruthy();
     cleanup();
@@ -115,7 +115,7 @@ describe('the Shelf Check result screen', () => {
     expect(screen.getByRole('link', { name: 'One Piece, Volume 56' }).getAttribute('href')).toBe('/book?work=inv%3A56');
   });
 
-  test('owned: orange, the title opens the Book page, the date of the first Copy, Scan another book and Add another Copy', () => {
+  test('owned: green, the title opens the Book page, the date of the first Copy, Scan another book and Add another Copy', () => {
     const { calls, screen: shown } = screenFor({ kind: 'owned', status: 'unread', followed: null }, { addedAt: '2026-11-02T10:00:00.000Z' });
 
     expect(shown.dataset.tone).toBe('owned');

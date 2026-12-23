@@ -1,6 +1,6 @@
 // The Shelf Check result screen (CORE-120), a Preact island (ADR 0014) in the
 // `<dialog data-result>` of Check a book (src/pages/check.astro), which also
-// holds its styles. Green when the reader does not own the book, orange when
+// holds its styles. Amber when the reader does not own the book, green when
 // they do, neutral when this device cannot tell. The rule is
 // src/lib/library/shelf-check.ts; online and offline answers render here the
 // same way. Book data comes from outside sources: Preact renders it as text.
@@ -14,8 +14,8 @@ import { Cover } from './Cover';
 
 export type ResultTone = 'go' | 'owned' | 'unknown';
 
-// Orange: the reader owns it, or has its Volume in another edition. Neutral:
-// this device cannot tell. Green: any other answer.
+// Green: the reader owns it, or has its Volume in another edition. Neutral:
+// this device cannot tell. Amber: any other answer (a book they can get).
 export function resultTone(kind: ShelfCheckKind): ResultTone {
   if (kind === 'owned' || kind === 'other-edition') return 'owned';
   return kind === 'unknown' ? 'unknown' : 'go';
@@ -133,12 +133,12 @@ export function ShelfCheckResult(props: ResultProps) {
               {check.kind === 'owned' || check.kind === 'other-edition' ? (
                 <>
                   <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7.5v5.5M12 16.5h.01" />
+                  <path d="M8.5 12.5l2.5 2.5 4.5-5" />
                 </>
               ) : check.kind === 'unknown' ? (
                 <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" />
               ) : (
-                <path d="M20 6L9 17l-5-5" />
+                <path d="M12 5v14M5 12h14" />
               )}
             </svg>
             <span>{pill}</span>
