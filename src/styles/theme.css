@@ -40,18 +40,19 @@
   --camera-ink: #ffffff;
   --camera-control: rgb(255 255 255 / 0.14);
   /*
-   * Ownership (ADR 0018): green says the reader does not own the book, orange
-   * that they do, only where ownership is answered. The bright value fills a
-   * button and colours glows and rings, in both themes, under dark text
-   * (--on-ownership). Text takes the -text value: a darker shade on the light
-   * ground. -deep tints the third glow blob. theme.test.ts keeps text at 4.5:1.
+   * Ownership (ADR 0018): green says the reader has the book, amber that it is
+   * a gap they do not own, only where ownership is answered. The bright value
+   * fills a button and colours glows and rings, in both themes, under dark
+   * text (--on-ownership). Text takes the -text value: a darker shade on the
+   * light ground. -deep tints the third glow blob. theme.test.ts keeps text at
+   * 4.5:1.
    */
-  --not-owned: #3ddc97;
-  --not-owned-deep: #1f8f5f;
-  --not-owned-text-base: light-dark(#1a7850, #3ddc97);
-  --owned: #ff9f43;
-  --owned-deep: #c2561b;
-  --owned-text-base: light-dark(#ad4d18, #ff9f43);
+  --owned: #3ddc97;
+  --owned-deep: #1f8f5f;
+  --owned-text-base: light-dark(#1a7850, #3ddc97);
+  --not-owned: #ffc145;
+  --not-owned-deep: #b7791f;
+  --not-owned-text-base: light-dark(#855600, #ffc145);
   --on-ownership: #0e0f0c;
 
   /*
@@ -187,6 +188,9 @@
   --glow-unit: 10px;
   --glow-pad-blob: 72px;
   --glow-pad-halo: 45px;
+  /* The Top wash of the Book page: its colour share in light and in dark. */
+  --wash-light: 22%;
+  --wash-dark: 18%;
   --glow-alpha-1: 70%;
   --glow-alpha-2: 48%;
   --glow-alpha-3: 24%;
@@ -493,17 +497,24 @@ button.chip {
 }
 
 /*
- * "Not owned" (Q8): one mark, in To Buy and the Library (src/islands/NotOwnedChip.tsx).
- * A chip in green with a check. The tint is painted on --surface, not over
+ * Ownership chips (Q8). "Not owned": amber with a plus, in To Buy, the Library
+ * (src/islands/NotOwnedChip.tsx) and the Book page. "In your Library": green
+ * with a check, on the Book page. The tint is painted on --surface, not over
  * what is under it (a card, a glow), so its text keeps 4.5:1 (theme.test.ts).
  */
+.chip-owned {
+  --chip-tint: color-mix(in srgb, var(--owned) var(--alpha-tone-fill), transparent);
+  background: linear-gradient(var(--chip-tint), var(--chip-tint)), var(--surface);
+  color: var(--owned-text);
+}
+
 .chip-not-owned {
   --chip-tint: color-mix(in srgb, var(--not-owned) var(--alpha-tone-fill), transparent);
   background: linear-gradient(var(--chip-tint), var(--chip-tint)), var(--surface);
   color: var(--not-owned-text);
 }
 
-.chip-not-owned svg {
+:is(.chip-owned, .chip-not-owned) svg {
   flex: none;
   width: var(--icon-size-inline);
   height: var(--icon-size-inline);

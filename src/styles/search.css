@@ -114,8 +114,8 @@
 }
 
 /* The marks from the Library (CORE-185): the Shelf Check answer of a Work or
-   of an exact Edition, in the ownership colours (ui-direction, Q8): orange
-   owned, green read but not owned. On To Buy answers no ownership: ink. */
+   of an exact Edition, in the ownership colours (ui-direction, Q8): green
+   owned, amber read but not owned. On To Buy answers no ownership: ink. */
 .search-mark {
   font-size: var(--type-small);
   font-weight: 600;

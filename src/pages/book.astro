@@ -9,8 +9,6 @@ import Hidden from '../islands/Hidden';
 import AppShell from '../layouts/AppShell.astro';
 import '../styles/correction.css';
 import '../styles/hidden.css';
-// The glow, halo and rings (ADR 0018, Q9): the parts of the Shelf Check result, in this page's tone.
-import '../styles/glow.css';
 import { requestLanguage, translator } from '../lib/i18n/i18n';
 
 const t = translator(requestLanguage(Astro.request));
@@ -27,13 +25,9 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 ---
 
 <AppShell title={t('book.title')} current="library" detail>
-  <div class="book-page glow-arrive" data-page aria-busy="true">
-    <!-- Behind the top of the page, once the book shows: green when the reader owns no Copy, orange when they own one (Q8, Q9). -->
-    <div class="glow book-glow" aria-hidden="true">
-      <span class="glow-blob glow-b1 book-b1"></span>
-      <span class="glow-blob glow-b2 book-b2"></span>
-      <span class="glow-blob glow-b3 book-b3"></span>
-    </div>
+  <div class="book-page" data-page aria-busy="true">
+    <!-- The Top wash behind the title, once the book shows: green when the reader owns a Copy, amber when not (Q8, Q9). -->
+    <div class="book-wash" aria-hidden="true"></div>
 
     <!-- Only when there is no book to show (not signed in, not in the Library); results of a change are toasts. -->
     <p class="message" data-message role="status" hidden></p>
@@ -55,14 +49,9 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     </section>
 
     <!-- One cover for the skeleton and the book: render() moves its stage into the book.
-         The cover that flies from the Library lands on it, and must not hide halfway (src/lib/page-transition.ts).
-         The halo and rings show once the book does. -->
+         The cover that flies from the Library lands on it, and must not hide halfway (src/lib/page-transition.ts). -->
     <div class="book" data-skeleton aria-hidden="true">
       <div class="stage" data-book-stage>
-        <span class="glow-ring glow-r1" aria-hidden="true"></span>
-        <span class="glow-ring glow-r2" aria-hidden="true"></span>
-        <span class="glow-ring glow-r3" aria-hidden="true"></span>
-        <span class="glow-halo" aria-hidden="true"></span>
         <div class="cover book-cover skeleton" data-book-cover></div>
       </div>
       <div class="content">
@@ -80,6 +69,9 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
           <p class="title" data-title aria-hidden="true"></p>
           <p class="line" data-volume-title></p>
           <p class="line strong" data-authors></p>
+          <!-- The ownership answer in words (Q8), never in colour only: the page tone shows one of the two. -->
+          <span class="chip chip-owned own-chip" data-own="owned"><Icon name="check" />{t('book.owned')}</span>
+          <span class="chip chip-not-owned own-chip" data-own="not-owned"><Icon name="plus" />{t('book.not-owned')}</span>
           <!-- "Series: X · Volume N · Change" (Series Correction, src/islands/SeriesCorrection.tsx). -->
           <div class="line series-line" data-series-line>
             <span data-series></span><span data-series-correction></span>
@@ -382,7 +374,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   function loaded() {
     skeleton.hidden = true;
     pageBox.removeAttribute('aria-busy');
-    // No glow until render() shows a book, and none with no book to show.
+    // No wash until render() shows a book, and none with no book to show.
     delete pageBox.dataset.tone;
   }
 
@@ -1113,7 +1105,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   /*
    * The one look (ADR 0018): tokens of theme.css only. The sizes of this page
    * only are set once here. The tone is the ownership answer for this Work
-   * (Q8): green when the reader owns no Copy, orange when they own one.
+   * (Q8): green when the reader owns a Copy, amber when they own none.
    */
   .book-page {
     --book-cover: 120px;
@@ -1137,41 +1129,47 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     --tone-deep: var(--owned-deep);
   }
 
-  /* No glow, halo or rings before the book shows, nor with no book to show. */
-  .book-page:not([data-tone]) :is(.book-glow, .glow-halo, .glow-ring) {
+  /* The Top wash (Q9): one still soft colour behind the title, gone before
+     the first section. Not before the book shows, nor with no book to show.
+     It fades in once; with reduced motion it is there at once. */
+  .book-wash {
+    position: absolute;
+    inset: calc(var(--space-20) * -1) calc(var(--space-20) * -1) auto;
+    z-index: -1;
+    height: calc(var(--glow-unit) * 34);
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 90% 100% at 25% 0,
+      light-dark(color-mix(in oklab, var(--tone) var(--wash-light), transparent), color-mix(in oklab, var(--tone) var(--wash-dark), transparent)),
+      transparent var(--glow-stop-4)
+    );
+    mask-image: linear-gradient(transparent, black var(--space-28));
+  }
+
+  .book-page:not([data-tone]) .book-wash {
     display: none;
   }
 
-  /* The blobs of the Shelf Check result, behind the top of the page, out to
-     the panel edges; they fade out at the top and under the first section. */
-  .book-glow {
-    inset: calc(var(--space-20) * -1) calc(var(--space-20) * -1) auto;
-    height: calc(var(--glow-unit) * 56);
-    z-index: -1;
-    overflow: clip;
-    mask-image: linear-gradient(transparent, black var(--space-28), black 50%, transparent);
+  .own-chip {
+    align-self: flex-start;
+    font-weight: 600;
   }
 
-  /* Where the blobs sit: as on the Shelf Check result. */
-  .book-b1 {
-    left: calc(var(--glow-unit) * -9);
-    top: calc(var(--glow-unit) * -6);
-    width: calc(var(--glow-unit) * 34);
-    height: calc(var(--glow-unit) * 34);
+  .book-page:not([data-tone='owned']) [data-own='owned'],
+  .book-page:not([data-tone='not-owned']) [data-own='not-owned'] {
+    display: none;
   }
 
-  .book-b2 {
-    right: calc(var(--glow-unit) * -11);
-    top: calc(var(--glow-unit) * 12);
-    width: calc(var(--glow-unit) * 30);
-    height: calc(var(--glow-unit) * 30);
+  @media (prefers-reduced-motion: no-preference) {
+    .book-wash {
+      animation: washIn var(--motion-arrive) var(--ease-arrive) both;
+    }
   }
 
-  .book-b3 {
-    left: calc(var(--glow-unit) * 6);
-    top: calc(var(--glow-unit) * 30);
-    width: calc(var(--glow-unit) * 26);
-    height: calc(var(--glow-unit) * 26);
+  @keyframes washIn {
+    from {
+      opacity: 0;
+    }
   }
 
   .skeleton-text {
@@ -1263,8 +1261,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     display: contents;
   }
 
-  /* The big cover (Q9): large corners, the halo and the rings of the Shelf
-     Check result, behind the sections. Every size follows the cover width (--w). */
+  /* The big cover (Q9): large corners, behind the sections. Every size follows the cover width (--w). */
   .stage {
     --w: var(--book-cover);
     position: relative;
@@ -1567,10 +1564,11 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
       margin: var(--space-16) auto 0;
     }
 
-    /* The glow fades out at the sides too: the page is narrower than the panel. */
-    .book-glow {
+    /* The wash fades out at the sides too: the page is narrower than the panel. */
+    .book-wash {
+      height: calc(var(--glow-unit) * 42);
       mask-image:
-        linear-gradient(transparent, black var(--space-28), black 50%, transparent),
+        linear-gradient(transparent, black var(--space-28)),
         linear-gradient(90deg, transparent, black var(--glow-pad-blob), black calc(100% - var(--glow-pad-blob)), transparent);
       mask-composite: intersect;
     }
