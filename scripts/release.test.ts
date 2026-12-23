@@ -35,6 +35,8 @@ Set \`LEGAL_HOST\` in the production app.
 Ran it.
 `;
 
+const TOOL_LINE = '🤖 Generated with [Claude Code](https://claude.com/claude-code)';
+
 const pr = (title: string, body = '', number: number | null = 7): Pr => ({
   title,
   body,
@@ -135,6 +137,17 @@ describe('entry', () => {
     );
   });
 
+  test('the tool line at the end of the body is not a note', () => {
+    expect(entry(pr('fix: a', `## Release notes\nText.\n\n${TOOL_LINE}\n`, 3))?.markdown).toBe('### A ([#3](https://github.com/o/r/pull/3))\n\nText.');
+    expect(entry(pr('fix: a', `## Release notes\nnone\n\n${TOOL_LINE}\n`))).toBeNull();
+    expect(entry(pr('ci: a', `## Release notes\nnone\n\n${TOOL_LINE}`, 3))?.markdown).toBe('### A ([#3](https://github.com/o/r/pull/3))');
+  });
+
+  test('a note that names the tool line in its text stays', () => {
+    const note = `The notes no longer show "${TOOL_LINE}".`;
+    expect(entry(pr('fix: a', `## Release notes\n${note}\n`))?.markdown).toContain(note);
+  });
+
   test('a direct push has no link', () => {
     expect(entry(pr('fix: crash', '', null))?.markdown).toBe('### Crash');
   });
@@ -154,6 +167,12 @@ describe('beforeDeploy', () => {
     expect(beforeDeploy(pr('feat: a', '## Release notes\nText.'))).toBeNull();
     expect(beforeDeploy(pr('feat: a', '## Release notes\n### Before you deploy\n<!-- hint -->\n'))).toBeNull();
     expect(beforeDeploy(pr('feat: a', '## Release notes\n### Before you deploy\nnone\n'))).toBeNull();
+  });
+
+  test('the tool line at the end of the body is not a step', () => {
+    const body = (steps: string) => `## Release notes\nText.\n\n### Before you deploy\n${steps}\n\n${TOOL_LINE}\n`;
+    expect(beforeDeploy(pr('feat: a', body('Set Y.'), 4))).toBe('### A ([#4](https://github.com/o/r/pull/4))\n\nSet Y.');
+    expect(beforeDeploy(pr('feat: a', body('none')))).toBeNull();
   });
 });
 
