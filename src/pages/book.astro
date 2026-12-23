@@ -311,6 +311,7 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   import type { Edition } from '../lib/catalog/catalog';
   import { lookupEditions } from '../lib/catalog/client';
   import { onDevice, refreshCorrected } from '../lib/catalog/device';
+  import { cardTilt } from '../lib/card-tilt';
   import { showCover } from '../lib/cover';
   import { isEditionWork, isWorkId } from '../lib/library/ids';
   import { reportNetwork, reportWaiting } from '../lib/connection';
@@ -353,6 +354,34 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const copyTemplate = document.querySelector<HTMLTemplateElement>('[data-copy-template]')!;
   const catalogNotice = article.querySelector<HTMLElement>('[data-catalog-knows]')!;
   const useCatalog = catalogNotice.querySelector<HTMLButtonElement>('[data-use-catalog]')!;
+
+  // The card effect (ATO-266): while a mouse or a finger is on the cover, it
+  // tilts towards it and a light follows it (the CSS draws it, and draws
+  // nothing with reduced motion). The stage is never tilted, so its box is the
+  // true place of the cover. A vertical drag scrolls the page (touch-action):
+  // the browser then cancels the pointer, and the cover goes back to rest.
+  const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const tilt = (event: PointerEvent) => {
+    if (stillMotion.matches) return;
+    const { x, y, lightX, lightY } = cardTilt(event.clientX, event.clientY, stage.getBoundingClientRect());
+    stage.style.setProperty('--card-x', String(x));
+    stage.style.setProperty('--card-y', String(y));
+    stage.style.setProperty('--light-x', `${lightX}%`);
+    stage.style.setProperty('--light-y', `${lightY}%`);
+    stage.dataset.card = '';
+  };
+  const rest = () => {
+    delete stage.dataset.card;
+  };
+  stage.addEventListener('pointerdown', tilt);
+  stage.addEventListener('pointermove', tilt);
+  stage.addEventListener('pointerleave', rest);
+  stage.addEventListener('pointercancel', rest);
+  // The cover flies home from its place at rest, not from a tilt (src/lib/page-transition.ts).
+  addEventListener('pageswap', () => {
+    rest();
+    for (const motion of stage.getAnimations({ subtree: true })) if (motion instanceof CSSTransition) motion.finish();
+  });
 
   const work = new URLSearchParams(location.search).get('work') ?? '';
   // An Edition of the Work, for a Work not in the Library (a New Volume, bookHref).
@@ -1261,11 +1290,11 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     display: contents;
   }
 
-  /* The big cover (Q9): large corners, behind the sections. Every size follows the cover width (--w). */
+  /* The big cover (Q9): large corners. Every size follows the cover width (--w).
+     Not behind the page (no negative z-index): the cover must get the pointer (card effect). */
   .stage {
     --w: var(--book-cover);
     position: relative;
-    z-index: -1;
     flex: none;
     align-self: start;
     width: var(--w);
@@ -1282,6 +1311,56 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     box-shadow:
       0 0 0 var(--hairline) var(--line-control),
       var(--shadow-cover-large);
+  }
+
+  /*
+   * The card effect (ATO-266): the script sets data-card and the place of the
+   * pointer (--card-x, --card-y from -1 to 1; --light-x, --light-y) while a
+   * pointer is on the stage. The cover follows it fast and goes back slowly.
+   * Only a cover that shows tilts: not the skeleton, not an image that loads.
+   * The light covers the image only (its box follows --cover-ratio, as in
+   * theme.css), or the whole default cover.
+   */
+  .stage {
+    --card-tilt: 14deg;
+    --card-depth: 700px;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cover {
+      isolation: isolate;
+      transition: transform var(--motion-card-rest) var(--ease-arrive);
+    }
+
+    .cover::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-cover-large);
+      background: radial-gradient(ellipse 60% 45% at var(--light-x) var(--light-y), var(--card-light), transparent);
+      mix-blend-mode: screen;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-card-rest) var(--ease-arrive);
+    }
+
+    .cover[data-cover='loaded']::after {
+      inset: auto 0 0;
+      width: min(100%, var(--w) * 1.5 * var(--cover-ratio, 2 / 3));
+      height: min(100%, var(--w) / (var(--cover-ratio, 2 / 3)));
+      margin-inline: auto;
+    }
+
+    .stage[data-card] .cover:is([data-cover='loaded'], [data-cover='default']) {
+      transform: perspective(var(--card-depth)) rotateX(calc(var(--card-x) * var(--card-tilt))) rotateY(calc(var(--card-y) * var(--card-tilt)));
+      transition-duration: var(--motion-card-follow);
+    }
+
+    .stage[data-card] .cover:is([data-cover='loaded'], [data-cover='default'])::after {
+      opacity: 1;
+      transition-duration: var(--motion-card-follow);
+    }
   }
 
   .head-text {
