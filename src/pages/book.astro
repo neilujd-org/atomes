@@ -84,13 +84,14 @@ const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
           <div class="line series-line" data-series-line>
             <span data-series></span><span data-series-correction></span>
           </div>
-          <!-- The Volumes before and after this one in the Library (seriesNeighbours, src/lib/library/series.ts). -->
+          <!-- The Volumes before and after this one in the Library (seriesNeighbours, src/lib/library/series.ts).
+               Each step moves the page in its direction (src/lib/page-transition.ts). -->
           <nav class="volume-nav" aria-label={t('book.volume-nav')} data-volume-nav hidden>
-            <a class="volume-step" href="/library" data-volume-step="previous" hidden>
+            <a class="volume-step" href="/library" data-volume-step="previous" data-page-direction="back" hidden>
               <Icon name="chevron-left" />
               <span data-volume-step-label></span>
             </a>
-            <a class="volume-step volume-step-next" href="/library" data-volume-step="next" hidden>
+            <a class="volume-step volume-step-next" href="/library" data-volume-step="next" data-page-direction="forward" hidden>
               <span data-volume-step-label></span>
               <Icon name="chevron-right" />
             </a>
