@@ -11,7 +11,7 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 
 test('A reader opens What’s new from Settings, reads each category, and comes back', async ({ page, signIn }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/about');
   await page.getByRole('region', { name: 'About' }).getByRole('link', { name: 'What’s new' }).click();
   await expect(page).toHaveURL(/\/changelog$/);
   await expect(page.getByRole('heading', { name: 'What’s new', level: 1 })).toBeVisible();
@@ -27,7 +27,7 @@ test('A reader opens What’s new from Settings, reads each category, and comes 
   await expect(page.getByRole('region', { name: `Version ${version}` }).getByText('On this instance')).toBeVisible();
 
   await page.getByRole('link', { name: 'Close' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/about$/);
 });
 
 test('A visitor opens What’s new from the Landing page footer, in French, with no session', async ({ page, baseURL }) => {

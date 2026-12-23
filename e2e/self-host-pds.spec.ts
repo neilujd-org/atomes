@@ -5,7 +5,7 @@ import { expect, test } from './test';
 
 test('A reader opens the PDS guide from Settings, jumps to a section, and the close icon takes them back to Settings', async ({ page, signIn }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/about');
   await page.getByRole('region', { name: 'About' }).getByRole('link', { name: 'Host your own PDS' }).click();
   await expect(page).toHaveURL(/\/self-host-pds$/);
   await expect(page.getByRole('heading', { name: 'Host your own PDS', level: 1 })).toBeVisible();
@@ -17,7 +17,7 @@ test('A reader opens the PDS guide from Settings, jumps to a section, and the cl
   await expect(page.getByRole('heading', { name: 'Use your account in Atomes', level: 2 })).toBeInViewport();
 
   await page.getByRole('link', { name: 'Close' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/about$/);
 });
 
 test('A visitor reads the PDS guide in French, with no session', async ({ page, baseURL }) => {

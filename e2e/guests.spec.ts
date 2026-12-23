@@ -9,7 +9,7 @@ test('A accepts the request of B to see a Private Profile', async ({ page, signI
   const name = `Grace ${browserName}`;
 
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
   await profile.getByRole('switch', { name: 'Statistics' }).check();
@@ -18,7 +18,7 @@ test('A accepts the request of B to see a Private Profile', async ({ page, signI
   await expect(profile.getByLabel('Audience')).toHaveValue('private');
 
   await signIn('other');
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const finder = page.getByRole('region', { name: 'Profile' });
   await finder.getByLabel('Find a reader by name').fill(name);
   await finder.getByRole('button', { name: 'Find', exact: true }).click();
@@ -33,7 +33,7 @@ test('A accepts the request of B to see a Private Profile', async ({ page, signI
   const profileUrl = page.url();
 
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   await expect(page.locator('[data-guest-badge]:visible')).toHaveText('1');
   const guests = page.getByRole('region', { name: 'Guests' });
   await expect(guests.getByRole('list', { name: 'Requests to see your Profile' }).getByRole('listitem')).toHaveCount(1);

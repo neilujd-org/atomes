@@ -194,7 +194,7 @@ function followUp(account: AccountId, onSignedIn: AuthDeps['onSignedIn']) {
 export type LinkOutcome = LinkResult | 'other-session' | Exclude<SignInResult, 'no-invite'>;
 
 const linkPrefix = 'link:';
-const linkDone = (outcome: LinkOutcome) => goTo(`/settings?${new URLSearchParams({ link: outcome })}`);
+const linkDone = (outcome: LinkOutcome) => goTo(`/settings/account?${new URLSearchParams({ link: outcome })}`);
 const linkFailure = (error: unknown): LinkOutcome => {
   const result = resultOf(error);
   return result === 'no-invite' ? 'failed' : result;

@@ -18,10 +18,10 @@ export interface Trip {
   rect: { left: number; top: number; width: number; height: number };
 }
 
-// Tabs are at the top; a Series is under them, a Book under a Series.
+// Tabs are at the top; a Series and a section of Settings are under them, a Book under a Series.
 export function pageDepth(page: string): number {
   const path = page.split(/[?#]/)[0];
-  return path === '/book' ? 2 : path === '/series' ? 1 : 0;
+  return path === '/book' ? 2 : path === '/series' || path.startsWith('/settings/') ? 1 : 0;
 }
 
 export type Direction = 'forward' | 'back';

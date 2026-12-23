@@ -16,7 +16,7 @@ test('A shares a Profile with Owned books and Statistics, and B finds it by name
   const copies = async () => ((await (await page.request.get('/api/account/export')).json()) as { records: Record<string, unknown[]> }).records['app.atomes.copy'];
   await expect.poll(async () => (await copies()).length).toBe(1);
 
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
   await profile.getByLabel('Audience').selectOption('Shared');
@@ -28,7 +28,7 @@ test('A shares a Profile with Owned books and Statistics, and B finds it by name
 
   // B finds A by name: B has no books and no Profile.
   await signIn('other');
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const finder = page.getByRole('region', { name: 'Profile' });
   await finder.getByLabel('Find a reader by name').fill(name);
   await finder.getByRole('button', { name: 'Find', exact: true }).click();
@@ -53,7 +53,7 @@ test('A shares a Profile with Owned books and Statistics, and B finds it by name
 
   // Statistics count the whole Library: with Owned books off, the number stays.
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   await profile.getByRole('switch', { name: 'Owned books' }).uncheck();
   await profile.getByRole('button', { name: 'Save the Profile' }).click();
   await expect(profile.getByText('Profile saved.')).toBeVisible();

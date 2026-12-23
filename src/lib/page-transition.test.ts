@@ -14,6 +14,9 @@ describe('transitionDirection', () => {
     ['/series?isbn=9782723478991', '/', 'back'],
     ['/library', '/to-buy', null],
     ['/', '/settings', null],
+    ['/settings', '/settings/display', 'forward'],
+    ['/settings/display', '/settings', 'back'],
+    ['/settings/display', '/settings/profile', null],
     ['/book?work=a', '/book?work=b', null],
   ] as const)('%s to %s: %s', (from, to, direction) => {
     expect(transitionDirection(from, to)).toBe(direction);

@@ -283,6 +283,15 @@ What this instance keeps: ${privacy}`,
   'settings.alerts-home-screen': 'Add to Home Screen',
   'settings.alerts-home-screen-hint':
     'On iPhone and iPad, alerts work only in the app on the Home Screen: tap Share, then Add to Home Screen, and open Atomes from there.',
+  // The rows of the Settings list (src/components/SettingsNav.astro): what each section holds.
+  'settings.account-entry': 'How you sign in, and Sign out.',
+  'settings.alerts-entry': 'A notification on this device when a New Volume comes out.',
+  'settings.display-entry': 'Appearance, contrast and languages.',
+  'settings.invite-entry': 'An Invite for one person to make an account.',
+  'settings.data-entry': 'Export, import or delete your Library and your account.',
+  'settings.profile-entry': 'What other readers see of your Library, and your Guests.',
+  'settings.experimental-entry': 'Features to try before they are ready.',
+  'settings.about-entry': 'What’s new, the guides, and the version of Atomes.',
   // The Experimental group of Settings (ADR 0023, src/islands/Experimental.tsx).
   'settings.experimental': 'Experimental',
   'settings.experimental-unconfirmed': 'Show Unconfirmed Release Reports',

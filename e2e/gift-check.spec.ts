@@ -22,7 +22,7 @@ test('a signed-out visitor checks a Public Profile: owned answers has it, a Hidd
   const hidden = await page.request.put('/api/hidden', { headers: { origin: new URL(page.url()).origin }, data: { kind: 'work', id: horde.works[0], hidden: true } });
   expect(await hidden.text()).toContain('works');
 
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   const profile = page.getByRole('region', { name: 'Profile' });
   await profile.getByLabel('Display name').fill(name);
   await profile.getByLabel('Audience').selectOption('Public');
@@ -49,6 +49,6 @@ test('a signed-out visitor checks a Public Profile: owned answers has it, a Hidd
 
   // A sees how many, and nothing else.
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/profile');
   await expect(page.getByRole('region', { name: 'Profile' }).locator('[data-gift-check-count]')).toHaveText('3 checks in the last 30 days');
 });

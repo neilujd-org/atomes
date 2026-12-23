@@ -19,14 +19,14 @@ test('An Admin makes Invites, adds an Account, shows its identity, deletes it an
   expect((await page.goto('/admin'))!.status()).toBe(404);
   expect((await page.request.get('/api/admin/accounts')).status()).toBe(404);
   expect((await page.request.post('/api/admin/invites', { data: { count: 1 }, headers: { origin } })).status()).toBe(404);
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await expect(page.getByRole('button', { name: 'Sign out' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Admin panel' })).toHaveCount(0);
 
   // The operator grants the role with the script; the open session is an Admin at its next request.
   await adminRole(page.request, 'grant', did);
   await page.goto('/settings');
-  await page.getByRole('link', { name: 'Admin panel' }).click();
+  await page.locator('[data-admin-link]').getByRole('link', { name: 'Admin panel' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Admin panel' })).toBeVisible();
 

@@ -95,7 +95,7 @@ test('Cobalt fills the main action of each screen, amber and green the Shelf Che
 
   // Settings has no main action at rest: Export is a secondary button. The
   // confirm of Delete my account: Cancel secondary, Delete in the muted red.
-  await page.goto('/settings');
+  await page.goto('/settings/data');
   await expectSecondary(page.getByRole('link', { name: 'Export my Library' }));
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete your account?' });
