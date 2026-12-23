@@ -15,12 +15,11 @@ const t = translator(requestLanguage(Astro.request));
 ---
 
 <AppShell title={t('stats.title')} current="statistics">
-  <!-- The main action of the screen (filled cobalt): it opens the share
-       dialog (src/islands/SharePicture.tsx), which enables it once the island
-       has drawn (ui-direction: Before the scripts run). -->
-  <button slot="actions" class="button button-main" type="button" disabled data-statistics-share>
+  <!-- A round icon button, as the "+" of To Buy: it opens the share dialog
+       (src/islands/SharePicture.tsx), which enables it once the island has
+       drawn (ui-direction: Before the scripts run). -->
+  <button slot="actions" class="icon-button" type="button" aria-label={t('stats.share')} title={t('stats.share')} disabled data-statistics-share>
     <Icon name="share" />
-    {t('stats.share')}
   </button>
   <div class="stats-page">
     <div class="glow stats-glow" aria-hidden="true">
@@ -83,6 +82,30 @@ const t = translator(requestLanguage(Astro.request));
     display: flex;
     flex-direction: column;
     gap: var(--space-24);
+  }
+
+  /* Most read: the icons of the dimensions, then the name of the current one. */
+  .stats-most-read-by {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8) var(--space-12);
+  }
+
+  .stats-dimension {
+    justify-content: center;
+    min-width: var(--target-min);
+  }
+
+  .stats-dimension svg {
+    width: var(--icon-size-inline);
+    height: var(--icon-size-inline);
+    stroke-width: var(--icon-stroke);
+  }
+
+  .stats-dimension-name {
+    font-size: var(--type-small);
+    font-weight: 500;
   }
 
   .stats-message {
