@@ -26,7 +26,7 @@ export const en = {
   'nav.collapse': 'Collapse the sidebar',
   'nav.expand': 'Open the sidebar',
   'menu.title': 'Go to',
-  'menu.words': 'A screen, a book, a Series',
+  'menu.words': 'A screen or a setting',
   'menu.search': (words: string) => `Search for “${words}”`,
   'menu.found': (count: number) => (count === 1 ? '1 result' : `${number(count)} results`),
   'common.close': 'Close',

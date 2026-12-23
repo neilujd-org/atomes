@@ -3,7 +3,7 @@ import { adminRole } from './admins';
 import { readerDid } from './readers';
 import { expect, test } from './test';
 
-// The command menu (ATO-267): ⌘K or Ctrl+K, or the search icon of the sidebar (ui-direction "Command menu").
+// The command menu (ATO-267): ⌘K or Ctrl+K (ui-direction "Command menu").
 test.use({ viewport: { width: 1440, height: 900 } });
 
 // The page script of the frame has run: it enables the sidebar toggle in the
@@ -17,7 +17,7 @@ test('the command menu opens a screen, offers Search and closes', async ({ page,
   await page.goto('/to-buy');
   await frameReady(page);
   const menu = page.getByRole('dialog', { name: 'Go to' });
-  const words = menu.getByRole('combobox', { name: 'A screen, a book, a Series' });
+  const words = menu.getByRole('combobox', { name: 'A screen or a setting' });
   const options = menu.getByRole('option');
   // Its code waits for the first use.
   expect(asked.filter((url) => url.includes('CommandMenu'))).toEqual([]);
@@ -38,27 +38,25 @@ test('the command menu opens a screen, offers Search and closes', async ({ page,
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/library$/);
 
-  // The search icon opens it too, also over a page with a field; Escape closes
-  // it and the focus goes back to the icon.
+  // ⌘K from inside a field; Escape closes it and the focus goes back to the field.
   await page.goto('/check?mode=search');
   await frameReady(page);
-  const searchIcon = page.getByRole('link', { name: 'Search the Library' });
-  await searchIcon.focus();
-  await page.keyboard.press('Enter');
+  const field = page.locator('#search-words');
+  await field.focus();
+  await page.keyboard.press('ControlOrMeta+k');
   await expect(words).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
-  await expect(searchIcon).toBeFocused();
+  await expect(field).toBeFocused();
   await expect(page).toHaveURL(/\/check\?mode=search$/);
 
-  // ⌘K from inside a field. The Search row keeps the words.
-  await page.locator('#search-words').focus();
+  // The Search row keeps the words.
   await page.keyboard.press('ControlOrMeta+k');
   await words.fill('Dune & co');
   await expect(options).toHaveText(['Search for “Dune & co”']);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/check\?mode=search&q=Dune(\+|%20)%26(\+|%20)co$/);
-  await expect(page.locator('#search-words')).toHaveValue('Dune & co');
+  await expect(field).toHaveValue('Dune & co');
 
   // An Admin finds the admin panel.
   await adminRole(page.request, 'grant', readerDid(testInfo.project.name, testInfo.file));

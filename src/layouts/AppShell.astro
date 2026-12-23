@@ -110,8 +110,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <span>Atomes</span>
               </a>
               <EnvironmentBadge place="sidebar" />
-              <!-- Opens the command menu once the page script runs; before, the Library search. -->
-              <a class="frame-icon" href="/library" data-command-menu>
+              <a class="frame-icon" href="/library">
                 <Icon name="search" />
                 <span class="visually-hidden">{t('nav.search')}</span>
               </a>
@@ -267,23 +266,14 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   });
   if (sidebarToggle) sidebarToggle.disabled = false;
 
-  // The command menu (ATO-267): ⌘K or Ctrl+K, or the search icon, on the screens
-  // with the frame. Its code loads at the first use; never over another dialog.
-  const menuLink = document.querySelector<HTMLAnchorElement>('[data-command-menu]');
-  const openMenu = (event: KeyboardEvent | MouseEvent) => {
+  // The command menu (ATO-267): ⌘K or Ctrl+K, on the screens with the frame (the
+  // only ones with the sidebar toggle). Its code loads at the first use; never over another dialog.
+  addEventListener('keydown', (event) => {
+    if (!sidebarToggle || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
     if (document.querySelector('dialog[open]')) return;
     event.preventDefault();
     void import('../islands/CommandMenu').then(({ openCommandMenu }) => openCommandMenu());
-  };
-  if (menuLink) {
-    addEventListener('keydown', (event) => {
-      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) openMenu(event);
-    });
-    // A click with a modifier keeps the link: a new tab of the Library.
-    menuLink.addEventListener('click', (event) => {
-      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) openMenu(event);
-    });
-  }
+  });
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();

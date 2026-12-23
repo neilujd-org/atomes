@@ -26,7 +26,7 @@ export const fr: typeof en = {
   'nav.collapse': 'Réduire la barre latérale',
   'nav.expand': 'Ouvrir la barre latérale',
   'menu.title': 'Aller à',
-  'menu.words': 'Un écran, un livre, une série',
+  'menu.words': 'Un écran ou un réglage',
   'menu.search': (words) => `Rechercher « ${words} »`,
   'menu.found': (count) => (count === 1 ? '1 résultat' : `${number(count)} résultats`),
   'common.close': 'Fermer',

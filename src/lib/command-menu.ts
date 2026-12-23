@@ -1,6 +1,6 @@
 // The command menu (⌘K, ATO-267): the screens of the frame, and the Series and
 // books it is given, filtered by the typed words. Pure; the island
-// src/islands/CommandMenu.tsx draws it.
+// src/islands/CommandMenu.tsx draws it, and gives no Series or book yet (part 2).
 import { fold } from './library/browse';
 import { t } from './i18n/i18n';
 import { sectionTitle, type SettingsSection } from './settings-sections';
