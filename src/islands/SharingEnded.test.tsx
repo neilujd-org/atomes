@@ -26,7 +26,7 @@ test('a reader the migration flagged is told their Library is no longer public, 
   const notice = await screen.findByRole('region', { name: 'Sharing by category has ended' });
   expect(notice.textContent).toContain('Your Library is no longer public');
   expect(notice.textContent).toContain('Copies others hold may stay');
-  expect(screen.getByRole('link', { name: 'Open Profile settings' }).getAttribute('href')).toBe('/settings#profile-title');
+  expect(screen.getByRole('link', { name: 'Open Profile settings' }).getAttribute('href')).toBe('/settings/profile');
 });
 
 test('Dismiss stores it on the server and hides the notice', async () => {

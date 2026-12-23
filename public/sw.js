@@ -15,6 +15,7 @@ const SHELL = [
   '/library',
   '/new',
   '/settings',
+  ...['account', 'alerts', 'display', 'invite', 'data', 'profile', 'experimental', 'about'].map((section) => `/settings/${section}`),
   '/statistics',
   '/sign-in',
   '/manifest.webmanifest',

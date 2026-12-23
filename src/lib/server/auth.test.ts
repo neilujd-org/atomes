@@ -430,7 +430,7 @@ describe('link an AT Protocol Account from Settings', () => {
 
     expect(done.status).toBe(303);
     expect(settingsResult(done)).toBe('linked');
-    expect(new URL(done.headers.get('location')!, app).pathname).toBe('/settings');
+    expect(new URL(done.headers.get('location')!, app).pathname).toBe('/settings/account');
     // The same browser session, now with the handle; no new session.
     expect(cookieOf(done)).toBeUndefined();
     expect(accounts.identitiesOf(account)).toEqual({ did: reader, email: address });

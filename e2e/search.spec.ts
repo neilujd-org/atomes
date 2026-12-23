@@ -139,7 +139,7 @@ test('Quick Add → Search by title or author → a Volume Work → Edition → 
 
 test('Settings → French preferred → "And Then There Were None" → a French section, then an English section', async ({ page, signIn }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/display');
   const preferred = page.getByRole('radiogroup', { name: 'Preferred Language' });
   // With no choice, it follows the app language.
   await expect(preferred.getByRole('radio', { name: 'English' })).toBeChecked();

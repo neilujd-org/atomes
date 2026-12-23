@@ -5,7 +5,7 @@ import { expect, test } from './test';
 // run, so no push is sent, and the page asks no host but the dev server (test.ts).
 test('with push keys, Settings shows New Volume alerts: the switch, or on an iPhone browser tab the Add to Home Screen card', async ({ page, signIn, browserName }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/alerts');
   const alerts = page.getByRole('region', { name: 'New Volume alerts' });
   const toggle = alerts.getByRole('switch', { name: 'New Volume alerts on this device' });
 
@@ -27,12 +27,12 @@ test('with no push keys, Settings shows no New Volume alerts', async ({ page, si
   await page.route('**/api/push', (route) => route.fulfill({ json: { publicKey: null } }));
   await signIn();
   const asked = page.waitForResponse('**/api/push');
-  await page.goto('/settings');
+  await page.goto('/settings/alerts');
   await asked;
   // The page has handled the answer: the script that asks also enables Delete my account.
-  await expect(page.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Delete my account', includeHidden: true }).first()).toBeEnabled();
 
-  await expect(page.getByRole('heading', { name: 'New Volume alerts' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'New Volume alerts' })).toBeHidden();
   await expect(page.getByRole('switch', { name: 'New Volume alerts on this device' })).toHaveCount(0);
   await expect(page.getByText('Add to Home Screen', { exact: true })).toBeHidden();
 });

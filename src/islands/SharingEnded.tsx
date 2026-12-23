@@ -53,7 +53,7 @@ export function SharingEnded({ client }: { client: SharingEndedClient }) {
       </h2>
       <p class="sharing-ended-text">{t('notice.sharing-ended-text')}</p>
       <div class="sharing-ended-actions">
-        <a class="button" href="/settings#profile-title">
+        <a class="button" href="/settings/profile">
           {t('notice.sharing-ended-profile')}
         </a>
         <button class="button button-quiet" type="button" onClick={dismiss}>

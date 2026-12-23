@@ -1,5 +1,6 @@
 ---
 import Icon from '../components/Icon.astro';
+import SettingsNav from '../components/SettingsNav.astro';
 import type { IconName } from '../components/icons';
 import BookImport from '../islands/BookImport';
 import Experimental from '../islands/Experimental';
@@ -10,12 +11,17 @@ import { version } from '../../package.json';
 import { languageCookie, parseLanguage, requestLanguage, translator } from '../lib/i18n/i18n';
 import { nativeLanguageName, preferredLanguages } from '../lib/catalog/languages';
 import { landingPage } from '../lib/server/settings';
+import { isSettingsSection, sectionTitle } from '../lib/settings-sections';
 import '../styles/hidden.css';
 
 const appLanguage = requestLanguage(Astro.request);
 const t = translator(appLanguage);
 // The Landing page (M12) exists only when the instance has it.
 const landing = landingPage(process.env);
+// The open section (ATO-264): settings/[section].astro serves its address; none on the list.
+const path = /^\/settings\/([a-z]+)\/?$/.exec(Astro.originPathname)?.[1];
+const section = isSettingsSection(path) ? path : undefined;
+const open = (id: string) => (id === section ? '' : undefined);
 
 // The choices of the Display group, each a radio group of chips. The page
 // script checks the kept Appearance and contrast; the server knows the language.
@@ -67,9 +73,11 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
 ];
 ---
 
-<AppShell title={t('settings.title')} current="settings">
+<AppShell title={section ? t(sectionTitle[section]) : t('settings.title')} current="settings" back={section && '/settings'}>
+  <div class="settings-frame" data-list={section ? undefined : ''}>
+  <SettingsNav open={section} />
   <div class="settings">
-    <section class="group" aria-labelledby="account-title" data-auth>
+    <section class="group" aria-labelledby="account-title" data-open={open('account')} data-auth>
       <h2 class="small-heading" id="account-title">{t('settings.account')}</h2>
       <div class="card group-card">
         <div class="row">
@@ -158,22 +166,10 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     </section>
 
     <!-- Statistics (ADR 0019): on the phone, the tab bar has no row for it; You does. -->
-    <section class="group" aria-labelledby="reading-title">
-      <h2 class="small-heading" id="reading-title">{t('settings.reading')}</h2>
-      <div class="card group-card">
-        <div class="row">
-          <div>
-            <p class="row-label">{t('nav.statistics')}</p>
-            <p class="row-hint">{t('settings.statistics-hint')}</p>
-          </div>
-          <a class="button" href="/statistics">{t('nav.statistics')}</a>
-        </div>
-      </div>
-    </section>
 
     <!-- New Volume alerts on this device (ADR 0023): src/lib/push/device.ts. Hidden until the script
          knows the instance sends pushes (PUSH_* keys); the switch stays disabled until its script is attached. -->
-    <section class="group" aria-labelledby="alerts-title" data-alerts hidden>
+    <section class="group" aria-labelledby="alerts-title" data-open={open('alerts')} data-alerts hidden>
       <h2 class="small-heading" id="alerts-title">{t('settings.alerts')}</h2>
       <div class="card group-card">
         <div class="row" data-alerts-switch hidden>
@@ -194,24 +190,9 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
       </div>
     </section>
 
-    <!-- The admin panel (ADR 0020): for an Admin only (the `admin` flag of the session). The panel checks the role itself. -->
-    <section class="group" aria-labelledby="admin-title" data-admin-link hidden>
-      <h2 class="small-heading" id="admin-title">{t('settings.admin')}</h2>
-      <div class="card group-card">
-        <div class="row">
-          <div>
-            <p class="row-label">{t('admin.title')}</p>
-            <p class="row-hint">{t('settings.admin-hint')}</p>
-            <!-- The counts of Unconfirmed Release Reports (ADR 0023) and of pending Access Requests (ADR 0025), from the admin API. -->
-            <p class="row-hint" data-admin-count hidden></p>
-          </div>
-          <a class="button" href="/admin">{t('admin.title')}</a>
-        </div>
-      </div>
-    </section>
 
     <!-- Appearance, contrast and language, kept on this device (src/lib/appearance.ts, src/lib/i18n). -->
-    <section class="group" aria-labelledby="display-title">
+    <section class="group" aria-labelledby="display-title" data-open={open('display')}>
       <h2 class="small-heading" id="display-title">{t('settings.display')}</h2>
       <div class="card group-card">
         {
@@ -242,7 +223,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
 
     <!-- Invite a friend (CORE-134): src/lib/auth/invite.ts, src/lib/server/reader-invite.ts.
          The button shows once the script knows that the reader may make an Invite. -->
-    <section class="group" aria-labelledby="invite-title" data-invite>
+    <section class="group" aria-labelledby="invite-title" data-open={open('invite')} data-invite>
       <h2 class="small-heading" id="invite-title">{t('settings.invite')}</h2>
       <div class="card group-card">
         <div class="row">
@@ -260,7 +241,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
     </section>
 
     <!-- Export and delete (CORE-55): src/lib/server/account-data.ts. -->
-    <section class="group" aria-labelledby="data-title" data-account-data>
+    <section class="group" aria-labelledby="data-title" data-open={open('data')} data-account-data>
       <h2 class="small-heading" id="data-title">{t('settings.your-data')}</h2>
       <div class="card group-card">
         <div class="row">
@@ -313,7 +294,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
       </dialog>
     </section>
     <!-- Profile (ADR 0022): display name, Audience, parts, link, and the search of other readers (src/islands/Profile.tsx). -->
-    <section class="group" aria-labelledby="profile-title">
+    <section class="group" aria-labelledby="profile-title" data-open={open('profile')}>
       <h2 class="small-heading" id="profile-title">{t('profile.title')}</h2>
       <div class="card group-card">
         <Profile client:only="preact" />
@@ -322,14 +303,14 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
       </div>
     </section>
     <!-- Experimental (ADR 0023): a switch of the Account, kept on the server (src/islands/Experimental.tsx). -->
-    <section class="group" aria-labelledby="experimental-title">
+    <section class="group" aria-labelledby="experimental-title" data-open={open('experimental')}>
       <h2 class="small-heading" id="experimental-title">{t('settings.experimental')}</h2>
       <div class="card group-card">
         <Experimental client:only="preact" />
       </div>
     </section>
 
-    <section class="group" aria-labelledby="about-title">
+    <section class="group" aria-labelledby="about-title" data-open={open('about')}>
       <h2 class="small-heading" id="about-title">{t('settings.about')}</h2>
       <div class="card group-card">
         <!-- The Landing page (M12): what Atomes does, for a reader who wants to tell a friend. -->
@@ -363,7 +344,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
       </div>
     </section>
     <!-- The version of this server (package.json): set by each release (README, "Releasing"). -->
-    <p class="version">{t('settings.version', version)}</p>
+    <p class="version" data-open={open('about')}>{t('settings.version', version)}</p>
+  </div>
   </div>
 </AppShell>
 
@@ -392,7 +374,16 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
   import { toast } from '../lib/toast';
   import { publishAfterConsentWaits } from '../islands/PublishProfile';
   import { indexedDbLocalCopy } from '../lib/space/local-copy';
+  import { oldSettingsTarget } from '../lib/settings-sections';
   import { alertsSupport, currentSubscription, forgetAlerts, keepSubscription, pushKey, turnOnAlerts } from '../lib/push/device';
+
+  // An address of the old one-page Settings opens its section, also when only the hash changes.
+  const openOld = () => {
+    const target = location.pathname === '/settings' ? oldSettingsTarget(location.hash) : undefined;
+    if (target) location.replace(target);
+  };
+  openOld();
+  addEventListener('hashchange', openOld);
 
   const auth = document.querySelector<HTMLElement>('[data-auth]')!;
   const status = auth.querySelector<HTMLElement>('[data-auth-status]')!;
@@ -685,6 +676,7 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
   void pushKey(send).then(async (publicKey) => {
     if (!publicKey) return;
     alerts.hidden = false;
+    document.querySelector<HTMLElement>('[data-alerts-entry]')!.hidden = false;
     const support = alertsSupport();
     if (support === 'home-screen') {
       alerts.querySelector<HTMLElement>('[data-alerts-home-screen]')!.hidden = false;
@@ -758,6 +750,33 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
 </script>
 
 <style>
+  /* One page per section (ATO-264): the list, or the open section (its title is the page title); on desktop, both. */
+  .settings-frame {
+    --settings-list: 300px;
+    max-width: var(--page-width);
+    margin-inline: auto;
+  }
+
+  .settings > :not([data-open]),
+  .group > h2,
+  .settings-frame:not([data-list]) > :global(.settings-nav) {
+    display: none;
+  }
+
+  @media (min-width: 960px) {
+    .settings-frame:not([data-list]) {
+      display: grid;
+      grid-template-columns: var(--settings-list) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--space-28);
+      max-width: var(--page-wide);
+    }
+
+    .settings-frame:not([data-list]) > :global(.settings-nav) {
+      display: block;
+    }
+  }
+
   .settings {
     max-width: var(--page-width);
     margin-inline: auto;

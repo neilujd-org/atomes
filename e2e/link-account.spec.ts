@@ -31,7 +31,7 @@ test('An Account made with an AT Protocol Account adds an address, signs out and
   const address = `e2e-${browserName}-link@example.org`;
   await signIn();
   const before = await accountId(page);
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const account = page.getByRole('main');
   await expect(account.getByText('Signed in as @test.reader')).toBeVisible();
   // An AT Protocol Account is linked already: no action to link one.
@@ -68,7 +68,7 @@ test('An email Account sees the action to link a Bluesky account, and no Sharing
   await signInWithCode(page, address);
   await expect(page).not.toHaveURL(/\/sign-in/);
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await expect(page.getByText(`Signed in as ${address}`)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add an email address' })).toBeHidden();
   await page.getByRole('button', { name: 'Link a Bluesky account' }).click();

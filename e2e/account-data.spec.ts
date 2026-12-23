@@ -22,11 +22,11 @@ test('A signed-out visitor reads the privacy notice from the sign-in screen, in 
 
 test('Closing the privacy notice goes back to the screen that opened it', async ({ page, signIn }) => {
   await signIn();
-  await page.goto('/settings');
+  await page.goto('/settings/data');
   await page.getByRole('link', { name: 'Privacy notice' }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await page.getByRole('link', { name: 'Close' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/data$/);
 });
 
 test('The reader exports the Library, deletes the account, and signs in again to an empty Library', async ({ page, signIn }) => {
@@ -38,7 +38,7 @@ test('The reader exports the Library, deletes the account, and signs in again to
   const copies = async () => ((await (await page.request.get('/api/account/export')).json()) as { records: Record<string, unknown[]> }).records['app.atomes.copy'];
   await expect.poll(async () => (await copies()).length).toBe(1);
 
-  await page.goto('/settings');
+  await page.goto('/settings/data');
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Export my Library' }).click();
   const file = await (await download).path();
