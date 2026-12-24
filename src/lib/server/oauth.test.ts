@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, randomBytes, randomUUID, verify } from 'node:crypto';
 import { expect, test, vi } from 'vitest';
 import { grantsRetiredSharing, identityScope, oauthScope } from '../auth/client-config';
 import { retiredSharedCollections } from '../sharing/retired';
@@ -23,7 +23,7 @@ async function confidentialClient() {
   });
   const accounts = createAccounts(openDatabase(':memory:', librarySteps));
   const store = createAuthStore({ db: openDatabase(':memory:', authSteps(accounts)), box: secretBox(settings.sessionKey) });
-  return { client: await createOAuthClient(settings, store), jwk };
+  return { client: await createOAuthClient(settings, store), jwk, store };
 }
 
 // /oauth/jwks.json serves `client.jwks`: the private part of the key must never be in it.
@@ -62,4 +62,71 @@ test('authorize asks the PDS for the identity only, or for write access, as the 
   await port.authorize('reader.test', 'state', 'identity');
   await port.authorize('reader.test', 'state', 'write');
   expect(authorize.mock.calls.map(([, options]) => options?.scope)).toEqual([identityScope, oauthScope]);
+});
+
+// ATO-215: a session that @atproto/oauth-client-node 0.5.16 stored (the version
+// before 0.6) still works, so the upgrade signs no reader out. 0.5.16 stored the
+// DPoP key as `privateJwk` of a generated key: kty, crv, x, y and d only, no
+// "alg" and no "kid" (the members node:crypto exports). No PDS is called: the
+// stub answers the authorization server metadata and the record list (a read).
+test('a session stored by the previous OAuth client restores and signs its DPoP proofs with the stored key', async () => {
+  const pds = 'https://pds.test';
+  const did = 'did:plc:abcdefghijklmnopqrstuvwx';
+  const asked: { url: string; dpop: string | null; authorization: string | null }[] = [];
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    asked.push({ url: request.url, dpop: request.headers.get('dpop'), authorization: request.headers.get('authorization') });
+    if (request.url === `${pds}/.well-known/oauth-authorization-server`) {
+      return Promise.resolve(
+        Response.json({
+          issuer: pds,
+          authorization_endpoint: `${pds}/oauth/authorize`,
+          token_endpoint: `${pds}/oauth/token`,
+          pushed_authorization_request_endpoint: `${pds}/oauth/par`,
+          require_pushed_authorization_requests: true,
+          response_types_supported: ['code'],
+          scopes_supported: ['atproto'],
+          dpop_signing_alg_values_supported: ['ES256'],
+          token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+          token_endpoint_auth_signing_alg_values_supported: ['ES256'],
+          client_id_metadata_document_supported: true,
+        }),
+      );
+    }
+    return Promise.resolve(Response.json({ records: [] }));
+  });
+  try {
+    const { client, jwk, store } = await confidentialClient();
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const dpopJwk = privateKey.export({ format: 'jwk' });
+    await store.sessions().set(did, {
+      dpopJwk,
+      authMethod: { method: 'private_key_jwt', kid: jwk.kid },
+      tokenSet: {
+        iss: pds,
+        sub: did,
+        aud: pds,
+        scope: oauthScope,
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        token_type: 'DPoP',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+    });
+
+    const repo = await repoAccess(client, grantsRetiredSharing, retiredSharedCollections).repoOf(did);
+    await repo!.list(retiredSharedCollections[0]);
+
+    const listCall = asked.find(({ url }) => url.startsWith(`${pds}/xrpc/`))!;
+    expect(listCall.authorization).toBe('DPoP access-token');
+    const [header, payload, signature] = listCall.dpop!.split('.');
+    const { jwk: proofKey } = JSON.parse(Buffer.from(header, 'base64url').toString()) as { jwk: JsonWebKey };
+    expect(proofKey).toMatchObject({ x: dpopJwk.x, y: dpopJwk.y });
+    const signed = verify('sha256', Buffer.from(`${header}.${payload}`), { key: createPublicKey({ key: dpopJwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url'));
+    expect(signed).toBe(true);
+    // Still stored: the session was not dropped as malformed.
+    expect(await store.sessions().get(did)).toBeDefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

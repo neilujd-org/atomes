@@ -3,7 +3,10 @@
 // (`session.fetchHandler`, oauth.ts). It refuses, before any call, every
 // collection the caller did not name: Loans stay off the PDS whatever the
 // caller asks.
-import type { FetchHandler } from '../space/queued-store';
+
+// A path on the reader's PDS: the OAuth session sends its credentials only there
+// (`fetchHandler` takes no absolute URL since @atproto/oauth-client 0.11).
+export type PdsFetch = (pathname: `/${string}`, init?: RequestInit) => Promise<Response>;
 
 // `cid`: the version of a record, which changes with each write.
 export interface PresentRecord {
@@ -91,7 +94,7 @@ function overBudget(response: Response): boolean {
 // limit the PDS announces still answers its CID, and every later write throws
 // RateLimitedError before it is sent: the caller learns what it wrote. The limits
 // come from the PDS headers: a self-hosted PDS sets its own.
-export function publicRepo(fetchHandler: FetchHandler, did: string, allowed: readonly string[], pacing: Pacing = realPacing): PublicRepo {
+export function publicRepo(fetchHandler: PdsFetch, did: string, allowed: readonly string[], pacing: Pacing = realPacing): PublicRepo {
   const { wait, now } = pacing;
   let nextWrite = 0;
   let overLimit = false;
@@ -101,7 +104,7 @@ export function publicRepo(fetchHandler: FetchHandler, did: string, allowed: rea
   }
 
   // Answers carry no record value in errors: only the XRPC error name.
-  async function call(pathname: string, init?: RequestInit): Promise<Record<string, unknown>> {
+  async function call(pathname: `/${string}`, init?: RequestInit): Promise<Record<string, unknown>> {
     for (let attempt = 0; ; attempt++) {
       const response = await fetchHandler(pathname, init);
       const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
