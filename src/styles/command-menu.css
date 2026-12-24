@@ -64,3 +64,10 @@
   color: var(--secondary);
   font-size: var(--type-small);
 }
+
+/* While the Library is read, under the screens found: not a row, so not "no match". */
+.command-menu-reading {
+  padding: 0 var(--space-16) var(--space-10);
+  color: var(--secondary);
+  font-size: var(--type-small);
+}

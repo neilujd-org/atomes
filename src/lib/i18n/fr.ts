@@ -12,7 +12,7 @@ export const fr: typeof en = {
   // Frame (AppShell, ConnectionStatus, toasts)
   'nav.main': 'Navigation principale',
   'nav.brand': 'Atomes, Accueil',
-  'nav.search': 'Chercher dans la bibliothèque',
+  'nav.search': 'Rechercher',
   'nav.check-book': 'Vérifier un livre',
   'nav.home': 'Accueil',
   'nav.library': 'Bibliothèque',
@@ -26,7 +26,8 @@ export const fr: typeof en = {
   'nav.collapse': 'Réduire la barre latérale',
   'nav.expand': 'Ouvrir la barre latérale',
   'menu.title': 'Aller à',
-  'menu.words': 'Un écran ou un réglage',
+  'menu.words': 'Un écran, un livre, une série',
+  'menu.reading': 'Lecture de votre bibliothèque…',
   'menu.search': (words) => `Rechercher « ${words} »`,
   'menu.found': (count) => (count === 1 ? '1 résultat' : `${number(count)} résultats`),
   'common.close': 'Fermer',

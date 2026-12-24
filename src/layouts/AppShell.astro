@@ -110,7 +110,8 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <span>Atomes</span>
               </a>
               <EnvironmentBadge place="sidebar" />
-              <a class="frame-icon" href="/library">
+              <!-- Opens the command menu once the page script runs; before, the Library. -->
+              <a class="frame-icon" href="/library" data-command-menu>
                 <Icon name="search" />
                 <span class="visually-hidden">{t('nav.search')}</span>
               </a>
@@ -168,6 +169,16 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <h1 class="view-title" data-view-title>{title}</h1>
               </div>
               <slot name="actions" />
+              {
+                // Phone: the command menu with no keyboard, as the sidebar icon. Not on the
+                // Library, whose own search field finds its books.
+                (current !== 'library' || detail) && (
+                  <a class="icon-button header-search" href="/library" data-command-menu>
+                    <Icon name="search" />
+                    <span class="visually-hidden">{t('nav.search')}</span>
+                  </a>
+                )
+              }
             </header>
             <div class="view-body">
               <slot />
@@ -266,14 +277,22 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   });
   if (sidebarToggle) sidebarToggle.disabled = false;
 
-  // The command menu (ATO-267): ⌘K or Ctrl+K, on the screens with the frame (the
-  // only ones with the sidebar toggle). Its code loads at the first use; never over another dialog.
-  addEventListener('keydown', (event) => {
-    if (!sidebarToggle || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    if (document.querySelector('dialog[open]')) return;
+  // The command menu (ATO-267): ⌘K or Ctrl+K, or a Search icon (sidebar, phone
+  // header), on the screens with the frame (the only ones with the sidebar
+  // toggle). Its code loads at the first use; never over another dialog.
+  const openMenu = (event: Event) => {
+    if (!sidebarToggle || document.querySelector('dialog[open]')) return;
     event.preventDefault();
     void import('../islands/CommandMenu').then(({ openCommandMenu }) => openCommandMenu());
+  };
+  addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) openMenu(event);
   });
+  // A click with a modifier keeps the link: the Library in a new tab.
+  for (const link of document.querySelectorAll('[data-command-menu]'))
+    link.addEventListener('click', (event) => {
+      if (!(event instanceof MouseEvent && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey))) openMenu(event);
+    });
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
@@ -386,6 +405,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   }
 
   .view-heading {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -415,7 +435,8 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
       pointer-events: none;
     }
 
-    .view-header.detail .back {
+    .view-header.detail .back,
+    .view-header.detail .header-search {
       margin-left: 0;
       border: var(--hairline) solid var(--line-control);
       border-radius: var(--radius-pill);
@@ -546,6 +567,10 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
       border: 1px solid var(--line);
       border-radius: var(--radius-panel);
       overflow-y: auto;
+    }
+
+    .header-search {
+      display: none;
     }
 
     .view-header {
