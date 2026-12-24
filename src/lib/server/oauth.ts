@@ -22,6 +22,7 @@ import { NoInviteError } from './accounts';
 import type { AuthStore } from './auth-store';
 import { SignInError, type OAuthPort } from './auth';
 import { publicRepo } from './public-repo';
+import { SpaceError, spaceCapability, spaceHost, type SpaceHosts } from './space-host';
 import type { RepoAccess } from './sharing';
 import type { Settings } from './settings';
 
@@ -140,5 +141,26 @@ export function pdsOf(client: NodeOAuthClient): (identifier: string) => Promise<
     } catch {
       return undefined;
     }
+  };
+}
+
+// The Space host of each reader (ADR 0024), over their OAuth session. A session
+// that ended throws SpaceError `session-lost`; a network failure, `unreachable`.
+// `safeFetch`: for the capability probe, which carries no credential.
+export function spaceHosts(client: NodeOAuthClient, safeFetch: (url: string, init: RequestInit) => Promise<Response>): SpaceHosts {
+  const pds = pdsOf(client);
+  return {
+    capability: spaceCapability(async (did) => (await pds(did))?.pds, safeFetch),
+    of: (did) =>
+      spaceHost(async (pathname, init) => {
+        try {
+          const session = await client.restore(did);
+          return await session.fetchHandler(pathname, init);
+        } catch (error) {
+          if (error instanceof TokenRefreshError || error instanceof TokenRevokedError || error instanceof TokenInvalidError) throw new SpaceError('session-lost');
+          if (isNetworkFailure(error)) throw new SpaceError('unreachable');
+          throw error;
+        }
+      }, did),
   };
 }
