@@ -1,6 +1,6 @@
 # The reader's Library in their own Space, on request
 
-Status: accepted (2026-12-24), after spike 0008 (ATO-209, `docs/spikes/0008-spaces-beta.md`), which changed the scope, the sync trigger and the copy time. Proposed 2026-12-07. Amends ADR 0003, ADR 0012, ADR 0016 and ADR 0022. To be built in milestone "M17 · Spaces", after "M15 · Profiles".
+Status: accepted (2026-12-24), after spike 0008 (ATO-209, `docs/spikes/0008-spaces-beta.md`), which changed the scope, the sync trigger and the copy time. Owner decisions of 2026-12-24 on the record types, the session and the inactive-Account delete. Proposed 2026-12-07. Amends ADR 0003, ADR 0012, ADR 0016 and ADR 0022. To be built in milestone "M17 · Spaces", after "M15 · Profiles".
 
 ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target reader has no AT Protocol Account. On 2026-12-01 the Spaces public beta went live on Bluesky and most other PDS hosts ([post](https://atproto.com/blog/the-spaces-public-beta-is-now-live)). Its changes are "minimized and managed as though production software depends on it" ([post](https://atproto.com/blog/getting-ready-for-the-spaces-public-beta)), and it is in stable packages (`@atproto/lexicon` 0.7.25 and `@atproto/api` 0.34.2 have the `com.atproto.space.*` calls on 2026-12-24; spike 0008, section 9). Decision (grilling of 2026-12-07, rounds 1–2): **a reader with a linked AT Protocol Account can ask to keep their Library in a Space of their own. The instance stays the default and keeps a working copy. In a conflict, the Space wins.**
 
@@ -9,13 +9,13 @@ ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target read
 - A reader with no AT Protocol Account: on the instance, as today (ADR 0012, ADR 0016).
 - A reader with a linked AT Protocol Account: on the instance too, by default. In Settings, the reader can press "Copy to my Space". From then on, their Space is the home of their Library, and the instance keeps a working copy. Nothing is copied without that press, also when a reader links an AT Protocol Account later.
 - The instance always keeps the full Library, because the nightly watch (ADR 0023), Gift Check, Guests and the Shared Audience (ADR 0022) run on the server. So a Space gives the reader ownership and a copy that does not depend on the instance. It gives no privacy from the instance.
-- A Space gives access control, not encryption: "Space data is not end-to-end encrypted (E2EE), and does not provide cryptographic guarantees of confidentiality" ([spec](https://atproto.com/specs/space)). The PDS host can read it (ADR 0003).
+- A Space gives access control, not encryption: "Space data is not end-to-end encrypted (E2EE), and does not provide cryptographic guarantees of confidentiality" ([spec](https://atproto.com/specs/space)). The PDS host can read it (ADR 0003), also the Private records: Private Notes, Reading Goals and Loans. The Space keeps them Private from other readers and apps; it does not hide them from the host.
 
 ## The Space
 
-- One personal Space per reader, space type `app.atomes.library`, space key `self` (`createSpace` with `com.atproto.personalspace.policy`). Its ref is `at:space/{did}/app.atomes.library/self`. It holds the 6 record types of ADR 0010: copy, readingStatus, follow, toBuy, label and loan. Records keep their lexicons and keys, so the copy is a copy, not a conversion (ADR 0012).
-- Open (spike 0008): `goal` (ATO-200) and `note` (ATO-238) are Private records made after this ADR. The owner decides before ATO-216 whether the Space holds them: a collection added to the scope later needs a new sign-in for each reader.
-- Loans keep the names of people who are not readers. They stay Private in the Space, as on the instance.
+- One personal Space per reader, space type `app.atomes.library`, space key `self` (`createSpace` with `com.atproto.personalspace.policy`). Its ref is `at:space/{did}/app.atomes.library/self`. It holds 8 record types: the 6 of ADR 0010 (copy, readingStatus, follow, toBuy, label and loan), plus `goal` (ATO-200, the Reading Goals) and `note` (ATO-238, the Private Notes). Records keep their lexicons and keys, so the copy is a copy, not a conversion (ADR 0012).
+- Decision (2026-12-24, spike 0008): `goal` and `note` came after the first draft of this ADR, and the Space holds them from the start. A collection added to the scope later needs a new sign-in for each reader. `profile` stays public (ADR 0022) and is not in the Space.
+- Loans keep the names of people who are not readers. They stay Private in the Space, as on the instance; so do Private Notes and Reading Goals.
 - Guests from other instances (a members space) are out of scope: a later ADR. M15 keeps the Guest model ready for a DID.
 
 ## Writes and conflicts
@@ -52,7 +52,7 @@ ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target read
 
 - Settings, group "Your data". A reader whose AT Protocol Account is on a PDS with Spaces sees "Copy to my Space". A reader with no linked AT Protocol Account sees one line: "Link an AT Protocol Account to also keep your Library in your own Space." A reader whose PDS has no Spaces sees nothing.
 - The sign-in scope does not change. The Space permission is asked only after the button, with a new AT Protocol sign-in. It names its collections, so no `app.atomes.library` lexicon must be published, and it does not change at a refresh (spike 0008, section 1):
-  `space:app.atomes.library?skey=self&collection=app.atomes.copy&collection=app.atomes.readingStatus&collection=app.atomes.follow&collection=app.atomes.toBuy&collection=app.atomes.label&collection=app.atomes.loan&manage=create&manage=delete`.
+  `space:app.atomes.library?skey=self&collection=app.atomes.copy&collection=app.atomes.readingStatus&collection=app.atomes.follow&collection=app.atomes.toBuy&collection=app.atomes.label&collection=app.atomes.loan&collection=app.atomes.goal&collection=app.atomes.note&manage=create&manage=delete`.
   The client metadata declares it, as the PDS refuses an undeclared scope. The granted scope is not this string: the PDS writes `authority=self` as the reader's DID and sorts the collections. So the server parses the granted `space:` scope and checks its parts (space type, authority, `skey`, collections, actions, `manage`); it never compares strings. Since ATO-76 (ADR 0013, amendment 2026-12-22) a sign-in asks for `atproto` only, plus write access while the Account publishes: a new sign-in replaces the scopes of the one before, so the Space sign-in, and each sign-in after it, must ask again for every permission the server still uses.
 - Before that sign-in, a sheet gives 3 facts: the Library is copied to the reader's Space on <host>; <host> can read it; Atomes keeps its copy for alerts, Gift Check and the Profile.
 - The copy runs on the server in the background (`applyWrites` in batches, within the host rate limits), and it continues after a restart. On the reference PDS, Space writes cost 5,000 points an hour per Account (a create costs 3), shared with the reader's other apps. The copy uses at most half of it: 2,000 records take about 2.5 hours. Settings shows its progress. Writes made during the copy reach the Space after it. The reader can close the app.
@@ -62,6 +62,7 @@ ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target read
 ## Session
 
 - The server can write to the Space only while the OAuth session is valid: 2 years at most, and 3 months at most between refreshes (spike 0003). A nightly job inside the server refreshes the session of each reader with a Space, with `client.restore(did, true)`: each refresh starts the 3 months again. The same job does the nightly Space read ("Sync trigger"). It is not the nightly watch (ADR 0023): `scripts/watch.ts` is a separate process that never opens `auth.sqlite`, and only one process may refresh a session (`requestLocalLock`, ADR 0007).
+- Decision (2026-12-24): while the Space is on, the server keeps the AT Protocol session when the reader closes the last browser session. Without it, the background sync (outbox, reads, nightly job) stops. When the Space is off, the AT Protocol session ends with the last browser session, as today.
 - When the session ends (2 years, revoked, `invalid_grant`), the Space writes wait on the instance, and Home asks the reader to sign in again with their AT Protocol Account. The Library stays complete on the instance meanwhile.
 
 ## Publishing
@@ -73,6 +74,7 @@ ADR 0016 dropped Spaces: the alpha could break or wipe data, and the target read
 
 - The export stays one file from the instance (ADR 0016): the instance holds every record.
 - Deleting the Account deletes the instance records, the Space (`deleteSpace`) and the public records on the PDS. If the session is no longer valid, the confirmation screen lists what stays on the PDS and how to remove it.
+- Decision (2026-12-24): the delete of an Account with no activity for 2 years (ADR 0016, amendment 2026-12-22) keeps the reader's Space, because it is on the reader's own PDS. It ends the sync and the AT Protocol session, and deletes the instance records as for any Account. Only the reader deletes the Space: with "Delete my account" while the session is valid, or on their PDS.
 
 ## Admin
 
@@ -93,7 +95,7 @@ Read in the atproto code and lexicons at [`ffb1c16`](https://github.com/bluesky-
 - ADR 0003: a Space comes back, as an option for readers with an AT Protocol Account, not as the default.
 - ADR 0012 and ADR 0016: the instance stays the source of truth for readers without a Space, and the working copy for readers with one. "Moving to Spaces" comes back as an opt-in copy, not as a move.
 - ADR 0022: "Space hosting moves to a later milestone" is this ADR.
-- The Privacy notice must say that the PDS host can read the Space.
+- The Privacy notice must say that the PDS host can read the Space, Private Notes included, and that the inactive-Account delete keeps the Space.
 - Packages (ATO-215, PR #207): `@atproto/lexicon` goes from `^0.7.19` to 0.7.25, `@atproto/oauth-client-node` from `^0.5.16` to 0.6.1 (key types change in 0.6), `@atproto/syntax` to 0.8.0 and `@atproto-labs/fetch-node` to 0.6.1. `@atproto/api` (0.34.2 or later; `fetchHandler` takes a path only) and any newer version, such as `oauth-client-node` 0.7.0 (default `safeFetch` changes), come with the `SpaceHost` adapter.
 - The client metadata declares the Space scope.
 

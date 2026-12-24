@@ -20,7 +20,8 @@ The design of ADR 0024 holds, with 4 changes. The ADR moves to accepted with an 
 - **Copy time**: 2,000 records cost 6,000 points; the hourly limit is 5,000 points per Account [code]. The copy takes **more than 1 hour**, and must also cut batches at 1 MB (a Label with many Works is large).
 - **Sync trigger**: `authorizeSpaceSync` with `notify` registers the server. Updates are best effort, with **no signature** (a token in the body only), and the registration ends with the credential (**10 min** by default). After that, the first update sends `registrationExpired`, which the PDS retries for 72 h [code]. So a notification is a hint only: the server always reads `listRepoOps` with its own OAuth session. Keep a nightly read, by a job inside the server, as the safety net.
 - **Op log**: the reference PDS never prunes `listRepoOps` by time; it clears the log only on account migration (`importRepo`) and `clearRecords` [code]. But `listRepoOps` does not check that `since` is still in the log, so the server finds a cut log only by the set hash: after the last page it compares `commit.data` with the hash of its own (collection, rkey, CID) set, and reads the whole Space on a mismatch [spec, code]. An op has **no author field**: the server takes the newest op of each record and compares it with the **agreed state** of that record (the last CID, or "deleted", that the instance and the Space agreed on); same means nothing to do, anything else is applied.
-- **Record types**: ADR 0024 lists 6 types. The repo now also has `goal` and `note` (Private) and `profile` (public). A collection added to the scope later needs a new sign-in for each reader. Open decision for the owner, before ATO-216.
+- **Record types**: decided on 2026-12-24: the Space holds 8 types, the 6 of the first ADR 0024 draft plus `goal` and `note` (Private), because a collection added to the scope later needs a new sign-in for each reader. `profile` stays public and is not in the Space. The rate budget holds (section 7).
+- **Owner decisions (2026-12-24)**: while the Space is on, the server keeps the AT Protocol session when the reader closes the last browser session, or the background sync stops; when the Space is off, it ends as today. The delete of an Account with no activity for 2 years keeps the reader's Space, which only the reader deletes (ADR 0024, "Session" and "Delete and export").
 
 ## 1. The personal Space calls, the scope and the consent screen
 
@@ -51,13 +52,13 @@ Notes:
 - `manage` takes `create`, `update`, `delete`, with **no default**. `createSpace` needs `manage=create`; `deleteSpace` needs `manage=delete` and the caller must be the space authority. The ticket lists "manage" as an action: it is not.
 - Reads of the reader's own repo in the space (`getRecord`, `listRecords`, `listRepoOps`, `getLatestCommit`, `getRepo`) need `read_self` ([`util.ts` L135–156](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/util.ts#L135-L156)). `getDelegationToken` needs `read`.
 
-The scope for atomes, with the 6 types of ADR 0024:
+The scope for atomes, with the 8 types of ADR 0024:
 
 ```
-space:app.atomes.library?skey=self&collection=app.atomes.copy&collection=app.atomes.readingStatus&collection=app.atomes.follow&collection=app.atomes.toBuy&collection=app.atomes.label&collection=app.atomes.loan&manage=create&manage=delete
+space:app.atomes.library?skey=self&collection=app.atomes.copy&collection=app.atomes.readingStatus&collection=app.atomes.follow&collection=app.atomes.toBuy&collection=app.atomes.label&collection=app.atomes.loan&collection=app.atomes.goal&collection=app.atomes.note&manage=create&manage=delete
 ```
 
-Add `&collection=app.atomes.goal&collection=app.atomes.note` if the owner keeps them in the Space (TL;DR, last point). The sign-in sends it after the scopes the server already uses (`atproto`, and the `repo?…` scope while the Account publishes).
+The sign-in sends it after the scopes the server already uses (`atproto`, and the `repo?…` scope while the Account publishes).
 
 **Must the space-type lexicon be published?** No, if the scope names its collections [code]:
 
@@ -160,6 +161,7 @@ Without notifications (bsky.social does not send them, or no public HTTPS endpoi
 - The reference authorization server accepts a refresh while the session is younger than 2 years and the last refresh is less than 3 months old ([`token-manager.ts` L447–448](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/token/token-manager.ts#L447-L448), [`oauth-constants.ts` L51–57](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/oauth-constants.ts#L51-L57)). Each refresh moves the 3 months. Unchanged since spike 0003.
 - `client.restore(did)` refreshes only when the access token expired. The nightly refresh must call `client.restore(did, true)` to force it ([`oauth-client.ts` L486–489](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client/src/oauth-client.ts#L486-L489)). Nothing refreshes sessions at night today.
 - `invalid_grant` on refresh: the client deletes the stored session and throws `TokenRefreshError` ([`session-getter.ts` L144](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client/src/session-getter.ts#L144)). It can come at any time (revoked in the PDS settings, account moved, host reset). The server then keeps the outbox, stops reading, and Home asks the reader to sign in again (ADR 0024, "Session"). The delegation token and notification renewal need the session too.
+- Today the AT Protocol session ends with the last browser session. Decision (2026-12-24): while the Space is on, the server keeps it after the last browser session closes, so the nightly refresh and the background sync go on; when the Space is off, it ends as today (ADR 0024, "Session").
 - Only one process refreshes (`requestLocalLock`, ADR 0007): two refreshes at once revoke the session. `requestLocalLock` is a lock inside one process, and `scripts/watch.ts` is a separate process that never opens `auth.sqlite`. So the nightly refresh and the nightly Space read (section 5, step 4) are a job inside the server process, not part of the nightly watch.
 
 ## 7. Limits and the time to copy 2,000 records
@@ -169,12 +171,14 @@ Without notifications (bsky.social does not send them, or no public HTTPS endpoi
 - Limits ([`rate-limits.ts` L72–82](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/rate-limits.ts#L72-L82)): `space-write-hour` 5,000 points, `space-write-day` 35,000 points, keyed by DID. The Space `putRecord` costs 2 points. There is also a limit of 3,000 requests per 5 minutes per IP.
 - Batch: `MAX_WRITES = 200` ([`applyWrites.ts` L21](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/applyWrites.ts#L21)) and a JSON body of 1 MB at most. A Label with 500 Works is about 30 KB, so batches must also be cut by size.
 - 2,000 records: 8 calls of 200 creates use 4,800 points in the first hour (1,600 records); the last 400 go after the window resets. `putRecord` ×2,000 costs 4,000 points but takes 2,000 calls.
-- The limit is shared with every other app of the reader that writes to a Space. Proposed budget: at most half the hourly points (about 800 creates an hour), so 2,000 records take about 2.5 h. On 429, wait for the `ratelimit-reset` header.
+- The limit is shared with every other app of the reader that writes to a Space. Proposed budget: at most half the hourly points (about 800 creates an hour), so 2,000 records take about 2.5 h. `goal` and `note` records count in the same budget: the rate per record does not change, only the total time grows with the record count (one Reading Goal a year, one Private Note per Work that has one). On 429, wait for the `ratelimit-reset` header.
 - Steady state is far below: a reader who changes 100 records a day uses about 200 points.
 
 ## 8. Delete, export and account migration
 
 **Answer: `deleteSpace` removes the records, blobs, members, writers, notification registrations, op log and repo, keeps a tombstone, and sends `#spaceDeleted` to registered syncers. `getRepo` returns a STAR file. Migration moves the Space under the same ref, clears the op log and ends the OAuth session.** [spec, code]
+
+- The delete of an Account with no activity for 2 years (ADR 0016, amendment 2026-12-22) keeps the reader's Space: it is on the reader's own PDS, and only the reader deletes it (owner decision, 2026-12-24; ADR 0024, "Delete and export").
 
 - `deleteSpace` needs `manage=delete` and the caller must be the space authority. A second call returns with no error ([`deleteSpace.ts` L30–37](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/deleteSpace.ts#L30-L37)). `createSpace` with the same `skey` later makes an empty Space (section 1).
 - `getRepo` returns `application/vnd.dasl.star`, with `read_self` for the reader's own repo. The atomes export stays one file from the instance (ADR 0016); the STAR file is only useful for a full resync.
@@ -201,13 +205,13 @@ Without notifications (bsky.social does not send them, or no public HTTPS endpoi
 | Record type | What a lost change costs | Risk |
 |---|---|---|
 | `label` | The whole list of Works is replaced: Works added or removed by the other side are lost | **High** |
-| `note` (not in ADR 0024 yet) | Free text replaced | High |
+| `note` (Private Notes) | Free text replaced | High |
 | `loan` | Borrower name or return date lost | Medium |
 | `copy` | Owned state or Edition fields lost | Medium |
 | `readingStatus` | Status or dates lost | Medium |
 | `toBuy` | One To Buy line comes back or goes | Low |
 | `follow` | One Series followed or not | Low |
-| `goal` (not in ADR 0024 yet) | One yearly goal number | Low |
+| `goal` | One yearly goal number | Low |
 
 Until ATO-226 ships `swapRecord`: send each Label write as soon as it is made (no batching delay), and read ops before each Label write when the last read is older than a minute.
 
@@ -231,7 +235,7 @@ Each step runs on staging (public HTTPS), with the test account on bsky.social. 
 |---|---|---|---|
 | 1 | No call was run, on a local PDS or live (sandbox blocked the local PDS run) | Shapes come from lexicons and code, not from a response | Steps 1–7 above; the `SpaceHost` fake follows the lexicons |
 | 2 | bsky.social settings (rate limits, log pruning, notification sending) are not public | Copy time and trigger may differ | Steps 4–6 |
-| 3 | `goal` and `note` exist but ADR 0024 lists 6 types | A collection added later needs a new sign-in for each reader | Owner decides before ATO-216 |
+| 3 | `goal` and `note` came after the first ADR 0024 draft | A collection added later needs a new sign-in for each reader | Decided 2026-12-24: both are in the scope (8 types) |
 | 4 | Notifications carry no signature | A forged call could make the server act | Treat a notification as a hint; read with the OAuth session; random token per Account, stored hashed |
 | 5 | The copy of a large Library takes hours | The reader waits; Settings must show progress | Background outbox, half the hourly budget |
 | 6 | Batches over 1 MB fail | Copy stops on large Labels | Cut batches by size as well as by 200 writes |
