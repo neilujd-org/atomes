@@ -111,19 +111,33 @@ test('the command menu finds a Series and a book; the sidebar icon opens it', as
   await expect(page).toHaveURL(/\/book\?work=/);
 });
 
-test('a tap on the Search button of the phone header opens the menu', async ({ page, signIn }) => {
-  await signIn();
+// The phone header of Statistics, once the page script has run.
+async function phoneSearch(page: Page) {
   await page.goto('/statistics');
   const button = page.locator('.view-header').getByRole('link', { name: 'Search' });
   // Before the page script runs, a link to the Library: no dead tap.
   await expect(button).toHaveAttribute('href', '/library');
   // The sidebar is hidden at 390 px, its toggle still says the page script ran.
   await expect(page.locator('[data-sidebar-toggle]')).toBeEnabled();
-  await button.tap();
   const words = page.getByRole('dialog', { name: 'Go to' }).getByRole('combobox', { name: 'A screen, a book, a Series' });
+  return { button, words };
+}
+
+// The menu code, as the dev server sends it.
+const menuModule = '**/src/islands/CommandMenu.tsx*';
+
+test('a tap on the Search button of the phone header opens the menu', async ({ page, signIn }) => {
+  await signIn();
+  const { button, words } = await phoneSearch(page);
+  await button.tap();
   await expect(words).toBeFocused();
   // The hidden field that held the focus during the load is gone.
   await expect(page.locator('body > input')).toHaveCount(0);
+  // Escape gives the focus back to the button, in WebKit too (it does not focus a tapped link).
+  await page.keyboard.press('Escape');
+  await expect(words).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.tap();
   await words.fill('to buy');
   const first = page.getByRole('option').first();
   await expect(first).toHaveText('To Buy');
@@ -132,4 +146,32 @@ test('a tap on the Search button of the phone header opens the menu', async ({ p
   // The Library has its own search field: no button there.
   await page.goto('/library');
   await expect(page.locator('.view-header').getByRole('link', { name: 'Search' })).toHaveCount(0);
+});
+
+test('with no menu code, a tap on Search opens the Library', async ({ page, signIn }) => {
+  await signIn();
+  await page.route(menuModule, (route) => route.abort());
+  const { button } = await phoneSearch(page);
+  await button.tap();
+  await expect(page).toHaveURL(/\/library$/);
+});
+
+test('letters typed while the menu code loads go to the menu field', async ({ page, signIn }) => {
+  await signIn();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(menuModule, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const { button, words } = await phoneSearch(page);
+  await button.tap();
+  // The tap has given the focus to the hidden field (WebKit may end tap() before the click).
+  await expect(page.locator('body > input')).toBeFocused();
+  await page.keyboard.type('to buy');
+  await expect(words).toBeHidden();
+  release();
+  await expect(words).toHaveValue('to buy');
+  await expect(words).toBeFocused();
+  await expect(page.getByRole('option').first()).toHaveText('To Buy');
 });

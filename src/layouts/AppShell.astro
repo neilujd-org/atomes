@@ -280,32 +280,38 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   // The command menu (ATO-267): ⌘K or Ctrl+K, or a Search icon (sidebar, phone
   // header), on the screens with the frame (the only ones with the sidebar
   // toggle). Its code loads at the first use; never over another dialog.
-  const openMenu = (event: Event) => {
-    if (!sidebarToggle || document.querySelector('dialog[open]')) return;
-    event.preventDefault();
-    const opener = document.activeElement;
-    // iOS opens the on-screen keyboard only for a focus given inside the tap, and the
-    // menu field gets it after the code loads: a hidden field holds the focus (and
-    // the keyboard) until then, and goes when the menu field takes it over.
-    const holder = document.body.appendChild(document.createElement('input'));
-    holder.className = 'visually-hidden';
-    holder.tabIndex = -1;
-    holder.setAttribute('aria-hidden', 'true');
-    Object.assign(holder.style, { position: 'fixed', top: '0', fontSize: '16px' }); // 16 px: no iOS zoom
-    holder.addEventListener('blur', () => holder.remove());
-    holder.focus({ preventScroll: true });
-    void import('../islands/CommandMenu').then(
-      ({ openCommandMenu }) => openCommandMenu(opener),
-      () => holder.remove(),
-    );
-  };
+  const canOpen = () => sidebarToggle && !document.querySelector('dialog[open]');
+  const loadMenu = () => import('../islands/CommandMenu');
   addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) openMenu(event);
+    if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !canOpen()) return;
+    event.preventDefault();
+    void loadMenu().then(({ openCommandMenu }) => openCommandMenu());
   });
   // A click with a modifier keeps the link: the Library in a new tab.
-  for (const link of document.querySelectorAll('[data-command-menu]'))
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-command-menu]'))
     link.addEventListener('click', (event) => {
-      if (!(event instanceof MouseEvent && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey))) openMenu(event);
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !canOpen()) return;
+      event.preventDefault();
+      // iOS opens the on-screen keyboard only for a focus given inside the tap, and the
+      // menu field gets it after the code loads: a hidden field holds the focus (and
+      // the keyboard, and the letters typed meanwhile) until then.
+      const holder = document.body.appendChild(document.createElement('input'));
+      holder.className = 'visually-hidden';
+      holder.tabIndex = -1;
+      holder.setAttribute('aria-hidden', 'true');
+      Object.assign(holder.style, { position: 'fixed', top: '0', fontSize: 'var(--type-field-touch)' });
+      // Its only way out: Chromium fires blur on remove(), and a second remove() throws.
+      holder.addEventListener('blur', () => holder.remove());
+      holder.focus({ preventScroll: true });
+      void loadMenu().then(
+        // The link, not the focused element: WebKit does not focus a clicked link.
+        ({ openCommandMenu }) => openCommandMenu(link, () => holder.value),
+        // No menu code (offline, a new deploy): the link does its job.
+        () => {
+          location.assign(link.href);
+          holder.blur();
+        },
+      );
     });
 
   startConnectionStatus();

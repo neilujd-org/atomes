@@ -27,8 +27,11 @@ async function readLibrary(): Promise<MenuEntry[]> {
   return libraryEntries(books, librarySeries(books, library, editions));
 }
 
-/** `opener` gets the focus back at the close; by default, the focused element. */
-export function openCommandMenu(opener = document.activeElement): void {
+/**
+ * `opener` gets the focus back at the close; by default, the focused element.
+ * `firstWords` gives the words typed before the menu showed, read when its field takes the focus.
+ */
+export function openCommandMenu(opener = document.activeElement, firstWords = () => ''): void {
   if (open || document.querySelector('dialog[open]')) return;
   open = true;
   // A failed check gives no Admin entry until the next page.
@@ -46,10 +49,20 @@ export function openCommandMenu(opener = document.activeElement): void {
     // Back to where the focus was (the browser does it too, not every one).
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   };
-  render(<CommandMenu admin={admin} library={library} onClosed={closed} />, root);
+  render(<CommandMenu admin={admin} library={library} firstWords={firstWords} onClosed={closed} />, root);
 }
 
-function CommandMenu({ admin, library, onClosed }: { admin: Promise<boolean>; library: Promise<MenuEntry[]>; onClosed: () => void }) {
+function CommandMenu({
+  admin,
+  library,
+  firstWords,
+  onClosed,
+}: {
+  admin: Promise<boolean>;
+  library: Promise<MenuEntry[]>;
+  firstWords: () => string;
+  onClosed: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [words, setWords] = useState('');
   const [active, setActive] = useState(0);
@@ -59,9 +72,11 @@ function CommandMenu({ admin, library, onClosed }: { admin: Promise<boolean>; li
 
   useEffect(() => {
     dialog.current!.showModal();
+    // After showModal: from there on, the letters go to the menu field.
+    setWords(firstWords());
     void admin.then(setAdmin);
     void library.then(setBooks);
-  }, [admin, library]);
+  }, [admin, library, firstWords]);
 
   // Empty only while the Library is read and no screen holds the words.
   const entries = useMemo(() => menuEntries(words, menuScreens(isAdmin), books, compareText(pageLanguage())), [words, isAdmin, books]);
