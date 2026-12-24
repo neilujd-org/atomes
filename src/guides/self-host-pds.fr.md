@@ -9,7 +9,7 @@ Vous n’hébergez pas un Espace. Un Espace fait partie d’un compte AT Protoco
 | | Aujourd’hui | Avec « M17 · Spaces » ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposée) |
 |---|---|---|
 | Connexion | Vous vous connectez avec votre identifiant, sur la page de votre PDS. Atomes ne voit jamais votre mot de passe. | Pareil. |
-| Profil public | Quand votre Audience est Public, Atomes peut publier ce que montre votre Profil sur votre compte AT Protocol (Réglages, « Publier aussi sur mon compte AT Protocol »). | Pareil. |
+| Profil public | Quand votre Audience est Public, Atomes peut publier ce que montre votre Profil sur votre compte AT Protocol, et avec les statistiques, le nombre de livres que vous possédez et le nombre que vous lisez chaque année (Réglages, « Publier aussi sur mon compte AT Protocol »). | Pareil. |
 | Bibliothèque | L’instance Atomes garde toute votre Bibliothèque. Rien ne va sur votre PDS sans l’interrupteur de publication. | Vous pouvez appuyer sur « Copier dans mon Espace ». Votre Espace devient alors la maison de votre Bibliothèque, et l’instance garde une copie de travail. |
 
 L’instance Atomes garde toujours toute votre Bibliothèque, aussi avec un Espace : la veille de nuit, la Vérification cadeau, les Lecteurs autorisés et l’Audience Partagé tournent sur le serveur ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), « Where the Library lives »). Un PDS à vous vous donne le contrôle de votre compte AT Protocol et de ce qu’Atomes publie. Il ne cache pas votre Bibliothèque à l’instance Atomes.
@@ -121,7 +121,7 @@ Un Compte a un seul compte AT Protocol. Il n’y a pas de déliaison : une fois 
 1. Dans les Réglages, mettez votre Audience sur Public et donnez un nom affiché.
 2. Activez « Publier aussi sur mon compte AT Protocol » et confirmez. La première fois, votre PDS vous demande d’autoriser Atomes à écrire ces enregistrements ; vous revenez ensuite aux Réglages et Atomes publie.
 
-Atomes écrit alors ce que montre votre Profil dans ces collections de votre compte AT Protocol : `app.atomes.copy`, `app.atomes.readingStatus`, `app.atomes.follow`, `app.atomes.toBuy` et `app.atomes.profile`. Les Prêts, les Étiquettes, les marques Masqué, les Lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes. Ces enregistrements sont publics : tout le monde peut les lire, aussi sur votre propre PDS.
+Atomes écrit alors ce que montre votre Profil dans ces collections de votre compte AT Protocol : `app.atomes.copy`, `app.atomes.readingStatus`, `app.atomes.follow`, `app.atomes.toBuy` et `app.atomes.profile`. Les Prêts, les Étiquettes, les marques Masqué, les Lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes. Avec les statistiques, `app.atomes.profile` contient aussi le nombre de livres que vous possédez et le nombre que vous lisez chaque année, sans les œuvres que vous masquez. Ces enregistrements sont publics : tout le monde peut les lire, aussi sur votre propre PDS.
 
 Quand vous quittez Public ou arrêtez de publier, Atomes éteint l’interrupteur et demande à votre PDS de supprimer chaque enregistrement qu’il a publié. Une suppression n’est qu’une demande : d’autres apps ont pu garder une copie. Tant que vous publiez, chaque connexion avec votre compte AT Protocol redemande cette permission : une nouvelle connexion remplace les permissions de la précédente.
 

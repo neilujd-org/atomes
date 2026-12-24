@@ -1,17 +1,23 @@
 import { describe, expect, test } from 'vitest';
-import { menuEntries, menuScreens, type MenuEntry } from './command-menu';
-import { fold } from './library/browse';
+import { libraryEntries, menuEntries, menuScreens, type MenuBook } from './command-menu';
 import { compareText } from './i18n/i18n';
 
 const compare = compareText('en');
-// As the books and Series of the Library will come (part 2 of ATO-267).
-const entry = (kind: MenuEntry['kind'], label: string, detail: string, href: string): MenuEntry => ({ kind, label, detail, href, searched: fold(`${label} ${detail}`) });
-const library = [
-  entry('book', 'One Piece', 'Volume 56 · Eiichirō Oda', '/book?work=wd%3AQ2'),
-  entry('book', 'One Piece', 'Volume 9 · Eiichirō Oda', '/book?work=wd%3AQ1'),
-  entry('series', 'One Piece', 'Series', '/series?isbn=9782723478991'),
-  entry('book', 'La Horde du Contrevent', 'Alain Damasio', '/book?work=wd%3AQ3'),
-];
+const book = (work: string, title: string, change: Partial<MenuBook> = {}): MenuBook => ({ work, title, volumeTitle: null, authors: [], series: null, volume: null, ...change });
+const onePiece = { title: 'One Piece', cover: { isbn: '9782723478991' } };
+const library = libraryEntries(
+  [
+    book('wd:Q2', 'One Piece', { volume: '56', series: 'One Piece', authors: ['Eiichirō Oda'] }),
+    book('wd:Q1', 'One Piece', { volume: '9', series: 'One Piece', authors: ['Eiichirō Oda'] }),
+    book('wd:Q3', 'La Horde du Contrevent', { authors: ['Alain Damasio'] }),
+    book('wd:Q4', 'Le Livre', { volumeTitle: 'Tome des cendres' }),
+  ],
+  // Each book of a Series names it: one entry for the Series.
+  new Map([
+    ['wd:Q1', onePiece],
+    ['wd:Q2', onePiece],
+  ]),
+);
 const labels = (words: string, admin = false) => menuEntries(words, menuScreens(admin), library, compare).map(({ label }) => label);
 
 describe('menuScreens', () => {
@@ -41,7 +47,7 @@ describe('menuEntries', () => {
     expect(labels('admin', true)).toEqual(['Admin panel', 'Search for “admin”']);
   });
 
-  test('lists Series before books, by title and Volume order', () => {
+  test('finds a Series once, before its books, by title and Volume order', () => {
     const found = menuEntries('one piece', [], library, compare);
     expect(found.map(({ kind, label, detail }) => [kind, label, detail])).toEqual([
       ['series', 'One Piece', 'Series'],
@@ -54,6 +60,12 @@ describe('menuEntries', () => {
   test('finds a book by author, with no accent typed', () => {
     expect(menuEntries('oda 56', [], library, compare).map(({ href }) => href)).toEqual(['/book?work=wd%3AQ2']);
     expect(labels('damasio')).toEqual(['La Horde du Contrevent']);
+    expect(labels('cendres')).toEqual(['Le Livre']);
+  });
+
+  test('while the Library is read: no Search row, so no row says there is no match', () => {
+    expect(menuEntries('dune', menuScreens(false), undefined, compare)).toEqual([]);
+    expect(menuEntries('lib', menuScreens(false), undefined, compare).map(({ label }) => label)).toEqual(['Library']);
   });
 
   test('with no match in the Library: the Search of the app, the words in its address', () => {
