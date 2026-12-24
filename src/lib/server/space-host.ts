@@ -62,7 +62,8 @@ export const maxWriteBytes = 1024 * 1024;
 
 // The answers of a PDS the reader may run: each call stops at a time limit and
 // a size. A Library of some thousands of records is a few MB; a listRepoOps
-// page of 1000 records with their values (about 2 KB each) is about 2 MB.
+// page holds `opsPageSize` records, so 8 MB leaves 80 KB per record on average.
+export const opsPageSize = 100;
 export const jsonMaxBytes = 8 * 1024 * 1024;
 export const repoMaxBytes = 64 * 1024 * 1024;
 const jsonTimeoutMs = 30_000;
@@ -227,7 +228,7 @@ export function spaceHost(fetch: PdsFetch, did: string): SpaceHost {
     },
     async listRepoOps({ since, cursor }) {
       try {
-        return (await json(query('listRepoOps', { space, repo: did, since, cursor, limit: '1000' }))) as unknown as RepoOpsPage;
+        return (await json(query('listRepoOps', { space, repo: did, since, cursor, limit: String(opsPageSize) }))) as unknown as RepoOpsPage;
       } catch (error) {
         if (error instanceof SpaceError && error.error === 'InvalidCursor') return { error: 'InvalidCursor' };
         throw error;

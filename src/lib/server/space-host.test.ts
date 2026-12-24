@@ -2,7 +2,7 @@
 // lexicons (atproto commit ffb1c16, spike 0008). No PDS with Spaces answered
 // them live yet: when one does, record its answers here.
 import { describe, expect, test, vi } from 'vitest';
-import { capabilityOf, jsonMaxBytes, maxWrites, type RepoOp, spaceCapability, SpaceError, spaceHost, spaceRef } from './space-host';
+import { capabilityOf, jsonMaxBytes, maxWrites, opsPageSize, type RepoOp, spaceCapability, SpaceError, spaceHost, spaceRef } from './space-host';
 import { fakeSpaceHosts } from './space-host.fake';
 
 const did = 'did:plc:reader';
@@ -123,7 +123,7 @@ describe('the real SpaceHost', () => {
     };
     const { host, calls } = pds({ listRepoOps: () => json(200, page) });
     expect(await host.listRepoOps({ since: '3lb1' })).toEqual(page);
-    expect(calls[0].path).toBe(`/xrpc/com.atproto.space.listRepoOps?space=${encodeURIComponent(space)}&repo=${encodeURIComponent(did)}&since=3lb1&limit=1000`);
+    expect(calls[0].path).toBe(`/xrpc/com.atproto.space.listRepoOps?space=${encodeURIComponent(space)}&repo=${encodeURIComponent(did)}&since=3lb1&limit=100`);
 
     const lost = pds({ listRepoOps: () => json(400, { error: 'InvalidCursor' }) });
     expect(await lost.host.listRepoOps({ cursor: 'old' })).toEqual({ error: 'InvalidCursor' });
@@ -192,9 +192,10 @@ describe('the real SpaceHost', () => {
     expect(error).toMatchObject({ kind: 'unreachable' });
   });
 
-  test('a listRepoOps page of 1000 records of 2 KB each is under the JSON limit', async () => {
-    const op = { rev: '3lb2', collection: 'app.atomes.note', rkey: '3lb2abc', cid: 'bafyreib'.padEnd(59, 'a'), prev: null, value: { text: 'x'.repeat(2048) } };
-    const page = { ops: Array.from({ length: 1000 }, () => op), commit: { rev: '3lb2', data: 'hash' }, cursor: '3lb2' };
+  test('a full listRepoOps page of Private Notes of 10,000 graphemes is read', async () => {
+    // 10,000 graphemes (the note lexicon) of 4 bytes each: about 40 KB per record.
+    const op = { rev: '3lb2', collection: 'app.atomes.note', rkey: '3lb2abc', cid: 'bafyreib'.padEnd(59, 'a'), prev: null, value: { text: '📚'.repeat(10_000) } };
+    const page = { ops: Array.from({ length: opsPageSize }, () => op), commit: { rev: '3lb2', data: 'hash' }, cursor: '3lb2' };
     const { host } = pds({ listRepoOps: () => json(200, page) });
     expect(await host.listRepoOps({})).toEqual(page);
   });
