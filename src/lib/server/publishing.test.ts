@@ -1,4 +1,6 @@
+import { Lexicons, parseLexiconDoc } from '@atproto/lexicon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import profileLexicon from '../../../lexicons/app/atomes/profile.json';
 import type { Edition } from '../catalog/catalog';
 import { profileCollection, profileLexicons, publishedProfile } from '../library/profile-record';
 import type { AccountId, Did } from './accounts';
@@ -141,6 +143,49 @@ describe('publishing', () => {
 
     expect(keys()).toEqual(['app.atomes.follow/wd:S1', 'app.atomes.profile/self', 'app.atomes.readingStatus/wd:Q1']);
     expect(pds.records.get('app.atomes.profile/self')).toMatchObject({ parts: { owned: false, toBuy: false } });
+  });
+
+  test('with Statistics on, app.atomes.profile carries the counts of the Profile, again at each publish, and loses them with Statistics off (ATO-225)', async () => {
+    fillLibrary();
+    library.put(owner, 'app.atomes.readingStatus', 'wd:Q1', { $type: 'app.atomes.readingStatus', work: 'wd:Q1', isbn: isbn1, status: 'read', finishedAt: '2026-03-01T00:00:00.000Z', updatedAt: at });
+    library.put(owner, 'app.atomes.readingStatus', 'wd:Q2', {
+      $type: 'app.atomes.readingStatus',
+      work: 'wd:Q2',
+      isbn: isbn2,
+      status: 'read',
+      finishedAt: '2026-05-01T00:00:00.000Z',
+      earlierReads: [{ finishedAt: '2024-02-01T00:00:00.000Z' }],
+      updatedAt: at,
+    });
+    // As on the Profile page: the whole Library counts, whatever the other parts (ADR 0022, ATO-244).
+    publicProfile({ ...allPartsOff, statistics: true });
+    await publishing.setPublished(owner, true);
+    const profile = () => pds.records.get('app.atomes.profile/self') as Record<string, unknown>;
+
+    expect(profile().counts).toEqual({ owned: 2, readPerYear: [{ year: 2024, read: 1 }, { year: 2026, read: 2 }] });
+    expect(() => profileLexicons.assertValidRecord(profileCollection, profile())).not.toThrow();
+    // An app that knows only the lexicon before ATO-225 still accepts the record.
+    const before = structuredClone(profileLexicon) as { defs: Record<string, unknown> & { main: { record: { properties: Record<string, unknown> } } } };
+    delete before.defs.main.record.properties.counts;
+    expect(() => new Lexicons([parseLexiconDoc(before as never)]).assertValidRecord(profileCollection, profile())).not.toThrow();
+
+    // A Hidden Work is in no number, as on the Profile page.
+    hidden.set(owner, 'work', 'wd:Q1', true);
+    await publishing.changed(owner);
+    expect(profile().counts).toEqual({ owned: 1, readPerYear: [{ year: 2024, read: 1 }, { year: 2026, read: 1 }] });
+
+    library.put(owner, 'app.atomes.copy', 'c3', { $type: 'app.atomes.copy', isbn: isbn2, works: ['wd:Q2'], createdAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.copy', 'c3');
+    expect(profile().counts).toEqual({ owned: 2, readPerYear: [{ year: 2024, read: 1 }, { year: 2026, read: 1 }] });
+    // A change that leaves the counts as they are writes nothing.
+    pds.calls.length = 0;
+    library.put(owner, 'app.atomes.toBuy', isbn1, { $type: 'app.atomes.toBuy', isbn: isbn1, createdAt: at });
+    await publishing.recordChanged(owner, 'app.atomes.toBuy', isbn1);
+    expect(pds.calls.filter((call) => call.includes('putRecord'))).toEqual([]);
+
+    publicProfile({ ...allPartsOff, owned: true });
+    await publishing.changed(owner);
+    expect(profile()).not.toHaveProperty('counts');
   });
 
   test('a Dropped Series is not published, and dropping one deletes its record there (ATO-240)', async () => {
@@ -427,7 +472,8 @@ describe('another writer on the same AT Protocol Account (ATO-75, ATO-198)', () 
 
   test('a record change does the same, with no list first', async () => {
     fillLibrary();
-    publicProfile();
+    // Statistics off: the Profile record with counts is read too (ATO-225), and this test counts only the reads of the swap.
+    publicProfile({ ...allParts, statistics: false });
     await publishing.setPublished(owner, true);
     readingNow();
     changeBeforeOurWrite();
@@ -470,7 +516,7 @@ describe('another writer on the same AT Protocol Account (ATO-75, ATO-198)', () 
   test('a record of another writer with the same content needs no write, and is not taken as written here', async () => {
     fillLibrary();
     publicProfile();
-    const same = publishedProfile('Julien', allParts, new Date('2026-01-01T00:00:00.000Z'));
+    const same = publishedProfile('Julien', allParts, new Date('2026-01-01T00:00:00.000Z'), { owned: 2, readPerYear: [] });
     pds.records.set('app.atomes.profile/self', same);
 
     expect(await publishing.setPublished(owner, true)).toMatchObject({ pending: false });
