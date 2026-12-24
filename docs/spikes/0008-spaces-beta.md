@@ -19,7 +19,7 @@ The design of ADR 0024 holds, with 4 changes. The ADR moves to accepted with an 
 - **Capability**: probe `GET {pds}/xrpc/com.atproto.space.listSpaces?limit=0` with no auth. 400 "Invalid com.atproto.space.listSpaces params" means yes; 401, 501 or 400 "No service configured" means no; any other answer is unknown, and unknown does not show the Space line [code, not run].
 - **Copy time**: 2,000 records cost 6,000 points; the hourly limit is 5,000 points per Account [code]. The copy takes **more than 1 hour**, and must also cut batches at 1 MB (a Label with many Works is large).
 - **Sync trigger**: `authorizeSpaceSync` with `notify` registers the server. Updates are best effort, with **no signature** (a token in the body only), and the registration ends with the credential (**10 min** by default). After that, the first update sends `registrationExpired`, which the PDS retries for 72 h [code]. So a notification is a hint only: the server always reads `listRepoOps` with its own OAuth session. Keep a nightly read, by a job inside the server, as the safety net.
-- **Op log**: the reference PDS never prunes `listRepoOps` by time; it clears the log only on account migration (`importRepo`) and `clearRecords` [code]. But `listRepoOps` does not check that `since` is still in the log, so the server finds a cut log only by the set hash: after the last page it compares `commit.data` with the hash of its own (collection, rkey, CID) set, and reads the whole Space on a mismatch [spec, code]. An op has **no author field**: the server takes the newest op of each record and compares it with the CID it last wrote, or with its "deleted" state for its own deletes.
+- **Op log**: the reference PDS never prunes `listRepoOps` by time; it clears the log only on account migration (`importRepo`) and `clearRecords` [code]. But `listRepoOps` does not check that `since` is still in the log, so the server finds a cut log only by the set hash: after the last page it compares `commit.data` with the hash of its own (collection, rkey, CID) set, and reads the whole Space on a mismatch [spec, code]. An op has **no author field**: the server takes the newest op of each record and compares it with the **agreed state** of that record (the last CID, or "deleted", that the instance and the Space agreed on); same means nothing to do, anything else is applied.
 - **Record types**: ADR 0024 lists 6 types. The repo now also has `goal` and `note` (Private) and `profile` (public). A collection added to the scope later needs a new sign-in for each reader. Open decision for the owner, before ATO-216.
 
 ## 1. The personal Space calls, the scope and the consent screen
@@ -96,7 +96,7 @@ Add `&collection=app.atomes.goal&collection=app.atomes.note` if the owner keeps 
 
 ## 3. W1: the server is the only writer
 
-**Answer: feasible. `applyWrites` returns the CID of each record but no rev, and has no `swapRecord`. Map the instance to the Space with a per-Account outbox in SQLite, the last Space rev read, the (collection, rkey, CID) set of the Space, and the last write of the server per record.** [code]
+**Answer: feasible. `applyWrites` returns the CID of each record but no rev, and has no `swapRecord`. Map the instance to the Space with a per-Account outbox in SQLite, the last Space rev read, the (collection, rkey, CID) set of the Space, and the agreed state of each record.** [code]
 
 - No swap: the transactor has a `swapCid` check, but "No space lexicon offers a swap yet" ([`transactor.ts` L247–249](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/actor-store/space/transactor.ts#L247-L249)). ATO-226 follows it.
 - Create fails on an existing record (`RecordAlreadyExists`) and update on a missing one (`RecordNotFound`). One such write makes the whole `applyWrites` call fail. So the server sends `#create` only for a record it has never written, `#update` for the rest, and on either error reads the record and sends again (create ↔ update).
@@ -109,13 +109,13 @@ Proposed shape for `SpaceSync` (to settle in ATO-216 and later):
 - **State per Account**:
   - `spaceRev`: the last `commit.rev` read.
   - The Space set: one row `(collection, rkey, cid)` for **every** record in the Space, as the host sees it. This includes the records that atomes skips (a record that fails the atomes lexicon check, or a collection atomes does not know): the host hashes them too, so without them the hash can never match. The server updates the set from the ops it reads (`prev` out, `cid` in) and rebuilds it at each full read. The 2,048-byte LtHash state of the set (`RepoCommit`, `@atproto/space`) can be stored next to it, so the check of section 4 does not hash every row again.
-  - Per record, the last write of the server: the `cid` that `applyWrites` returned, or "deleted" after its own `#delete` (a delete has no CID).
+  - Per record, the **agreed state**: the last state that the instance and the Space agreed on, a CID or "deleted" (a delete has no CID). It moves after a server write (the `cid` that `applyWrites` returned, or "deleted" after its own `#delete`), after each outside op that the server applies to the instance, and after a full read. An op that the server skips because it fails the atomes lexicon check does not move it: the instance did not take it.
 
   No rev mapping is needed beyond this: the instance rev stays the device sync rev (ADR 0012); the Space rev only says how far the server has read.
 
 ## 4. W2: reading outside writes with `listRepoOps`
 
-**Answer: `listRepoOps?space&repo&since=<rev>&limit≤1000&cursor&excludeValues` gives the ops after `since`, oldest first, with the commit at the end. The reference PDS keeps the log until account migration or `clearRecords`, but a host may cut it, and `listRepoOps` does not say so: compare the set hash with `commit.data` after the last page. An op has no author: compare the newest op of each record with the last write of the server.** [spec, code; bsky.social not checked]
+**Answer: `listRepoOps?space&repo&since=<rev>&limit≤1000&cursor&excludeValues` gives the ops after `since`, oldest first, with the commit at the end. The reference PDS keeps the log until account migration or `clearRecords`, but a host may cut it, and `listRepoOps` does not say so: compare the set hash with `commit.data` after the last page. An op has no author: compare the newest op of each record with its agreed state.** [spec, code; bsky.social not checked]
 
 - Output: `{ ops: [{ rev, collection, rkey, cid | null, prev | null, value? }], commit: { ver, repo, space, rev, data }, cursor? }` ([`listRepoOps.json`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/lexicons/com/atproto/space/listRepoOps.json)). `cid: null` is a delete. `value` is left out for a delete, with `excludeValues`, or when the record changed again since (read the newest op for it). The cursor is `rev/idx`.
 - Errors: `InvalidCursor`, `SpaceNotFound`, `RepoNotFound`, `RepoTakendown`, `RepoSuspended`, `RepoDeactivated`, `InvalidSpaceMac`.
@@ -125,12 +125,11 @@ Proposed shape for `SpaceSync` (to settle in ATO-216 and later):
   1. Apply every op of every page to the Space set of section 3, skipped records included.
   2. After the last page (no cursor), compute the hash of the set and compare it with `commit.data`.
   3. Match: save the set and `spaceRev = commit.rev`. Mismatch, or `InvalidCursor`: list the whole Space (`listRecords` per collection, or `getRepo`), rebuild the set from it, check the hash again, and replace the instance copy (the Space wins).
-- Own ops: no author, app or client field in `opEntry`. One read can hold several ops of one record, and a delete has no CID. So the server takes the **newest** op of each record in the read (ops come oldest first) and compares it with its last write for that record (section 3):
-  - newest op is a delete (`cid: null`) and the last write of the server is "deleted": its own delete, skip;
-  - newest op `cid` is the CID the server last wrote: its own write, skip;
-  - anything else is an outside write: apply the newest op (its `value`, or a delete). Only the newest op of a record has a `value`, so the older ops are never applied.
+- Which ops to apply: no author, app or client field in `opEntry`. One read can hold several ops of one record, and a delete has no CID. So the server takes the **newest** op of each record in the read (ops come oldest first) and compares it with the agreed state of that record (section 3):
+  - same state (newest op is a delete and the agreed state is "deleted", or newest op `cid` is the agreed CID): nothing to do. This covers the server's own writes;
+  - anything else: apply the newest op to the instance (its `value`, or a delete), then move the agreed state to it. Only the newest op of a record has a `value`, so the older ops are never applied.
 
-  Another app that writes the same content makes the same CID, which changes nothing. Every op still goes into the set hash, own or not.
+  Why the agreed state and not the last write of the server: the server writes A, another app writes B (applied), then the other app writes A again. Against the last server write (A), the last op would be skipped: the instance keeps B while the Space holds A, and the set hash still matches, so nothing heals it. The same happens with a server delete, an outside create (applied), then an outside delete. With the agreed state (B after the outside write), A is applied. Every op still goes into the set hash, applied or not.
 - A record that fails the atomes lexicon check, or a collection atomes does not know: skip it for the instance (keep the instance copy), but keep its `(collection, rkey, cid)` in the Space set. Add 1 to a count per Account and collection in the log, never the content (ADR 0024).
 
 ## 5. Sync trigger
