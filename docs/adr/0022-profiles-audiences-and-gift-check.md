@@ -1,6 +1,6 @@
 # Profiles with three Audiences, Gift Check, and import of an export
 
-Status: accepted (2026-11-28). Amends ADR 0003, ADR 0008, ADR 0016 and ADR 0020. To be built in milestone "M15 · Profiles". Amended 2026-12-22 (own records on the PDS, ATO-75). ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted (2026-11-28). Amends ADR 0003, ADR 0008, ADR 0016 and ADR 0020. To be built in milestone "M15 · Profiles". Amended 2026-12-22 (own records on the PDS, ATO-75). Amended by ADR 0024 (accepted 2026-12-24).
 
 Today a reader can only copy some categories of their Library to the public repo of their AT Protocol Account (ADR 0003). No other reader of the instance can see anything, a reader with no AT Protocol Account can show nothing, a friend cannot learn whether a book is already owned before they buy it as a gift, and a reader cannot bring their export to another instance. A handoff on data ownership (2026-11-28) asked for a profile, a choice of hosting, privacy levels and a profile page. Decision (grilling of 2026-11-27 and 2026-11-28, rounds 1 to 7): **a reader can have a Profile with one Audience: Private, Shared or Public. What it shows is the same for every Audience. Gift Check is an option on every Audience. Only a Public Profile can also be published on the reader's AT Protocol Account. A reader can import an Atomes export into their Library.**
 
