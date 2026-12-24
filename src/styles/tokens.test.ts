@@ -61,6 +61,7 @@ const checked: Record<string, string[]> = {
   '../pages/check.astro': [],
   '../pages/profile/[link].astro': [],
   './search.css': [],
+  './command-menu.css': [],
   '../components/Mark.astro': [],
   '../pages/welcome.astro': ['../layouts/Landing.astro'],
   '../layouts/Landing.astro': [],

@@ -266,6 +266,15 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   });
   if (sidebarToggle) sidebarToggle.disabled = false;
 
+  // The command menu (ATO-267): ⌘K or Ctrl+K, on the screens with the frame (the
+  // only ones with the sidebar toggle). Its code loads at the first use; never over another dialog.
+  addEventListener('keydown', (event) => {
+    if (!sidebarToggle || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    void import('../islands/CommandMenu').then(({ openCommandMenu }) => openCommandMenu());
+  });
+
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
   if (!openPaths.includes(location.pathname)) void startAdminEntry();
