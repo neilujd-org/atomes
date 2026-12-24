@@ -1,6 +1,6 @@
 # Private records live on the Atomes instance until atproto Spaces is released
 
-Status: accepted (2026-11-09). Amends ADR 0001; defers ADR 0003. Amended by ADR 0016 (2026-11-13). ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted (2026-11-09). Amends ADR 0001; defers ADR 0003. Amended by ADR 0016 (2026-11-13). Amended by ADR 0024 (accepted 2026-12-24).
 
 Real use must not wait for atproto Spaces, which is still alpha and may break or wipe data (ADR 0003). Until Spaces is generally released, the reader's **Private** records are stored by the Atomes instance that the reader signs in to, in its own SQLite file. **Shared** records stay ordinary public records on the reader's PDS, as ADR 0003 says. Both use the same lexicons and record keys (ADR 0010), so a record does not change shape when it moves between the instance, the PDS and, later, a Space.
 
