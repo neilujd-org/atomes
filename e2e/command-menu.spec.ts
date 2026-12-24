@@ -122,6 +122,8 @@ test('a tap on the Search button of the phone header opens the menu', async ({ p
   await button.tap();
   const words = page.getByRole('dialog', { name: 'Go to' }).getByRole('combobox', { name: 'A screen, a book, a Series' });
   await expect(words).toBeFocused();
+  // The hidden field that held the focus during the load is gone.
+  await expect(page.locator('body > input')).toHaveCount(0);
   await words.fill('to buy');
   const first = page.getByRole('option').first();
   await expect(first).toHaveText('To Buy');

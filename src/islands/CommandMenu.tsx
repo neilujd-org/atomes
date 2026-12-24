@@ -27,7 +27,8 @@ async function readLibrary(): Promise<MenuEntry[]> {
   return libraryEntries(books, librarySeries(books, library, editions));
 }
 
-export function openCommandMenu(): void {
+/** `opener` gets the focus back at the close; by default, the focused element. */
+export function openCommandMenu(opener = document.activeElement): void {
   if (open || document.querySelector('dialog[open]')) return;
   open = true;
   // A failed check gives no Admin entry until the next page.
@@ -37,7 +38,6 @@ export function openCommandMenu(): void {
     library = undefined;
     return [];
   });
-  const opener = document.activeElement;
   const root = document.body.appendChild(document.createElement('div'));
   const closed = () => {
     render(null, root);
