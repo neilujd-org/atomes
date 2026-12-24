@@ -230,6 +230,14 @@ describe('sign-in as a test reader (development)', () => {
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(accountCount()).toBe(1);
   });
+
+  test('?email= signs in an Account with that address and no AT Protocol Account; a wrong address is refused', () => {
+    const response = signInAsUrl('?email=reader%40example.org');
+
+    expect(store.browserSession(cookieOf(response)!)).toEqual({ account: accounts.ofEmail('reader@example.org'), handle: '' });
+    expect(accounts.identitiesOf(accounts.ofEmail('reader@example.org')).did).toBeUndefined();
+    expect(signInAsUrl('?email=Reader').status).toBe(400);
+  });
 });
 
 describe('Invites', () => {

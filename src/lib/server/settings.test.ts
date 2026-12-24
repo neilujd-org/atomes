@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { accessRequests, appEnvironment, landingPage, publicOrigin, push, readSettings, rybbit, SettingsError } from './settings';
+import { accessRequests, appEnvironment, landingPage, publicOrigin, push, readSettings, rybbit, SettingsError, spaces } from './settings';
 import { makePushKeys } from './web-push';
 
 const sessionKey = Buffer.alloc(32, 7).toString('base64');
@@ -223,6 +223,36 @@ describe('ACCESS_REQUESTS', () => {
 
   test('a start refuses a value that is not on or off', () => {
     expect(problemsOf({ ...local, ACCESS_REQUESTS: 'yes' })).toEqual(['ACCESS_REQUESTS must be on or off. Found: yes']);
+  });
+});
+
+// Spaces (ADR 0024): off unless the instance turns them on.
+describe('SPACES', () => {
+  test.each([
+    ['missing', {}, false],
+    ['on', { SPACES: 'on' }, true],
+    ['off', { SPACES: 'off' }, false],
+    ['on, with spaces', { SPACES: ' on ' }, true],
+  ])('%s', (_, env, on) => {
+    expect(readSettings({ ...local, ...env }).spaces).toBe(on);
+    expect(spaces(env)).toBe(on);
+  });
+
+  test('a start refuses a value that is not on or off', () => {
+    expect(problemsOf({ ...local, SPACES: 'yes' })).toEqual(['SPACES must be on or off. Found: yes']);
+  });
+});
+
+// The fake Space host of development and E2E (space-host.fake.ts).
+describe('SPACE_HOST', () => {
+  test('the dev server takes fake, or nothing', () => {
+    expect(problemsOf({ ...local, SPACE_HOST: 'fake' })).toEqual([]);
+    expect(problemsOf({ ...local, SPACE_HOST: 'real' })).toEqual(['SPACE_HOST must be fake, or not set. Found: real']);
+  });
+
+  test('a built server ignores it, whatever its value', () => {
+    expect(problemsOf({ ...built, SPACE_HOST: 'fake' })).toEqual([]);
+    expect(problemsOf({ ...built, SPACE_HOST: 'real' })).toEqual([]);
   });
 });
 
