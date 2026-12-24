@@ -3,7 +3,7 @@
 // OAuth session (oauth.ts `spaceHosts`); development and E2E use the fake
 // (space-host.fake.ts, SPACE_HOST=fake). Shapes come from the lexicons that
 // spike 0008 read; no call was run on a live PDS yet.
-import type { PdsFetch } from './public-repo';
+import { resetOf, type PdsFetch } from './public-repo';
 
 export const spaceType = 'app.atomes.library';
 
@@ -33,8 +33,10 @@ export type SpaceWrite =
   | { action: 'create' | 'update'; collection: string; rkey: string; value: object }
   | { action: 'delete'; collection: string; rkey: string };
 
-// The whole batch fails on one wrong write: a create of a record that is there,
-// or an update of one that is not. `cids`: one per write, none for a delete.
+// The PDS applies a batch in order, all or nothing: one wrong write fails the
+// whole batch (a create of a record that is there, an update or a delete of one
+// that is not). A batch may create a record, then update or delete it.
+// `cids`: one per write, none for a delete.
 export type ApplyWritesResult = { ok: true; cids: (string | undefined)[] } | { ok: false; error: 'RecordAlreadyExists' | 'RecordNotFound' };
 
 // `cid` null: a delete. `value`: left out for a delete, or when the record
@@ -58,9 +60,18 @@ export interface RepoOpsPage {
 export const maxWrites = 200;
 export const maxWriteBytes = 1024 * 1024;
 
+// The answers of a PDS the reader may run: each call stops at a time limit and
+// a size. A Library of some thousands of records is a few MB; a listRepoOps
+// page of 1000 records with their values (about 2 KB each) is about 2 MB.
+export const jsonMaxBytes = 8 * 1024 * 1024;
+export const repoMaxBytes = 64 * 1024 * 1024;
+const jsonTimeoutMs = 30_000;
+const repoTimeoutMs = 120_000;
+
 // What a call of the reader's Space can meet, apart from an answer:
 // - `session-lost`: the OAuth session ended or was revoked: the reader signs in again;
-// - `unreachable`: the network, or the PDS (5xx): try again later;
+// - `unreachable`: the network, the PDS (5xx), an answer cut, too slow, too
+//   large, or not JSON: try again later;
 // - `rate-limited`: 429; `resetAt` (ms) when the PDS gave the time;
 // - `refused`: any other XRPC error, by name (SpaceNotFound, NotAuthorized…).
 export class SpaceError extends Error {
@@ -84,6 +95,9 @@ export interface SpaceHost {
   // At most `maxWrites` writes and `maxWriteBytes`: more throws before any call.
   applyWrites(writes: SpaceWrite[]): Promise<ApplyWritesResult>;
   // Ops after `since`, oldest first, by pages; `InvalidCursor`: read the whole Space.
+  // Reads (listRepoOps, getRepo) of a Space with no write yet and of a deleted
+  // Space both fail with `refused` RepoNotFound: the error does not tell them
+  // apart (registerSync does: SpaceDeleted).
   listRepoOps(page: { since?: string; cursor?: string }): Promise<RepoOpsPage | { error: 'InvalidCursor' }>;
   // The whole Space, as a STAR file.
   getRepo(): Promise<Uint8Array>;
@@ -146,21 +160,39 @@ export function spaceCapability(
 export function spaceHost(fetch: PdsFetch, did: string): SpaceHost {
   const space = spaceRef(did);
 
-  async function call(pathname: `/${string}`, init?: RequestInit): Promise<Response> {
-    const response = await fetch(pathname, init);
-    if (response.ok) return response;
-    const { error } = (await response.json().catch(() => ({}))) as { error?: unknown };
-    const name = typeof error === 'string' ? error : undefined;
-    if (response.status === 429) {
-      const reset = Number(response.headers.get('ratelimit-reset') ?? Number.NaN);
-      throw new SpaceError('rate-limited', { error: name, resetAt: Number.isFinite(reset) && reset > 0 ? reset * 1000 : undefined });
+  // The answer body of a call that succeeds. A body cut, too slow or over
+  // `maxBytes` is `unreachable`: the size counts the bytes read, not the header.
+  async function call(pathname: `/${string}`, init: RequestInit = {}, { maxBytes = jsonMaxBytes, timeoutMs = jsonTimeoutMs } = {}): Promise<Uint8Array> {
+    const signal = AbortSignal.timeout(timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(pathname, { ...init, signal });
+    } catch (error) {
+      if (error instanceof SpaceError || !signal.aborted) throw error;
+      throw new SpaceError('unreachable');
     }
+    let body: Uint8Array;
+    try {
+      body = await readAtMost(response, maxBytes);
+    } catch {
+      throw new SpaceError('unreachable');
+    }
+    if (response.ok) return body;
+    const name = errorName(body);
+    if (response.status === 429) throw new SpaceError('rate-limited', { error: name, resetAt: resetOf(response, Date.now()) });
     if (response.status === 401) throw new SpaceError('session-lost', { error: name });
     if (response.status >= 500) throw new SpaceError('unreachable', { error: name });
     throw new SpaceError('refused', { error: name ?? `HTTP ${response.status}` });
   }
 
-  const json = async (pathname: `/${string}`, init?: RequestInit) => (await (await call(pathname, init)).json()) as Record<string, unknown>;
+  const json = async (pathname: `/${string}`, init?: RequestInit) => {
+    const body = await call(pathname, init);
+    try {
+      return JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>;
+    } catch {
+      throw new SpaceError('unreachable');
+    }
+  };
   const post = (method: string, body: object) =>
     json(`/xrpc/com.atproto.space.${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const query = (method: string, params: Record<string, string | undefined>) => {
@@ -202,7 +234,7 @@ export function spaceHost(fetch: PdsFetch, did: string): SpaceHost {
       }
     },
     async getRepo() {
-      return new Uint8Array(await (await call(query('getRepo', { space, repo: did }))).arrayBuffer());
+      return call(query('getRepo', { space, repo: did }), {}, { maxBytes: repoMaxBytes, timeoutMs: repoTimeoutMs });
     },
     // No answer body.
     async deleteSpace() {
@@ -217,4 +249,32 @@ export function spaceHost(fetch: PdsFetch, did: string): SpaceHost {
       return { credential, spaceRev };
     },
   };
+}
+
+async function readAtMost(response: Response, maxBytes: number): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    // The throw ends the loop, which cancels the stream.
+    if (size > maxBytes) throw new Error('Answer too large');
+    chunks.push(chunk);
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return body;
+}
+
+function errorName(body: Uint8Array): string | undefined {
+  try {
+    const { error } = JSON.parse(new TextDecoder().decode(body)) as { error?: unknown };
+    return typeof error === 'string' ? error : undefined;
+  } catch {
+    return undefined;
+  }
 }

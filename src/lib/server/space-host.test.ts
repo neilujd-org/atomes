@@ -1,8 +1,8 @@
 // The real SpaceHost against XRPC answers written from the com.atproto.space
 // lexicons (atproto commit ffb1c16, spike 0008). No PDS with Spaces answered
 // them live yet: when one does, record its answers here.
-import { describe, expect, test } from 'vitest';
-import { capabilityOf, maxWrites, spaceCapability, SpaceError, spaceHost, spaceRef } from './space-host';
+import { describe, expect, test, vi } from 'vitest';
+import { capabilityOf, jsonMaxBytes, maxWrites, type RepoOp, spaceCapability, SpaceError, spaceHost, spaceRef } from './space-host';
 import { fakeSpaceHosts } from './space-host.fake';
 
 const did = 'did:plc:reader';
@@ -151,37 +151,125 @@ describe('the real SpaceHost', () => {
 
   test.each([
     [json(429, { error: 'RateLimitExceeded' }, { 'ratelimit-reset': '1767000000' }), { kind: 'rate-limited', resetAt: 1767000000000 }],
+    // A small number is seconds from now (Date.now is 1000 s here), as is Retry-After.
+    [json(429, { error: 'RateLimitExceeded' }, { 'ratelimit-reset': '30' }), { kind: 'rate-limited', resetAt: 1_030_000 }],
+    [json(429, { error: 'RateLimitExceeded' }, { 'retry-after': '5' }), { kind: 'rate-limited', resetAt: 1_005_000 }],
     [json(401, { error: 'InvalidToken' }), { kind: 'session-lost', error: 'InvalidToken' }],
     [json(502, {}), { kind: 'unreachable' }],
     [json(400, { error: 'SpaceNotFound' }), { kind: 'refused', error: 'SpaceNotFound' }],
   ])('a failed call is a SpaceError: %#', async (answer, expected) => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const { host } = pds({ getRepo: () => answer });
     const error = await host.getRepo().catch((caught: unknown) => caught);
+    vi.restoreAllMocks();
     expect(error).toBeInstanceOf(SpaceError);
     expect(error).toMatchObject(expected);
+  });
+
+  // A body that fails while it is read: the connection is cut after the headers.
+  const cut = () =>
+    new Response(
+      new ReadableStream({
+        start: (controller) => {
+          controller.enqueue(new TextEncoder().encode('{"ops":'));
+          controller.error(new TypeError('terminated'));
+        },
+      }),
+      { status: 200 },
+    );
+
+  test.each([
+    ['a JSON answer cut', () => pds({ listRepoOps: cut }).host.listRepoOps({})],
+    ['a STAR answer cut', () => pds({ getRepo: cut }).host.getRepo()],
+    ['a 200 that is not JSON', () => pds({ listRepoOps: () => new Response('<html>', { status: 200 }) }).host.listRepoOps({})],
+    ['a JSON answer over the limit', () => pds({ listRepoOps: () => new Response('x'.repeat(jsonMaxBytes + 1)) }).host.listRepoOps({})],
+    ['a fetch stopped by the time limit', () => spaceHost(() => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), did).getRepo()],
+  ])('%s is unreachable', async (_, read) => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    const error = await read().catch((caught: unknown) => caught);
+    vi.restoreAllMocks();
+    expect(error).toBeInstanceOf(SpaceError);
+    expect(error).toMatchObject({ kind: 'unreachable' });
+  });
+
+  test('a listRepoOps page of 1000 records of 2 KB each is under the JSON limit', async () => {
+    const op = { rev: '3lb2', collection: 'app.atomes.note', rkey: '3lb2abc', cid: 'bafyreib'.padEnd(59, 'a'), prev: null, value: { text: 'x'.repeat(2048) } };
+    const page = { ops: Array.from({ length: 1000 }, () => op), commit: { rev: '3lb2', data: 'hash' }, cursor: '3lb2' };
+    const { host } = pds({ listRepoOps: () => json(200, page) });
+    expect(await host.listRepoOps({})).toEqual(page);
   });
 });
 
 describe('the fake SpaceHost', () => {
-  test('behaves like the PDS: batch failure, ops after a rev, delete and make again', async () => {
+  const copy = (rkey: string) => ({ action: 'create', collection: 'app.atomes.copy', rkey, value: { isbn: rkey } }) as const;
+  const remove = (rkey: string) => ({ action: 'delete', collection: 'app.atomes.copy', rkey }) as const;
+  const ops = async (host: ReturnType<ReturnType<typeof fakeSpaceHosts>['of']>, since?: string) => {
+    const page = await host.listRepoOps({ since });
+    if (!('ops' in page)) throw new Error(page.error);
+    return page;
+  };
+
+  test('says which PDS has Spaces', async () => {
     const hosts = fakeSpaceHosts();
     expect(await hosts.capability(did)).toBe('yes');
     expect(await hosts.capability('did:plc:nospace')).toBe('no');
+  });
 
-    const host = hosts.of(did);
-    await expect(host.getRepo()).rejects.toMatchObject({ kind: 'refused', error: 'SpaceNotFound' });
+  test('applies a batch in order, and one wrong write (a delete of a missing record too) fails it whole', async () => {
+    const host = fakeSpaceHosts().of(did);
     await host.createSpace();
-    const write = { action: 'create', collection: 'app.atomes.copy', rkey: '1', value: { isbn: '1' } } as const;
-    const first = await host.applyWrites([write]);
-    expect(first).toMatchObject({ ok: true, cids: [expect.any(String)] });
-    expect(await host.applyWrites([write])).toEqual({ ok: false, error: 'RecordAlreadyExists' });
+    expect(await host.applyWrites([copy('1'), { action: 'update', collection: 'app.atomes.copy', rkey: '1', value: { isbn: 'one' } }, remove('1'), copy('2')])).toMatchObject({
+      ok: true,
+      cids: [expect.any(String), expect.any(String), undefined, expect.any(String)],
+    });
+    const before = await ops(host);
 
-    const page = await host.listRepoOps({});
-    expect('ops' in page && page.ops.map(({ rkey }) => rkey)).toEqual(['1']);
-    expect('commit' in page && (await host.listRepoOps({ since: page.commit.rev }))).toMatchObject({ ops: [] });
+    expect(await host.applyWrites([copy('3'), remove('1')])).toEqual({ ok: false, error: 'RecordNotFound' });
+    expect(await host.applyWrites([copy('3'), copy('2')])).toEqual({ ok: false, error: 'RecordAlreadyExists' });
+    expect(await ops(host)).toEqual(before);
+  });
+
+  test('listRepoOps gives the value only on the newest op of a record, and the ops after a rev', async () => {
+    const host = fakeSpaceHosts().of(did);
+    await host.createSpace();
+    await host.applyWrites([copy('1'), copy('2')]);
+    await host.applyWrites([remove('1')]);
+    const page = await ops(host);
+    expect(page.ops.map(({ rkey, cid, value }): Partial<RepoOp> => ({ rkey, cid: cid && 'cid', value }))).toEqual([
+      { rkey: '1', cid: 'cid', value: undefined },
+      { rkey: '2', cid: 'cid', value: { isbn: '2' } },
+      { rkey: '1', cid: null, value: undefined },
+    ]);
+    expect(page.ops[0]).not.toHaveProperty('value');
+    expect((await ops(host, page.ops[1].rev)).ops.map(({ rkey }) => rkey)).toEqual(['1']);
+    expect((await ops(host, page.commit.rev)).ops).toEqual([]);
+  });
+
+  test('a Space with no write yet and a deleted Space have no repo; an emptied one has', async () => {
+    const host = fakeSpaceHosts().of(did);
+    const repoNotFound = { kind: 'refused', error: 'RepoNotFound' };
+    await expect(host.deleteSpace()).rejects.toMatchObject({ kind: 'refused', error: 'SpaceNotFound' });
+    await expect(host.registerSync({ credentialKey: 'k', notify: { endpoint: 'e', token: 't' } })).rejects.toMatchObject({ error: 'SpaceNotFound' });
+    await expect(host.applyWrites([copy('1')])).rejects.toMatchObject({ error: 'SpaceNotFound' });
+
+    await host.createSpace();
+    await expect(host.listRepoOps({})).rejects.toMatchObject(repoNotFound);
+    await expect(host.getRepo()).rejects.toMatchObject(repoNotFound);
+    expect(await host.registerSync({ credentialKey: 'k', notify: { endpoint: 'e', token: 't' } })).toMatchObject({ spaceRev: undefined });
+
+    await host.applyWrites([copy('1')]);
+    await host.applyWrites([remove('1')]);
+    expect((await ops(host)).ops).toHaveLength(2);
+    expect(new TextDecoder().decode(await host.getRepo())).toBe('{}');
 
     await host.deleteSpace();
+    await host.deleteSpace();
+    await expect(host.listRepoOps({})).rejects.toMatchObject(repoNotFound);
+    await expect(host.getRepo()).rejects.toMatchObject(repoNotFound);
+    await expect(host.applyWrites([copy('1')])).rejects.toMatchObject({ error: 'SpaceNotFound' });
+    await expect(host.registerSync({ credentialKey: 'k', notify: { endpoint: 'e', token: 't' } })).rejects.toMatchObject({ error: 'SpaceDeleted' });
+
     await host.createSpace();
-    expect(await host.listRepoOps({})).toMatchObject({ ops: [] });
+    await expect(host.getRepo()).rejects.toMatchObject(repoNotFound);
   });
 });
