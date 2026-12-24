@@ -14,11 +14,12 @@ The code is the reference PDS. bsky.social runs a build of it, but its settings 
 
 The design of ADR 0024 holds, with 4 changes. The ADR moves to accepted with an amendment.
 
-- **Packages**: `@atproto/api` **0.34.2** (0.34.3 is latest), `@atproto/lexicon` **0.7.25**, `@atproto/oauth-client-node` **0.7.0** (latest; the ticket says 0.6.1). `@atproto/api` 0.34.2 has every `com.atproto.space.*` call [code].
-- **Scope**: name the collections in the scope, then **no lexicon must be published** and the scope does not change at each refresh [code]. `manage` is a separate parameter, not an action (the ticket lists it as an action) [code]. The scope must also be in the client metadata [code].
+- **Packages**: the package change installs `@atproto/lexicon` **0.7.25**, `@atproto/oauth-client-node` **0.6.1**, `@atproto/syntax` 0.8.0 and `@atproto-labs/fetch-node` 0.6.1. `@atproto/api` (0.34.2 has every `com.atproto.space.*` call [code]) and `oauth-client-node` 0.7.0 (latest) come with the `SpaceHost` adapter, if it needs them.
+- **Scope**: name the collections in the scope, then **no lexicon must be published** and the scope does not change at each refresh [code]. `manage` is a separate parameter, not an action (the ticket lists it as an action) [code]. The scope must also be in the client metadata [code]. The PDS writes the granted scope again (`authority=self` becomes the reader's DID, collections sorted), so the server parses the granted scope and never compares strings [code].
+- **Capability**: probe `GET {pds}/xrpc/com.atproto.space.listSpaces?limit=0` with no auth. 400 "Invalid com.atproto.space.listSpaces params" means yes; 401, 501 or 400 "No service configured" means no; any other answer is unknown, and unknown does not show the Space line [code, not run].
 - **Copy time**: 2,000 records cost 6,000 points; the hourly limit is 5,000 points per Account [code]. The copy takes **more than 1 hour**, and must also cut batches at 1 MB (a Label with many Works is large).
-- **Sync trigger**: `authorizeSpaceSync` with `notify` registers the server. Updates are best effort, with **no signature** (a token in the body only), and the registration ends with the credential (**10 min** by default). After that, the first update sends `registrationExpired`, which the PDS retries for 72 h [code]. So a notification is a hint only: the server always reads `listRepoOps` with its own OAuth session. Keep a nightly read as the safety net.
-- **Op log**: the reference PDS never prunes `listRepoOps` by time; it clears the log only on account migration (`importRepo`) and `clearRecords` [code]. An op has **no author field**: the server tells its own ops by the record CID it wrote.
+- **Sync trigger**: `authorizeSpaceSync` with `notify` registers the server. Updates are best effort, with **no signature** (a token in the body only), and the registration ends with the credential (**10 min** by default). After that, the first update sends `registrationExpired`, which the PDS retries for 72 h [code]. So a notification is a hint only: the server always reads `listRepoOps` with its own OAuth session. Keep a nightly read, by a job inside the server, as the safety net.
+- **Op log**: the reference PDS never prunes `listRepoOps` by time; it clears the log only on account migration (`importRepo`) and `clearRecords` [code]. But `listRepoOps` does not check that `since` is still in the log, so the server finds a cut log only by the set hash: after the last page it compares `commit.data` with the hash of its own (collection, rkey, CID) set, and reads the whole Space on a mismatch [spec, code]. An op has **no author field**: the server takes the newest op of each record and compares it with the CID it last wrote, or with its "deleted" state for its own deletes.
 - **Record types**: ADR 0024 lists 6 types. The repo now also has `goal` and `note` (Private) and `profile` (public). A collection added to the scope later needs a new sign-in for each reader. Open decision for the owner, before ATO-216.
 
 ## 1. The personal Space calls, the scope and the consent screen
@@ -67,23 +68,35 @@ Add `&collection=app.atomes.goal&collection=app.atomes.note` if the owner keeps 
 
 **Client metadata**: the PDS refuses a scope that the client metadata does not declare: "Scope … is not declared in the client metadata" ([`client.ts` L378–391](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/client/client.ts#L378-L391)) [code]. So `confidentialClientMetadata` (`src/lib/auth/client-config.ts`) must list the space scope, even while no sign-in asks for it.
 
+**Granted scope**: the token scope is not the string that atomes sent [code]. At token issue the provider calls `withResolvedAuthority(userDid)` ([`lexicon-manager.ts` L178](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/lexicon/lexicon-manager.ts#L178)), so `authority=self` becomes `authority=did:plc:…`, and the parser normalizes the parameters ([`space-permission.ts` L207–258](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-scopes/src/scopes/space-permission.ts#L207-L258)): collections are deduplicated and sorted (`*` replaces the list), actions and `manage` come in a fixed order, and default values can be left out. So the server parses each `space:` scope of the granted scope (as `grantsCollections` in `client-config.ts` does for the `repo` scope) and checks: space type `app.atomes.library`, authority the reader's DID (or `self`), `skey` `self` or `*`, every needed collection (or `*`), actions `read`, `create`, `update`, `delete`, and `manage` `create` and `delete`. It never compares the scope string.
+
 **Second sign-in**: a session that exists cannot get a scope added. A new authorize request gives a new session with the scope it asks for, and it replaces the one before (ADR 0013, amendment 2026-12-22) [code]. So the Space sign-in asks `atproto`, the `repo?…` scope if the Account publishes, and the space scope. Each later sign-in of that Account asks for the space scope again while the Space is on.
 
 **Consent screen** ([`scope-description.tsx`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider-ui/src/components/utils/scope-description.tsx)) [code]: a card "Spaces" with the text "Spaces (such as group chats, forums, or shared albums) hold data that's only visible to their members. The application requests the following access:", a warning "Spaces can hold personal data", a line "app.atomes.library spaces you own" (the lexicon `title` if published), badges Read / Read own data / Write / Manage, and details such as "**Create** spaces." The text is in English only on the reference PDS; other hosts can change it.
 
 ## 2. Capability: does the PDS support Spaces?
 
-**Answer: no field says so. Probe `GET {pds}/xrpc/com.atproto.space.listSpaces` with no auth: a PDS with Spaces answers 401; one without answers 400 "No service configured for com.atproto.space.listSpaces" (reference PDS) or 501. [code, not run]**
+**Answer: no field says so. Probe `GET {pds}/xrpc/com.atproto.space.listSpaces?limit=0` with no auth. A PDS with Spaces checks the parameters before the authentication and answers 400 `InvalidRequest` "Invalid com.atproto.space.listSpaces params: …". A PDS without Spaces answers 401, 501, or 400 "No service configured for com.atproto.space.listSpaces". Any other answer is unknown, and unknown counts as no. [code, not run]**
 
 - `com.atproto.server.describeServer` has no Spaces field. The OAuth metadata `scopes_supported` lists only `atproto` and the transition scopes [code].
-- A PDS with Spaces registers `listSpaces` with an auth check ([`listSpaces.ts` L8–9](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/listSpaces.ts#L8-L9)), so a call with no token gets 401 `AuthMissing`.
-- A reference PDS without Spaces sends an unknown `com.atproto.*` method to its proxy, which throws `No service configured for <lxm>` (400) ([`pipethrough.ts` L342](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/pipethrough.ts#L342)). Other servers give 501 `MethodNotImplemented`.
-- Rule for `SpaceHost.supportsSpaces(pdsUrl)`: 401 means yes; anything else means no. Cache the answer per PDS origin for a day. The PDS origin comes from the DID document of the linked Account. Call it through the SSRF-safe fetch (the URL comes from a DID document).
+- An unauthenticated call with valid parameters cannot tell: a PDS without Spaces sends each method it does not know to its AppView (`proxyHandler`, the `catchall` of the XRPC server), and that path checks the authentication before it proxies ([`pipethrough.ts` L102–155](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/pipethrough.ts#L102-L155)). So both kinds of PDS give 401 `AuthMissing`. (Spike 0008 first used that 401 as the yes; it was a false yes.)
+- A PDS with Spaces registers `listSpaces` with `server.add` ([`listSpaces.ts` L8](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/listSpaces.ts#L8)). Its handler checks the parameters, then the authentication ([`server.ts` L476–481](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/xrpc-server/src/server.ts#L476-L481)). The lexicon sets `limit` minimum 1 ([`listSpaces.json`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/lexicons/com/atproto/space/listSpaces.json)), so `limit=0` fails first, with the message `Invalid com.atproto.space.listSpaces params: …` ([`util.ts` L224–238](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/xrpc-server/src/util.ts#L224-L238)).
+- A PDS without Spaces never checks the parameters of a method it does not know. The catchall picks the proxy target first: with an AppView it then asks for authentication (401 `AuthMissing`); with no AppView it throws `No service configured for com.atproto.space.listSpaces` (400) ([`pipethrough.ts` L374–384](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/pipethrough.ts#L374-L384)). An XRPC server with no catchall answers 501 `MethodNotImplemented` ([`server.ts` L417–420](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/xrpc-server/src/server.ts#L417-L420)).
+- Entryway or proxy in front of the PDS: probe the PDS origin of the DID document. For a bsky.social Account the DID document names the PDS host itself (such as `*.host.bsky.network`), not the `bsky.social` entryway, so the entryway is not on the path (not checked in this spike: live step 1). If a host puts an entryway or a reverse proxy in front, it can answer for the PDS: 401, 404, 429, 502 or its own 400. None of these carries the "Invalid com.atproto.space.listSpaces params" message, so the worst case is a false no, never a false yes. A later PDS that checks authentication first would also give a false no.
+- Rule for `SpaceHost.supportsSpaces(pdsUrl)`:
+
+  | Answer | Meaning |
+  |---|---|
+  | 400, `error: "InvalidRequest"`, message starts with `Invalid com.atproto.space.listSpaces params` | **yes**: show the Space line |
+  | 401 (any error name), 501 `MethodNotImplemented`, 400 with a message that starts with `No service configured for` | **no**: hide the Space line |
+  | anything else: another 400 message, 404, 429, 5xx, a time-out, a network error, a body that is not JSON | **unknown**: hide the Space line, and probe again at the next check |
+
+  Cache yes and no per PDS origin for a day; do not cache unknown. The PDS origin comes from the DID document of the linked Account. Call it through the SSRF-safe fetch (the URL comes from a DID document).
 - The beta post says "Over 1,300 PDS hosts have spaces support enabled within 24 hours", Bluesky included ([post](https://atproto.com/blog/the-spaces-public-beta-is-now-live)) [spec].
 
 ## 3. W1: the server is the only writer
 
-**Answer: feasible. `applyWrites` returns the CID of each record but no rev, and has no `swapRecord`. Map the instance to the Space with a per-Account outbox in SQLite, the last Space rev read, and the last CID written per record.** [code]
+**Answer: feasible. `applyWrites` returns the CID of each record but no rev, and has no `swapRecord`. Map the instance to the Space with a per-Account outbox in SQLite, the last Space rev read, the (collection, rkey, CID) set of the Space, and the last write of the server per record.** [code]
 
 - No swap: the transactor has a `swapCid` check, but "No space lexicon offers a swap yet" ([`transactor.ts` L247–249](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/actor-store/space/transactor.ts#L247-L249)). ATO-226 follows it.
 - Create fails on an existing record (`RecordAlreadyExists`) and update on a missing one (`RecordNotFound`). One such write makes the whole `applyWrites` call fail. So the server sends `#create` only for a record it has never written, `#update` for the rest, and on either error reads the record and sends again (create ↔ update).
@@ -93,19 +106,32 @@ Proposed shape for `SpaceSync` (to settle in ATO-216 and later):
 
 - **Outbox**: each instance write of an Account with a Space adds a row `(account, instance rev, collection, rkey, op)` in SQLite, in the same transaction as the write. A worker sends the rows in order, in `applyWrites` batches, and deletes them after success. After a restart, the worker starts again from the rows that are left. The first copy is the same outbox, filled with every record.
 - **Lock**: one worker per Account at a time (an in-process lock keyed by Account; one process per instance, ADR 0007).
-- **State per Account**: `spaceRev` (the last `commit.rev` read), and per record the `cid` the server last wrote. No rev mapping is needed beyond this: the instance rev stays the device sync rev (ADR 0012); the Space rev only says how far the server has read.
+- **State per Account**:
+  - `spaceRev`: the last `commit.rev` read.
+  - The Space set: one row `(collection, rkey, cid)` for **every** record in the Space, as the host sees it. This includes the records that atomes skips (a record that fails the atomes lexicon check, or a collection atomes does not know): the host hashes them too, so without them the hash can never match. The server updates the set from the ops it reads (`prev` out, `cid` in) and rebuilds it at each full read. The 2,048-byte LtHash state of the set (`RepoCommit`, `@atproto/space`) can be stored next to it, so the check of section 4 does not hash every row again.
+  - Per record, the last write of the server: the `cid` that `applyWrites` returned, or "deleted" after its own `#delete` (a delete has no CID).
+
+  No rev mapping is needed beyond this: the instance rev stays the device sync rev (ADR 0012); the Space rev only says how far the server has read.
 
 ## 4. W2: reading outside writes with `listRepoOps`
 
-**Answer: `listRepoOps?space&repo&since=<rev>&limit≤1000&cursor&excludeValues` gives the ops after `since`, oldest first, with the commit at the end. The reference PDS keeps the log until account migration or `clearRecords`. An op has no author: tell atomes ops by CID.** [spec, code; bsky.social not checked]
+**Answer: `listRepoOps?space&repo&since=<rev>&limit≤1000&cursor&excludeValues` gives the ops after `since`, oldest first, with the commit at the end. The reference PDS keeps the log until account migration or `clearRecords`, but a host may cut it, and `listRepoOps` does not say so: compare the set hash with `commit.data` after the last page. An op has no author: compare the newest op of each record with the last write of the server.** [spec, code; bsky.social not checked]
 
 - Output: `{ ops: [{ rev, collection, rkey, cid | null, prev | null, value? }], commit: { ver, repo, space, rev, data }, cursor? }` ([`listRepoOps.json`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/lexicons/com/atproto/space/listRepoOps.json)). `cid: null` is a delete. `value` is left out for a delete, with `excludeValues`, or when the record changed again since (read the newest op for it). The cursor is `rev/idx`.
 - Errors: `InvalidCursor`, `SpaceNotFound`, `RepoNotFound`, `RepoTakendown`, `RepoSuspended`, `RepoDeactivated`, `InvalidSpaceMac`.
 - Auth: the reader's OAuth session with `read_self` is enough for their own repo; no space credential is needed ([`listRepoOps.ts` L19–28](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/pds/src/api/com/atproto/space/listRepoOps.ts#L19-L28)).
 - Log length: no time-based pruning of `space_record_oplog` in the reference PDS. `importRepo` clears it and sets a new rev "so a syncer finds its set hash no longer matches and resyncs from the full repo"; `clearRecords` clears it too [code]. bsky.social could prune with a job outside this code: unknown.
-- Truncation: after the last page, if `commit.rev` is not the rev of the last op applied, or `InvalidCursor` comes back, list the whole Space (`listRecords` per collection, or `getRepo`) and replace the instance copy (the Space wins).
-- Own ops: no author, app or client field in `opEntry`. The server compares the op `cid` with the CID it last wrote for that record (section 3). Same CID: its own write, skip. Another app that writes the same content makes the same CID, which changes nothing.
-- A record that fails the atomes lexicon check: skip it, keep the instance copy, add 1 to a count per Account and collection in the log, never the content (ADR 0024).
+- Truncation: `listRepoOps` reads the ops with a rev after `since` and does not check that `since` is still in the log. If the host removed the old end of the log and kept the new end, the last op still has the rev of the commit, so a rev check does not see the gap. The lexicon gives the check: the commit is "compared against its own set hash once it has applied the last page, which has no cursor" ([`listRepoOps.json`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/lexicons/com/atproto/space/listRepoOps.json)) [spec]. `@atproto/space` does it with `RepoCommit`: `applyOp` removes `(collection, rkey, prev)` and adds `(collection, rkey, cid)`, and `matches(commit)` compares the SHA-256 of the LtHash state with `commit.data` ([`repo-commit.ts`](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/space/src/repo-commit.ts)) [code]. Rule:
+  1. Apply every op of every page to the Space set of section 3, skipped records included.
+  2. After the last page (no cursor), compute the hash of the set and compare it with `commit.data`.
+  3. Match: save the set and `spaceRev = commit.rev`. Mismatch, or `InvalidCursor`: list the whole Space (`listRecords` per collection, or `getRepo`), rebuild the set from it, check the hash again, and replace the instance copy (the Space wins).
+- Own ops: no author, app or client field in `opEntry`. One read can hold several ops of one record, and a delete has no CID. So the server takes the **newest** op of each record in the read (ops come oldest first) and compares it with its last write for that record (section 3):
+  - newest op is a delete (`cid: null`) and the last write of the server is "deleted": its own delete, skip;
+  - newest op `cid` is the CID the server last wrote: its own write, skip;
+  - anything else is an outside write: apply the newest op (its `value`, or a delete). Only the newest op of a record has a `value`, so the older ops are never applied.
+
+  Another app that writes the same content makes the same CID, which changes nothing. Every op still goes into the set hash, own or not.
+- A record that fails the atomes lexicon check, or a collection atomes does not know: skip it for the instance (keep the instance copy), but keep its `(collection, rkey, cid)` in the Space set. Add 1 to a count per Account and collection in the log, never the content (ADR 0024).
 
 ## 5. Sync trigger
 
@@ -124,18 +150,18 @@ Proposed trigger:
 1. On a valid notification (token matches the hashed token of the Account): read `listRepoOps` since `spaceRev` with the OAuth session. Never apply the notification payload itself. A forged notification only causes one more read.
 2. On `#registrationExpired`: renew (`getDelegationToken`, `authorizeSpaceSync` with `notify`), then read.
 3. On `#spaceDeleted`: confirm with a read (`SpaceNotFound`/`SpaceDeleted`), stop the sync, keep the instance copy, show it in Settings.
-4. Safety net: the nightly watch reads `getLatestCommit` for each Account with a Space and reads ops when the rev changed. A device sync also checks it, at most once a minute per Account.
+4. Safety net: a nightly job inside the server (not `scripts/watch.ts`, section 6) reads `getLatestCommit` for each Account with a Space and reads ops when the rev or `data` changed. A device sync also checks it, at most once a minute per Account.
 
-Without notifications (bsky.social does not send them, or no public HTTPS endpoint), steps 4 alone keep the Space and the instance within a day, and within a minute while the reader uses the app.
+Without notifications (bsky.social does not send them, or no public HTTPS endpoint), step 4 alone keeps the Space and the instance within a day, and within a minute while the reader uses the app.
 
 ## 6. Session
 
 **Answer: yes, a nightly refresh keeps the session up to 2 years. On `invalid_grant` the OAuth client deletes the session; the server pauses the Space sync, keeps the outbox and asks for a new sign-in.** [code]
 
 - The reference authorization server accepts a refresh while the session is younger than 2 years and the last refresh is less than 3 months old ([`token-manager.ts` L447–448](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/token/token-manager.ts#L447-L448), [`oauth-constants.ts` L51–57](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-provider/src/oauth-constants.ts#L51-L57)). Each refresh moves the 3 months. Unchanged since spike 0003.
-- `client.restore(did)` refreshes only when the access token expired. The nightly refresh must call `client.restore(did, true)` to force it ([`oauth-client.ts` L486–489](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client/src/oauth-client.ts#L486-L489)). The nightly watch does not refresh sessions today.
+- `client.restore(did)` refreshes only when the access token expired. The nightly refresh must call `client.restore(did, true)` to force it ([`oauth-client.ts` L486–489](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client/src/oauth-client.ts#L486-L489)). Nothing refreshes sessions at night today.
 - `invalid_grant` on refresh: the client deletes the stored session and throws `TokenRefreshError` ([`session-getter.ts` L144](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client/src/session-getter.ts#L144)). It can come at any time (revoked in the PDS settings, account moved, host reset). The server then keeps the outbox, stops reading, and Home asks the reader to sign in again (ADR 0024, "Session"). The delegation token and notification renewal need the session too.
-- Only one process refreshes (`requestLocalLock`, ADR 0007): two refreshes at once revoke the session.
+- Only one process refreshes (`requestLocalLock`, ADR 0007): two refreshes at once revoke the session. `requestLocalLock` is a lock inside one process, and `scripts/watch.ts` is a separate process that never opens `auth.sqlite`. So the nightly refresh and the nightly Space read (section 5, step 4) are a job inside the server process, not part of the nightly watch.
 
 ## 7. Limits and the time to copy 2,000 records
 
@@ -157,13 +183,13 @@ Without notifications (bsky.social does not send them, or no public HTTPS endpoi
 
 ## 9. Package changes
 
-**Answer: `@atproto/lexicon` 0.7.25 has no breaking change. `@atproto/oauth-client-node` 0.6 changes the key types and 0.7 changes the default `safeFetch`. `@atproto/api` 0.34 types `fetchHandler` as a path only, which the repo already uses. Not run: the upgrade is ATO-215.** [code]
+**Answer: `@atproto/lexicon` 0.7.25 has no breaking change. `@atproto/oauth-client-node` 0.6 changes the key types and 0.7 changes the default `safeFetch`. `@atproto/api` 0.34 types `fetchHandler` as a path only, which the repo already uses. Not run here: the package change is ATO-215 (PR #207), which installs `lexicon` 0.7.25, `oauth-client-node` 0.6.1, `syntax` 0.8.0 and `fetch-node` 0.6.1. `oauth-client-node` 0.7.0 and `@atproto/api` come with the `SpaceHost` adapter, if it needs them.** [code]
 
 | Package | Repo now | Target | What changes for atomes |
 |---|---|---|---|
 | `@atproto/lexicon` | `^0.7.19` | 0.7.25 | Patches only. 0.7.23 adds the `space-ref` format and `space` definitions; 0.7.24 makes `lexToIpld` and friends non-recursive ([CHANGELOG](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/lexicon/CHANGELOG.md)). `Lexicons` and `parseLexiconDoc` (`records.ts`, `profile-record.ts`) keep their API |
-| `@atproto/oauth-client-node` | `^0.5.16` | **0.7.0** | 0.6.0 ([#6148](https://github.com/bluesky-social/atproto/pull/6148)): `Key`, `Keyset`, `JoseKey` no longer generic; the `Key` constructor validates the JWK and freezes it; `Key#isActive()` removed; `clockTolerance` in seconds. The cast `Parameters<typeof JoseKey.fromJWK>[0]` in `oauth.ts` may need a change, and the private key setting must pass `jwkSchema`. 0.7.0 ([#6213](https://github.com/bluesky-social/atproto/pull/6213)): the default `safeFetch` refuses `http:` and private addresses; `oauth-client` 0.12 makes `safeFetch` required outside browsers (the default covers it) and removes the protected `createSession` (the repo does not subclass). Through `oauth-client` 0.10: a malformed stored session is deleted and reported, not a `TypeError` ([CHANGELOG](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client-node/CHANGELOG.md)) |
-| `@atproto/api` | not used | 0.34.2 or later | New. 0.34.0 ([#5593](https://github.com/bluesky-social/atproto/pull/5593)) types `fetchHandler` as a path only (`/${string}`); use `fetch()` for another origin. `public-repo.ts` and `oauth.ts` already pass a path. 0.33.0 only adds post history; 0.34.2 only bumps lexicon and xrpc ([CHANGELOG](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/api/CHANGELOG.md)) |
+| `@atproto/oauth-client-node` | `^0.5.16` | **0.6.1** now (PR #207); 0.7.0 with the adapter, if needed | 0.6.0 ([#6148](https://github.com/bluesky-social/atproto/pull/6148)): `Key`, `Keyset`, `JoseKey` no longer generic; the `Key` constructor validates the JWK and freezes it; `Key#isActive()` removed; `clockTolerance` in seconds. The cast `Parameters<typeof JoseKey.fromJWK>[0]` in `oauth.ts` may need a change, and the private key setting must pass `jwkSchema`. 0.7.0 ([#6213](https://github.com/bluesky-social/atproto/pull/6213)): the default `safeFetch` refuses `http:` and private addresses; `oauth-client` 0.12 makes `safeFetch` required outside browsers (the default covers it) and removes the protected `createSession` (the repo does not subclass). Through `oauth-client` 0.10: a malformed stored session is deleted and reported, not a `TypeError` ([CHANGELOG](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/oauth/oauth-client-node/CHANGELOG.md)) |
+| `@atproto/api` | not used | 0.34.2 or later, with the adapter (PR #207 does not add it) | New. 0.34.0 ([#5593](https://github.com/bluesky-social/atproto/pull/5593)) types `fetchHandler` as a path only (`/${string}`); use `fetch()` for another origin. `public-repo.ts` and `oauth.ts` already pass a path. 0.33.0 only adds post history; 0.34.2 only bumps lexicon and xrpc ([CHANGELOG](https://github.com/bluesky-social/atproto/blob/ffb1c16a9db8ce50130efab334747d501015afb2/packages/api/CHANGELOG.md)) |
 
 `@atproto/lex-space` 0.2.0 (`SpaceClient`, `SpaceReader`) handles space credentials, delegation and notification renewal. ATO-216 can use it in the `SpaceHost` adapter instead of writing that flow; it needs both `fetch` and `safeFetch`.
 
@@ -171,7 +197,7 @@ Without notifications (bsky.social does not send them, or no public HTTPS endpoi
 
 **W1 (server is the only writer): go.** It is the only safe choice without `swapRecord`. Devices keep writing to the instance (409 on a stale write, ADR 0012).
 
-**W2 (read outside writes, the Space wins): go, with the CID filter and the full resync.** The risk is an app other than atomes that writes `app.atomes.*` records to the reader's `app.atomes.library` Space, and that the reader allowed to. Today no such app is known, so the chance is low. The impact per record type, if such an app and atomes write the same record at about the same time (one change is lost, no error):
+**W2 (read outside writes, the Space wins): go, with the newest-op filter, the set-hash check after each read and the full resync.** The risk is an app other than atomes that writes `app.atomes.*` records to the reader's `app.atomes.library` Space, and that the reader allowed to. Today no such app is known, so the chance is low. The impact per record type, if such an app and atomes write the same record at about the same time (one change is lost, no error):
 
 | Record type | What a lost change costs | Risk |
 |---|---|---|
@@ -192,13 +218,13 @@ Each step runs on staging (public HTTPS), with the test account on bsky.social. 
 
 | # | Step | Expected | Ticket that depends on it | Default until then |
 |---|---|---|---|---|
-| 1 | `curl -i https://<test account PDS>/xrpc/com.atproto.space.listSpaces` with no token | 401 | ATO-216 (capability check) | 401 means Spaces; anything else means no Spaces |
+| 1 | Read the PDS host from the DID document of the test account. `curl -i 'https://<PDS host>/xrpc/com.atproto.space.listSpaces?limit=0'` with no token; then the same call without `?limit=0`; then `?limit=0` on `https://bsky.social` (the entryway) | With `limit=0`: 400, `error: "InvalidRequest"`, message `Invalid com.atproto.space.listSpaces params: …`. Without it: 401 (so 401 alone tells nothing). Entryway: any answer, written down | ATO-216 (capability check) | The rule of section 2; unknown hides the Space line |
 | 2 | Sign in with the space scope of section 1 (client metadata updated on staging); screenshot the consent screen | No `invalid_scope` without a published lexicon; card "Spaces" | ATO-216 (Settings lines, sign-in) | Named collections, no lexicon published |
 | 3 | `createSpace` (personal, `skey=self`), `putRecord`, `getRecord`, `listRecords`, `applyWrites` with 200 creates, `deleteSpace` | Outputs and errors as in section 1 | `SpaceHost` adapter | Shapes of section 1 |
 | 4 | Read the `ratelimit-*` headers of an `applyWrites` call | `ratelimit-limit: 5000` for the hour | Background copy | 5,000/h and 35,000/day, half used |
 | 5 | `authorizeSpaceSync` with `notify` to the staging endpoint; write a record from another client; wait 10 min and write again | `confirmRegistration` call, then `#repoWrite`, then `#registrationExpired` | `SpaceSync` trigger | Nightly read and device check only |
-| 6 | `listRepoOps` with no `since` on the test Space after a week | The first op of the week is still there | `SpaceSync` truncation handling | Full resync on rev mismatch |
-| 7 | Revoke the app in the bsky.social settings, then run the nightly refresh | `invalid_grant`, session deleted | Session handling | Pause sync, ask to sign in again |
+| 6 | `listRepoOps` with no `since` on the test Space after a week; build the set hash from the ops (`RepoCommit.applyOps`) and compare it with `commit.data` | The first op of the week is still there; the hash matches | `SpaceSync` truncation handling | Set-hash check after each read; full resync on a mismatch |
+| 7 | Revoke the app in the bsky.social settings, then run the nightly refresh job of the server | `invalid_grant`, session deleted | Session handling | Pause sync, ask to sign in again |
 
 ## Risks and open questions
 
@@ -211,6 +237,8 @@ Each step runs on staging (public HTTPS), with the test account on bsky.social. 
 | 5 | The copy of a large Library takes hours | The reader waits; Settings must show progress | Background outbox, half the hourly budget |
 | 6 | Batches over 1 MB fail | Copy stops on large Labels | Cut batches by size as well as by 200 writes |
 | 7 | The spec page is not written yet; it points to proposal 0016 ([spec](https://atproto.com/specs/space)) | The beta can still change | Pin package versions; read the CHANGELOG at each upgrade |
+| 8 | The capability probe rests on the order of the checks (parameters before authentication) in the XRPC server | A host with an entryway in front, or a later PDS that checks authentication first, gives a false no: the reader does not see the Space line | Live step 1; unknown and no both hide the line, so no false yes |
+| 9 | The set hash covers every record in the Space, skipped records included | A server that keeps only the records it stores never matches, and reads the whole Space each time | Keep `(collection, rkey, cid)` for every record (section 3) |
 
 ## Method
 
