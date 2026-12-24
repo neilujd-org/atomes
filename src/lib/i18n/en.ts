@@ -12,7 +12,7 @@ export const en = {
   // Frame (AppShell, ConnectionStatus, toasts)
   'nav.main': 'Main',
   'nav.brand': 'Atomes, Home',
-  'nav.search': 'Search the Library',
+  'nav.search': 'Search',
   'nav.check-book': 'Check a book',
   'nav.home': 'Home',
   'nav.library': 'Library',
@@ -26,7 +26,8 @@ export const en = {
   'nav.collapse': 'Collapse the sidebar',
   'nav.expand': 'Open the sidebar',
   'menu.title': 'Go to',
-  'menu.words': 'A screen or a setting',
+  'menu.words': 'A screen, a book, a Series',
+  'menu.reading': 'Reading your Library…',
   'menu.search': (words: string) => `Search for “${words}”`,
   'menu.found': (count: number) => (count === 1 ? '1 result' : `${number(count)} results`),
   'common.close': 'Close',
