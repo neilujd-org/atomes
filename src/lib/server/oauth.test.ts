@@ -68,7 +68,7 @@ test('authorize asks the PDS for the identity only, or for write access, as the 
 // before 0.6) still works, so the upgrade signs no reader out. 0.5.16 stored the
 // DPoP key as `privateJwk` of a generated key: kty, crv, x, y and d only, no
 // "alg" and no "kid" (the members node:crypto exports). No PDS is called: the
-// stub answers the authorization server metadata and the write.
+// stub answers the authorization server metadata and the record list (a read).
 test('a session stored by the previous OAuth client restores and signs its DPoP proofs with the stored key', async () => {
   const pds = 'https://pds.test';
   const did = 'did:plc:abcdefghijklmnopqrstuvwx';
@@ -117,9 +117,9 @@ test('a session stored by the previous OAuth client restores and signs its DPoP 
     const repo = await repoAccess(client, grantsRetiredSharing, retiredSharedCollections).repoOf(did);
     await repo!.list(retiredSharedCollections[0]);
 
-    const write = asked.find(({ url }) => url.startsWith(`${pds}/xrpc/`))!;
-    expect(write.authorization).toBe('DPoP access-token');
-    const [header, payload, signature] = write.dpop!.split('.');
+    const listCall = asked.find(({ url }) => url.startsWith(`${pds}/xrpc/`))!;
+    expect(listCall.authorization).toBe('DPoP access-token');
+    const [header, payload, signature] = listCall.dpop!.split('.');
     const { jwk: proofKey } = JSON.parse(Buffer.from(header, 'base64url').toString()) as { jwk: JsonWebKey };
     expect(proofKey).toMatchObject({ x: dpopJwk.x, y: dpopJwk.y });
     const signed = verify('sha256', Buffer.from(`${header}.${payload}`), { key: createPublicKey({ key: dpopJwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url'));
