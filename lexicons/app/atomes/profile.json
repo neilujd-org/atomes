@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "The Public Profile of a reader, published on their AT Protocol Account when they ask for it (ADR 0022): the display name and which parts of the Library the Profile shows. One per account: the record key is `self`. Not a Library record: the instance never stores it as one, and it is never Shared by category. Never says anything about Loans, Hidden marks, Guests or Gift Check.",
+      "description": "The Public Profile of a reader, published on their AT Protocol Account when they ask for it (ADR 0022): the display name, which parts of the Library the Profile shows and, with Statistics on, their counts. One per account: the record key is `self`. Not a Library record: the instance never stores it as one, and it is never Shared by category. Never says anything about Loans, Hidden marks, Guests or Gift Check.",
       "key": "literal:self",
       "record": {
         "type": "object",
@@ -22,6 +22,10 @@
             "type": "ref",
             "ref": "#parts"
           },
+          "counts": {
+            "type": "ref",
+            "ref": "#counts"
+          },
           "updatedAt": { "type": "string", "format": "datetime" }
         }
       }
@@ -35,7 +39,28 @@
         "statuses": { "type": "boolean", "description": "Reading Statuses." },
         "toBuy": { "type": "boolean", "description": "To Buy." },
         "follows": { "type": "boolean", "description": "Followed Series." },
-        "statistics": { "type": "boolean", "description": "Statistics, counted from the records of the other parts." }
+        "statistics": { "type": "boolean", "description": "Statistics: numbers that count the whole Library without what the reader Hid, whatever the other parts (ADR 0022)." }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "description": "Numbers of the Statistics of the Profile, counted again at each publish; only when `parts.statistics` is true (ATO-225). They count the whole Library without what the reader Hid, whatever the other parts, as the Profile page does (ADR 0022). Never says which books.",
+      "required": ["owned", "readPerYear"],
+      "properties": {
+        "owned": { "type": "integer", "minimum": 0, "description": "The Copies the reader has; an omnibus counts once." },
+        "readPerYear": {
+          "type": "array",
+          "description": "The reads finished in each year, Earlier Reads included, the oldest year first. A year with no read finished is left out, and so is a read with no finish day.",
+          "items": { "type": "ref", "ref": "#yearReads" }
+        }
+      }
+    },
+    "yearReads": {
+      "type": "object",
+      "required": ["year", "read"],
+      "properties": {
+        "year": { "type": "integer", "description": "A calendar year, as the reader's days give it." },
+        "read": { "type": "integer", "minimum": 1 }
       }
     }
   }

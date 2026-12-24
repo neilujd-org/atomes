@@ -9,7 +9,7 @@ You do not host a Space. A Space is a part of an AT Protocol Account, so your PD
 | | Today | With "M17 · Spaces" ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), proposed) |
 |---|---|---|
 | Sign in | You sign in with your handle, on the page of your PDS. Atomes never sees your password. | Same. |
-| Public Profile | When your Audience is Public, Atomes can publish what your Profile shows on your AT Protocol Account (Settings, "Also publish on my AT Protocol Account"). | Same. |
+| Public Profile | When your Audience is Public, Atomes can publish what your Profile shows on your AT Protocol Account, and with Statistics on, the number of books you own and the number you read each year (Settings, "Also publish on my AT Protocol Account"). | Same. |
 | Library | The Atomes instance keeps your whole Library. Nothing goes to your PDS without the publish switch. | You can press "Copy to my Space". Your Space is then the home of your Library, and the instance keeps a working copy. |
 
 The Atomes instance always keeps your full Library, also with a Space: the nightly watch, Gift Check, Guests and the Shared Audience run on the server ([ADR 0024](https://github.com/neilujd-org/atomes/blob/main/docs/adr/0024-library-in-the-readers-own-space-on-request.md), "Where the Library lives"). A PDS of your own gives you control of your AT Protocol Account and of what Atomes publishes. It does not hide your Library from the Atomes instance.
@@ -121,7 +121,7 @@ An Account has one AT Protocol Account. There is no unlink: once linked, the row
 1. In Settings, set your Audience to Public and give a display name.
 2. Turn on "Also publish on my AT Protocol Account" and confirm. The first time, your PDS asks you to allow Atomes to write these records; then you come back to Settings and Atomes publishes.
 
-Atomes then writes what your Profile shows to these collections of your AT Protocol Account: `app.atomes.copy`, `app.atomes.readingStatus`, `app.atomes.follow`, `app.atomes.toBuy` and `app.atomes.profile`. Loans, Labels, Hidden marks, Guests and Gift Check settings never leave Atomes. These records are public: anyone can read them, also on your own PDS.
+Atomes then writes what your Profile shows to these collections of your AT Protocol Account: `app.atomes.copy`, `app.atomes.readingStatus`, `app.atomes.follow`, `app.atomes.toBuy` and `app.atomes.profile`. Loans, Labels, Hidden marks, Guests and Gift Check settings never leave Atomes. With Statistics on, `app.atomes.profile` also holds the number of books you own and the number you read each year, without the Works you Hide. These records are public: anyone can read them, also on your own PDS.
 
 When you leave Public or stop publishing, Atomes turns the switch off and asks your PDS to delete every record that it published. A delete is only a request: other apps may have kept a copy. While you publish, each sign-in with your AT Protocol account asks for this permission again: a new sign-in replaces the permissions of the one before.
 

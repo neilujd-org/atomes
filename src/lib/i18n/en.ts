@@ -12,7 +12,7 @@ export const en = {
   // Frame (AppShell, ConnectionStatus, toasts)
   'nav.main': 'Main',
   'nav.brand': 'Atomes, Home',
-  'nav.search': 'Search the Library',
+  'nav.search': 'Search',
   'nav.check-book': 'Check a book',
   'nav.home': 'Home',
   'nav.library': 'Library',
@@ -26,7 +26,8 @@ export const en = {
   'nav.collapse': 'Collapse the sidebar',
   'nav.expand': 'Open the sidebar',
   'menu.title': 'Go to',
-  'menu.words': 'A screen or a setting',
+  'menu.words': 'A screen, a book, a Series',
+  'menu.reading': 'Reading your Library…',
   'menu.search': (words: string) => `Search for “${words}”`,
   'menu.found': (count: number) => (count === 1 ? '1 result' : `${number(count)} results`),
   'common.close': 'Close',
@@ -329,13 +330,13 @@ What this instance keeps: ${privacy}`,
   'profile.save': 'Save the Profile',
   'publish.title': 'Also publish on my AT Protocol Account',
   'publish.hint':
-    'Only a Public Profile. Atomes puts what your Profile shows, and your display name, on your AT Protocol Account. Loans, Hidden marks, Guests and Gift Check settings never leave Atomes.',
+    'Only a Public Profile. Atomes puts what your Profile shows, and your display name, on your AT Protocol Account. With Statistics on, it also puts the number of books you own and the number you read each year, without the Works you Hide. Loans, Hidden marks, Guests and Gift Check settings never leave Atomes.',
   'publish.on': 'Published: public to the whole network.',
   'publish.off': 'Not published.',
   'publish.published': 'Profile published on your AT Protocol Account.',
   'publish.confirm-title': 'Publish on your AT Protocol Account?',
   'publish.confirm-text':
-    'Atomes puts what your Profile shows on your AT Protocol Account, with your display name. It is public to the whole network: anyone can read it, with no Atomes account, and see that it is yours. If you stop, Atomes asks your account to delete it, but a delete is only a request: other apps may have kept a copy.',
+    'Atomes puts what your Profile shows on your AT Protocol Account, with your display name. With Statistics on, it also puts the number of books you own and the number you read each year, without the Works you Hide. It is public to the whole network: anyone can read it, with no Atomes account, and see that it is yours. If you stop, Atomes asks your account to delete it, but a delete is only a request: other apps may have kept a copy.',
   'publish.confirm': 'Publish',
   'publish.stop-title': 'Stop publishing?',
   'publish.stop-text': 'Atomes asks your AT Protocol Account to delete everything it published. A delete is only a request: copies held by others may stay.',
@@ -1204,7 +1205,7 @@ What this instance keeps: ${privacy}`,
   'privacy.profile-gift-check':
     'Gift Check is an option of your Profile, with any Audience. A visitor gives an ISBN and learns whether you have it, have another Edition, want it (it is on To Buy) or do not have it. A Work you Hide always answers "doesn\'t have it". No visitor learns a Reading Status. To limit abuse, a visitor can make 10 checks a day per Profile, and 100 a day in total; for this, the instance keeps the visitor only as a hash until the day ends. You see only how many checks were made in the last 30 days, never who asked or what.',
   'privacy.profile-published':
-    'Only a Public Profile can also be published on your AT Protocol account: the records it shows and a profile record. They are then public to the whole network, other apps can copy them, and a delete is only a request. Loans, Hidden marks, Guests and Gift Check settings never go to your AT Protocol account. Nothing is published until you turn it on.',
+    'Only a Public Profile can also be published on your AT Protocol account: the records it shows and a profile record. With Statistics on, the profile record also holds the number of books you own and the number you read each year, without the Works you Hide. They are then public to the whole network, other apps can copy them, and a delete is only a request. Loans, Hidden marks, Guests and Gift Check settings never go to your AT Protocol account. Nothing is published until you turn it on.',
   'privacy.profile-ended':
     'Before Profiles, you could Share categories on your AT Protocol account. That ended: every Library started Private, and Atomes deletes the records that were Shared. It cannot delete the copies others hold.',
   'privacy.basis-heading': 'Why',
@@ -1218,7 +1219,7 @@ What this instance keeps: ${privacy}`,
     'If you do not use your Account for 2 years, the instance deletes it, with the same delete as "Delete my account". The 2 years count from your last active day, or from the day you signed up. If your Account has an email address, you get one mail 30 days before; using the instance in that time keeps your Account. With no email address, nothing can warn you: the Account is deleted after 2 years, with no warning. The Account of an Admin is not deleted this way.',
   'privacy.rights-backups': 'The encrypted backups still hold it for up to 30 days.',
   'privacy.requests': 'For any other request, write to the contact above.',
-  'privacy.updated': 'Last change: 22 December 2026.',
+  'privacy.updated': 'Last change: 24 December 2026.',
   // Legal notice (src/pages/legal.astro, CORE-160), approved by the owner on
   // 2026-11-19 (CORE-162). A change to it needs the owner's approval and a new date.
   'legal.title': 'Legal notice',
