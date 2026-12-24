@@ -5,6 +5,7 @@
 // the record key `self`.
 import { Lexicons, parseLexiconDoc } from '@atproto/lexicon';
 import profileLexicon from '../../../lexicons/app/atomes/profile.json';
+import type { Statistics } from './stats';
 import type { Parts } from './visible';
 
 export const profileCollection = 'app.atomes.profile';
@@ -17,9 +18,21 @@ export interface PublishedProfile {
   displayName: string;
   // Loans are never published: the part is left out.
   parts: Omit<Parts, 'loans'>;
+  // Only with the Statistics part on (ATO-225).
+  counts?: ProfileCounts;
   updatedAt: string;
 }
 
-export function publishedProfile(name: string, { owned, statuses, toBuy, follows, statistics }: Parts, now: Date): PublishedProfile {
-  return { $type: profileCollection, displayName: name, parts: { owned, statuses, toBuy, follows, statistics }, updatedAt: now.toISOString() };
+export interface ProfileCounts {
+  owned: number;
+  readPerYear: { year: number; read: number }[];
+}
+
+// The numbers of the Profile Statistics (profileStatistics) that the record carries.
+export function profileCounts({ owned, columns }: Statistics): ProfileCounts {
+  return { owned: owned.copies, readPerYear: columns.groups.filter(({ read }) => read > 0).map(({ at, read }) => ({ year: Number(at), read })) };
+}
+
+export function publishedProfile(name: string, { owned, statuses, toBuy, follows, statistics }: Parts, now: Date, counts?: ProfileCounts): PublishedProfile {
+  return { $type: profileCollection, displayName: name, parts: { owned, statuses, toBuy, follows, statistics }, ...(counts && { counts }), updatedAt: now.toISOString() };
 }
