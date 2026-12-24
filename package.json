@@ -1,7 +1,7 @@
 {
   "name": "atomes",
   "type": "module",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "packageManager": "bun@1.4.4",
   "engines": {
