@@ -1,6 +1,6 @@
 # Private by default, stored in an atproto Space
 
-Status: accepted. Amended by ADR 0022 (2026-11-28). ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted. Amended by ADR 0022 (2026-11-28). Amended by ADR 0024 (accepted 2026-12-24).
 
 The Library is Private by default; the reader chooses what to share, by category with per-Work exceptions. Ordinary AT Protocol records are readable by anyone and are broadcast to relays, so app-level sign-in can't protect them. Private records therefore go into a one-member atproto Space on the reader's PDS. Shared records are ordinary public records using the same record types, so sharing something means moving the record. We build on Spaces while it is still alpha (opened August 2026), against Bluesky's hosted alpha PDS with test data only, because the alpha may break or wipe data. Real data, our own PDS and other readers wait for the general release.
 

@@ -1,6 +1,6 @@
 # A reader has an Atomes Account; the AT Protocol account is optional
 
-Status: accepted (2026-11-13). Supersedes ADR 0001. Amends ADR 0003, ADR 0011, ADR 0012 and ADR 0013. Amended by ADR 0020 (2026-11-20), ADR 0022 (2026-11-28), ADR 0025 (2026-12-07) and the amendment of 2026-12-22 (ATO-78). Built in milestone "M9 · Accounts". ADR 0024 (proposed, 2026-12-07) would amend it.
+Status: accepted (2026-11-13). Supersedes ADR 0001. Amends ADR 0003, ADR 0011, ADR 0012 and ADR 0013. Amended by ADR 0020 (2026-11-20), ADR 0022 (2026-11-28), ADR 0025 (2026-12-07) and the amendment of 2026-12-22 (ATO-78). Built in milestone "M9 · Accounts". Amended by ADR 0024 (accepted 2026-12-24).
 
 Atomes must serve readers who are not technical. A code audit on 2026-11-13 showed what the PDS does today: it is the only way to sign in, and it receives an optional public copy of the **Shared** records. Every record already lives on the instance (ADR 0012), nothing is read back from a PDS, and a person with no AT Protocol account, or whose DID is not on the allow-list, cannot enter. So the requirement costs the target reader an account they do not have and gives them nothing. Decision: the instance is the permanent home of the Library, a reader signs in to an Atomes **Account**, and an **AT Protocol Account** is an optional link that gives a second way to sign in and the right to share.
 
