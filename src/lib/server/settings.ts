@@ -41,6 +41,10 @@ export interface Settings {
   // no Account sends an Access Request that an Admin answers in the admin panel;
   // `off` (default) answers 404 there and shows no link to it.
   accessRequests: boolean;
+  // SPACES (ADR 0024): `on` lets a reader whose PDS has Spaces keep their
+  // Library in their own Space too, from Settings "Your data"; `off` (default)
+  // shows nothing about Spaces and makes no Space call.
+  spaces: boolean;
 }
 
 // No parameter property (`readonly problems` in the constructor): Node's type
@@ -126,6 +130,13 @@ export function readSettings(env: Record<string, string | undefined>, { sendsMai
   const requests = env.ACCESS_REQUESTS?.trim() || 'off';
   if (requests !== 'on' && requests !== 'off') problems.push(`ACCESS_REQUESTS must be on or off. Found: ${requests}`);
 
+  const spacesValue = env.SPACES?.trim() || 'off';
+  if (spacesValue !== 'on' && spacesValue !== 'off') problems.push(`SPACES must be on or off. Found: ${spacesValue}`);
+
+  // Development and E2E only (space-host.fake.ts): a built server ignores it, as CATALOG_SOURCES.
+  const spaceHost = env.SPACE_HOST?.trim();
+  if (env.NODE_ENV === 'development' && spaceHost && spaceHost !== 'fake') problems.push(`SPACE_HOST must be fake, or not set. Found: ${spaceHost}`);
+
   const scriptUrl = env.RYBBIT_SCRIPT_URL?.trim();
   const siteId = env.RYBBIT_SITE_ID?.trim();
   if (Boolean(scriptUrl) !== Boolean(siteId)) {
@@ -162,6 +173,7 @@ export function readSettings(env: Record<string, string | undefined>, { sendsMai
     previewAccountEmail,
     landingPage: landingPage(env),
     accessRequests: accessRequests(env),
+    spaces: spaces(env),
   };
 }
 
@@ -174,6 +186,11 @@ export function landingPage(env: Record<string, string | undefined>): boolean {
 // Whether this instance takes Access Requests (ADR 0025), read as landingPage.
 export function accessRequests(env: Record<string, string | undefined>): boolean {
   return env.ACCESS_REQUESTS?.trim() === 'on';
+}
+
+// Whether this instance offers Spaces (ADR 0024), read as landingPage.
+export function spaces(env: Record<string, string | undefined>): boolean {
+  return env.SPACES?.trim() === 'on';
 }
 
 // The Rybbit script that measures the audience of the pages (cookieless, self-hosted

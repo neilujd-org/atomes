@@ -6,11 +6,13 @@ import BookImport from '../islands/BookImport';
 import Experimental from '../islands/Experimental';
 import GuestMail from '../islands/GuestMail';
 import Profile from '../islands/Profile';
+import SpaceLine from '../islands/SpaceLine';
 import AppShell from '../layouts/AppShell.astro';
 import { version } from '../../package.json';
 import { languageCookie, parseLanguage, requestLanguage, translator } from '../lib/i18n/i18n';
 import { nativeLanguageName, preferredLanguages } from '../lib/catalog/languages';
 import { landingPage } from '../lib/server/settings';
+import { spacesOn } from '../lib/server/instance';
 import { isSettingsSection, sectionTitle } from '../lib/settings-sections';
 import '../styles/hidden.css';
 
@@ -18,6 +20,7 @@ const appLanguage = requestLanguage(Astro.request);
 const t = translator(appLanguage);
 // The Landing page (M12) exists only when the instance has it.
 const landing = landingPage(process.env);
+const spaces = spacesOn(Astro.request);
 // The open section (ATO-264): settings/[section].astro serves its address; none on the list.
 const path = /^\/settings\/([a-z]+)\/?$/.exec(Astro.originPathname)?.[1];
 const section = isSettingsSection(path) ? path : undefined;
@@ -271,6 +274,8 @@ const pickers: { name: string; label: string; hint: string; checked: string; opt
         <p class="row-error" data-import-error role="alert" hidden></p>
         <!-- Import from BookHive (ATO-196): src/islands/BookImport.tsx. -->
         <BookImport client:only="preact" />
+        <!-- The Space line (ADR 0024), only with SPACES=on: src/islands/SpaceLine.tsx. -->
+        {spaces && <SpaceLine client:only="preact" />}
         <div class="row">
           <div>
             <p class="row-label">{t('settings.delete')}</p>

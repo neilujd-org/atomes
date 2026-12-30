@@ -69,7 +69,7 @@ const writeGapMs = 250;
 // When the limit resets, from the answer: `RateLimit-Reset` (the PDS sends a
 // Unix time in seconds; a small number is read as seconds from now, as in the
 // IETF draft), else `Retry-After` (seconds).
-function resetOf(response: Response, now: number): number | undefined {
+export function resetOf(response: Response, now: number): number | undefined {
   const reset = Number(response.headers.get('ratelimit-reset') ?? Number.NaN);
   if (Number.isFinite(reset) && reset > 0) return reset > 1e9 ? reset * 1000 : now + reset * 1000;
   const after = Number(response.headers.get('retry-after') ?? Number.NaN);

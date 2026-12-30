@@ -249,13 +249,18 @@ async function finishLink(request: Request, { oauth, store, accounts, onSignedIn
 // GET /dev/sign-in-as, development only: a browser session for the Account of
 // `did` (default: did:plc:testreader) with no PDS, so agents and the E2E
 // readers can test the app. The Account is made at its first sign-in with no
-// Invite. The Library API reads only the browser session. A value that is not
-// a DID gets 400 and nothing is written.
-export function signInAs(request: Request, { store, accounts }: { store: AuthStore; accounts: Pick<Accounts, 'ofDid'> }): Response {
+// Invite. The Library API reads only the browser session. `?email=` signs in
+// an Account with an email address and no AT Protocol Account instead. A value
+// that is not a DID or an address gets 400 and nothing is written.
+export function signInAs(request: Request, { store, accounts }: { store: AuthStore; accounts: Pick<Accounts, 'ofDid' | 'ofEmail'> }): Response {
   const query = new URL(request.url).searchParams;
+  const email = query.get('email');
   const did = query.get('did') ?? 'did:plc:testreader';
-  if (!/^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$/.test(did)) return new Response(null, { status: 400 });
-  const { cookie } = store.openBrowserSession({ account: accounts.ofDid(did as Did), handle: query.get('handle') ?? 'test.reader' });
+  if (email !== null ? !/^[a-z0-9._+-]+@[a-z0-9.-]+$/.test(email) : !/^did:[a-z0-9]+:[A-Za-z0-9._:%-]+$/.test(did)) return new Response(null, { status: 400 });
+  const { cookie } =
+    email !== null
+      ? store.openBrowserSession({ account: accounts.ofEmail(email), handle: '' })
+      : store.openBrowserSession({ account: accounts.ofDid(did as Did), handle: query.get('handle') ?? 'test.reader' });
   return goTo('/library', [sessionCookieHeader(cookie, browserSessionLifetimeMs / 1000)]);
 }
 

@@ -5,9 +5,9 @@
 // is accepted only because the page exists only on the dev server, on 127.0.0.1.
 import type { APIRoute } from 'astro';
 import { signInAs } from '../../lib/server/auth';
-import { authDeps } from '../../lib/server/instance';
+import { accountStore, authDeps } from '../../lib/server/instance';
 
 export const GET: APIRoute = async ({ request }) => {
   if (!import.meta.env.DEV) return new Response(null, { status: 404 });
-  return signInAs(request, await authDeps());
+  return signInAs(request, { store: (await authDeps()).store, accounts: accountStore() });
 };

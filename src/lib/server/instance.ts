@@ -7,7 +7,7 @@ import { createTransport } from 'nodemailer';
 import { createAccessRequests, type AccessRequests } from './access-requests';
 import type { Language } from '../i18n/i18n';
 import { createAccounts, type AccountId, type Accounts } from './accounts';
-import type { AuthDeps } from './auth';
+import { cookieOf, type AuthDeps } from './auth';
 import { createAuthStore } from './auth-store';
 import type { EmailSignInDeps } from './email-sign-in';
 import { createExperimental, type Experimental } from './experimental';
@@ -23,11 +23,13 @@ import { createGuests, type Guests } from './guests';
 import { createGiftChecks, type GiftChecks } from './gift-checks';
 import { createProfiles, type Profiles } from './profile';
 import { authSteps, librarySteps } from './migrations';
-import { createOAuthClient, oauthPort, repoAccess } from './oauth';
+import { createSafeFetch } from '@atproto-labs/fetch-node';
+import { createOAuthClient, oauthPort, repoAccess, spaceHosts as oauthSpaceHosts } from './oauth';
+import type { SpaceHosts } from './space-host';
 import { createPushSubscriptions, type PushSubscriptions } from './push';
 import { createRoles, type Roles } from './roles';
 import { secretBox } from './secret-box';
-import { settings } from './settings';
+import { settings, spaces as spacesSetting } from './settings';
 import type { Edition } from '../catalog/catalog';
 import { publishedCollections } from '../sharing/published';
 import { createPublishing, type Publishing } from './publishing';
@@ -54,10 +56,31 @@ let publishing: Promise<Publishing> | undefined;
 let auth: Promise<AuthDeps & { client: NodeOAuthClient }> | undefined;
 let migrated: string | undefined;
 let emailSignIn: Promise<EmailSignInDeps> | undefined;
+let spaces: Promise<SpaceHosts> | undefined;
 
 // Development only (import.meta.env.DEV, fixed at build time): the mails of
 // the dev server, read on /dev/outbox. No mail leaves it.
 export const outbox = devOutbox();
+
+// The Space hosts of the readers (ADR 0024). Development only, with
+// SPACE_HOST=fake: the in-memory fake, for the whole process. The check is on
+// import.meta.env.DEV, fixed at build time: a built server never holds the fake.
+export function spaceHosts(): Promise<SpaceHosts> {
+  spaces ??=
+    import.meta.env.DEV && process.env.SPACE_HOST === 'fake'
+      ? import('./space-host.fake').then(({ fakeSpaceHosts }) => fakeSpaceHosts())
+      : // https only, public addresses only, 10 s: the PDS address comes from a DID document.
+        authDeps().then(({ client }) => oauthSpaceHosts(client, createSafeFetch({ responseMaxSize: 64 * 1024, timeout: 10_000 })));
+  return spaces;
+}
+
+// Whether this request sees Spaces: SPACES=on. Development only, with
+// SPACE_HOST=fake: the cookie `atomes-dev-spaces=on|off` wins for that browser,
+// so the E2E server keeps SPACES off for every other spec (e2e/spaces.spec.ts).
+export function spacesOn(request: Request): boolean {
+  const forced = import.meta.env.DEV && process.env.SPACE_HOST === 'fake' ? cookieOf(request, 'atomes-dev-spaces') : undefined;
+  return forced === 'on' || forced === 'off' ? forced === 'on' : spacesSetting(process.env);
+}
 
 // DATA_DIR, with the migration steps of `library.sqlite` and `auth.sqlite`
 // run once, before any store opens (ADR 0016).

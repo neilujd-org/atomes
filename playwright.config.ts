@@ -69,6 +69,9 @@ export default defineConfig({
       // Import from BookHive reads a fake AT Protocol Account (src/lib/server/bookhive.fake.ts).
       BOOKHIVE_SOURCE: 'recorded',
       DEV_TOOLBAR: 'off',
+      // The reader's Space answers from memory (src/lib/server/space-host.fake.ts). SPACES stays off:
+      // e2e/spaces.spec.ts turns it on per browser with the dev cookie `atomes-dev-spaces`.
+      SPACE_HOST: 'fake',
       DATA_DIR: 'data-e2e',
       LANDING_PAGE: 'on',
       // /request-access and the Access Requests part of the admin panel (ADR 0025).
