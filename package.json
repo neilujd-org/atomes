@@ -23,9 +23,9 @@
   "dependencies": {
     "@astrojs/node": "^11.1.9",
     "@astrojs/preact": "^6.1.2",
-    "@atproto-labs/fetch-node": "^0.4.5",
-    "@atproto/lexicon": "^0.7.19",
-    "@atproto/oauth-client-node": "^0.5.16",
+    "@atproto-labs/fetch-node": "^0.6.1",
+    "@atproto/lexicon": "^0.7.25",
+    "@atproto/oauth-client-node": "^0.6.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@lucide/astro": "^1.68.0",
     "astro": "^7.4.5",
@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@atproto/syntax": "^0.7.7",
+    "@atproto/syntax": "^0.8.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.0",
     "@resvg/resvg-js": "2.6.2",
