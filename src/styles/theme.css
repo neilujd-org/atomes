@@ -123,6 +123,8 @@
   --type-button: 15px;
   /* The title of a dialog or a sheet. */
   --type-heading: 18px;
+  /* A field focused by touch: iOS zooms in on a focused field under 16 px. */
+  --type-field-touch: 16px;
   --type-small: 13px;
   --type-chip: 12px;
   /* The count of the selection bar. */

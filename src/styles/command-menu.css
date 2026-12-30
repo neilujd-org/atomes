@@ -31,6 +31,12 @@
   font-size: var(--type-body);
 }
 
+@media (pointer: coarse) {
+  .command-menu-words {
+    font-size: var(--type-field-touch);
+  }
+}
+
 .command-menu-options {
   overflow-y: auto;
   padding: var(--space-6);
@@ -61,6 +67,13 @@
 
 .command-menu-detail {
   margin-left: auto;
+  color: var(--secondary);
+  font-size: var(--type-small);
+}
+
+/* While the Library is read, under the screens found: not a row, so not "no match". */
+.command-menu-reading {
+  padding: 0 var(--space-16) var(--space-10);
   color: var(--secondary);
   font-size: var(--type-small);
 }

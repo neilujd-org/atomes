@@ -1,24 +1,46 @@
 // The command menu (⌘K, ATO-267; ui-direction "Command menu"). AppShell
 // imports this module at the first use, so no page loads it before.
 import { render } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { checkedAccount } from '../lib/auth/server-client';
-import { menuEntries, menuScreens, type MenuEntry } from '../lib/command-menu';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { checkedAccount, openOwnSpace } from '../lib/auth/server-client';
+import { onDevice } from '../lib/catalog/device';
+import { libraryEntries, menuEntries, menuScreens, type MenuEntry } from '../lib/command-menu';
 import { compareText, pageLanguage, t } from '../lib/i18n/i18n';
+import { libraryBooks } from '../lib/library/browse';
+import { loadLibrary } from '../lib/library/library';
+import { librarySeries } from '../lib/library/series-mode';
 import '../styles/command-menu.css';
 
 // Asked once per page, at the first open: the Admin entry shows once the
-// session says Admin. The Series and books of the Library come next (ATO-267, part 2).
+// session says Admin; the Series and books once the Library of the reader's own
+// Space is read. Only ISBNs leave the device (the Catalog), never the typed words.
 let admin: Promise<boolean> | undefined;
-const library: MenuEntry[] = [];
+let library: Promise<MenuEntry[]> | undefined;
 let open = false;
 
-export function openCommandMenu(): void {
+async function readLibrary(): Promise<MenuEntry[]> {
+  const own = await openOwnSpace();
+  if (!own) return [];
+  const { library } = await loadLibrary(own.space, () => undefined);
+  const editions = await onDevice().editions([...library.copies, ...library.readingStatuses].map(({ value }) => value.isbn));
+  const books = libraryBooks(library, editions, []);
+  return libraryEntries(books, librarySeries(books, library, editions));
+}
+
+/**
+ * `opener` gets the focus back at the close; by default, the focused element.
+ * `firstWords` gives the words typed before the menu showed, read when its field takes the focus.
+ */
+export function openCommandMenu(opener = document.activeElement, firstWords = () => ''): void {
   if (open || document.querySelector('dialog[open]')) return;
   open = true;
   // A failed check gives no Admin entry until the next page.
   admin ??= checkedAccount().then((account) => account?.admin === true, () => false);
-  const opener = document.activeElement;
+  // A failed read gives the screens and the Search row, and is tried again at the next open.
+  library ??= readLibrary().catch(() => {
+    library = undefined;
+    return [];
+  });
   const root = document.body.appendChild(document.createElement('div'));
   const closed = () => {
     render(null, root);
@@ -27,26 +49,42 @@ export function openCommandMenu(): void {
     // Back to where the focus was (the browser does it too, not every one).
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   };
-  render(<CommandMenu admin={admin} onClosed={closed} />, root);
+  render(<CommandMenu admin={admin} library={library} firstWords={firstWords} onClosed={closed} />, root);
 }
 
-function CommandMenu({ admin, onClosed }: { admin: Promise<boolean>; onClosed: () => void }) {
+function CommandMenu({
+  admin,
+  library,
+  firstWords,
+  onClosed,
+}: {
+  admin: Promise<boolean>;
+  library: Promise<MenuEntry[]>;
+  firstWords: () => string;
+  onClosed: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [words, setWords] = useState('');
   const [active, setActive] = useState(0);
   const [isAdmin, setAdmin] = useState(false);
+  // Undefined while the Library is read.
+  const [books, setBooks] = useState<MenuEntry[]>();
 
   useEffect(() => {
     dialog.current!.showModal();
+    // After showModal: from there on, the letters go to the menu field.
+    setWords(firstWords());
     void admin.then(setAdmin);
-  }, [admin]);
+    void library.then(setBooks);
+  }, [admin, library, firstWords]);
 
-  // Never empty: the screens with no words, the Search row with words.
-  const entries = menuEntries(words, menuScreens(isAdmin), library, compareText(pageLanguage()));
+  // Empty only while the Library is read and no screen holds the words.
+  const entries = useMemo(() => menuEntries(words, menuScreens(isAdmin), books, compareText(pageLanguage())), [words, isAdmin, books]);
   const current = Math.min(active, entries.length - 1);
   useEffect(() => document.getElementById(`menu-option-${current}`)?.scrollIntoView({ block: 'nearest' }), [current]);
 
-  function go(entry: MenuEntry) {
+  function go(entry: MenuEntry | undefined) {
+    if (!entry) return;
     dialog.current!.close();
     location.assign(entry.href);
   }
@@ -55,7 +93,7 @@ function CommandMenu({ admin, onClosed }: { admin: Promise<boolean>; onClosed: (
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step) {
       event.preventDefault();
-      setActive((current + step + entries.length) % entries.length);
+      if (entries.length > 0) setActive((current + step + entries.length) % entries.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       go(entries[current]);
@@ -74,7 +112,7 @@ function CommandMenu({ admin, onClosed }: { admin: Promise<boolean>; onClosed: (
         aria-expanded="true"
         aria-controls="menu-options"
         aria-autocomplete="list"
-        aria-activedescendant={`menu-option-${current}`}
+        aria-activedescendant={entries.length > 0 ? `menu-option-${current}` : undefined}
         autocomplete="off"
         spellcheck={false}
         value={words}
@@ -89,7 +127,8 @@ function CommandMenu({ admin, onClosed }: { admin: Promise<boolean>; onClosed: (
           </li>
         ))}
       </ul>
-      <p class="visually-hidden" role="status">{t('menu.found', entries.length)}</p>
+      {!books && words.trim() && <p class="command-menu-reading">{t('menu.reading')}</p>}
+      <p class="visually-hidden" role="status">{books || !words.trim() ? t('menu.found', entries.length) : t('menu.reading')}</p>
     </dialog>
   );
 }

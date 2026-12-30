@@ -110,7 +110,8 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <span>Atomes</span>
               </a>
               <EnvironmentBadge place="sidebar" />
-              <a class="frame-icon" href="/library">
+              <!-- Opens the command menu once the page script runs; before, the Library. -->
+              <a class="frame-icon" href="/library" data-command-menu>
                 <Icon name="search" />
                 <span class="visually-hidden">{t('nav.search')}</span>
               </a>
@@ -168,6 +169,16 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
                 <h1 class="view-title" data-view-title>{title}</h1>
               </div>
               <slot name="actions" />
+              {
+                // Phone: the command menu with no keyboard, as the sidebar icon. Not on the
+                // Library, whose own search field finds its books.
+                (current !== 'library' || detail) && (
+                  <a class="icon-button header-search" href="/library" data-command-menu>
+                    <Icon name="search" />
+                    <span class="visually-hidden">{t('nav.search')}</span>
+                  </a>
+                )
+              }
             </header>
             <div class="view-body">
               <slot />
@@ -266,14 +277,42 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   });
   if (sidebarToggle) sidebarToggle.disabled = false;
 
-  // The command menu (ATO-267): ⌘K or Ctrl+K, on the screens with the frame (the
-  // only ones with the sidebar toggle). Its code loads at the first use; never over another dialog.
+  // The command menu (ATO-267): ⌘K or Ctrl+K, or a Search icon (sidebar, phone
+  // header), on the screens with the frame (the only ones with the sidebar
+  // toggle). Its code loads at the first use; never over another dialog.
+  const canOpen = () => sidebarToggle && !document.querySelector('dialog[open]');
+  const loadMenu = () => import('../islands/CommandMenu');
   addEventListener('keydown', (event) => {
-    if (!sidebarToggle || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    if (document.querySelector('dialog[open]')) return;
+    if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !canOpen()) return;
     event.preventDefault();
-    void import('../islands/CommandMenu').then(({ openCommandMenu }) => openCommandMenu());
+    void loadMenu().then(({ openCommandMenu }) => openCommandMenu());
   });
+  // A click with a modifier keeps the link: the Library in a new tab.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-command-menu]'))
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !canOpen()) return;
+      event.preventDefault();
+      // iOS opens the on-screen keyboard only for a focus given inside the tap, and the
+      // menu field gets it after the code loads: a hidden field holds the focus (and
+      // the keyboard, and the letters typed meanwhile) until then.
+      const holder = document.body.appendChild(document.createElement('input'));
+      holder.className = 'visually-hidden';
+      holder.tabIndex = -1;
+      holder.setAttribute('aria-hidden', 'true');
+      Object.assign(holder.style, { position: 'fixed', top: '0', fontSize: 'var(--type-field-touch)' });
+      // Its only way out: Chromium fires blur on remove(), and a second remove() throws.
+      holder.addEventListener('blur', () => holder.remove());
+      holder.focus({ preventScroll: true });
+      void loadMenu().then(
+        // The link, not the focused element: WebKit does not focus a clicked link.
+        ({ openCommandMenu }) => openCommandMenu(link, () => holder.value),
+        // No menu code (offline, a new deploy): the link does its job.
+        () => {
+          location.assign(link.href);
+          holder.blur();
+        },
+      );
+    });
 
   startConnectionStatus();
   if (!openPaths.includes(location.pathname)) void startGuestBadge();
@@ -386,6 +425,7 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
   }
 
   .view-heading {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -415,7 +455,8 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
       pointer-events: none;
     }
 
-    .view-header.detail .back {
+    .view-header.detail .back,
+    .view-header.detail .header-search {
       margin-left: 0;
       border: var(--hairline) solid var(--line-control);
       border-radius: var(--radius-pill);
@@ -546,6 +587,10 @@ const tabCurrent = (key: Section) => ariaCurrent(key) ?? (key === 'settings' && 
       border: 1px solid var(--line);
       border-radius: var(--radius-panel);
       overflow-y: auto;
+    }
+
+    .header-search {
+      display: none;
     }
 
     .view-header {

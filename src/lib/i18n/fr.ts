@@ -12,7 +12,7 @@ export const fr: typeof en = {
   // Frame (AppShell, ConnectionStatus, toasts)
   'nav.main': 'Navigation principale',
   'nav.brand': 'Atomes, Accueil',
-  'nav.search': 'Chercher dans la bibliothèque',
+  'nav.search': 'Rechercher',
   'nav.check-book': 'Vérifier un livre',
   'nav.home': 'Accueil',
   'nav.library': 'Bibliothèque',
@@ -26,7 +26,8 @@ export const fr: typeof en = {
   'nav.collapse': 'Réduire la barre latérale',
   'nav.expand': 'Ouvrir la barre latérale',
   'menu.title': 'Aller à',
-  'menu.words': 'Un écran ou un réglage',
+  'menu.words': 'Un écran, un livre, une série',
+  'menu.reading': 'Lecture de votre bibliothèque…',
   'menu.search': (words) => `Rechercher « ${words} »`,
   'menu.found': (count) => (count === 1 ? '1 résultat' : `${number(count)} résultats`),
   'common.close': 'Fermer',
@@ -318,13 +319,13 @@ Ce que cette instance garde : ${privacy}`,
   'profile.save': 'Enregistrer le profil',
   'publish.title': 'Publier aussi sur mon compte AT Protocol',
   'publish.hint':
-    'Seulement un profil public. Atomes met ce que votre profil montre, et votre nom affiché, sur votre compte AT Protocol. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes.',
+    'Seulement un profil public. Atomes met ce que votre profil montre, et votre nom affiché, sur votre compte AT Protocol. Avec les statistiques, il met aussi le nombre de livres que vous possédez et le nombre que vous lisez chaque année, sans les œuvres que vous masquez. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de Vérification cadeau ne quittent jamais Atomes.',
   'publish.on': 'Publié : public pour tout le réseau.',
   'publish.published': 'Profil publié sur votre compte AT Protocol.',
   'publish.off': 'Non publié.',
   'publish.confirm-title': 'Publier sur votre compte AT Protocol ?',
   'publish.confirm-text':
-    'Atomes met ce que votre profil montre sur votre compte AT Protocol, avec votre nom affiché. C’est public pour tout le réseau : tout le monde peut le lire, même sans compte Atomes, et voir que c’est à vous. Si vous arrêtez, Atomes demande à votre compte de le supprimer, mais une suppression n’est qu’une demande : d’autres applis ont pu en garder une copie.',
+    'Atomes met ce que votre profil montre sur votre compte AT Protocol, avec votre nom affiché. Avec les statistiques, il met aussi le nombre de livres que vous possédez et le nombre que vous lisez chaque année, sans les œuvres que vous masquez. C’est public pour tout le réseau : tout le monde peut le lire, même sans compte Atomes, et voir que c’est à vous. Si vous arrêtez, Atomes demande à votre compte de le supprimer, mais une suppression n’est qu’une demande : d’autres applis ont pu en garder une copie.',
   'publish.confirm': 'Publier',
   'publish.stop-title': 'Arrêter de publier ?',
   'publish.stop-text': 'Atomes demande à votre compte AT Protocol de supprimer tout ce qu’il a publié. Une suppression n’est qu’une demande : des copies détenues par d’autres peuvent rester.',
@@ -1168,7 +1169,7 @@ Ce que cette instance garde : ${privacy}`,
   'privacy.profile-gift-check':
     'La vérification cadeau est une option de votre profil, avec n’importe quelle audience. Un visiteur donne un ISBN et apprend si vous l’avez, si vous avez une autre édition, si vous le voulez (il est dans À acheter) ou si vous ne l’avez pas. Une œuvre masquée répond toujours « ne l’a pas ». Aucun visiteur n’apprend un statut de lecture. Pour limiter les abus, un visiteur peut faire 10 vérifications par jour et par profil, et 100 par jour au total ; pour cela, l’instance ne garde le visiteur que sous forme d’empreinte, jusqu’à la fin du jour. Vous voyez seulement le nombre de vérifications des 30 derniers jours, jamais qui a demandé ni quoi.',
   'privacy.profile-published':
-    'Seul un profil public peut aussi être publié sur votre compte AT Protocol : les enregistrements qu’il montre et un enregistrement de profil. Ils sont alors publics pour tout le réseau, d’autres applis peuvent les copier, et une suppression n’est qu’une demande. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de la vérification cadeau ne vont jamais sur votre compte AT Protocol. Rien n’est publié tant que vous ne l’activez pas.',
+    'Seul un profil public peut aussi être publié sur votre compte AT Protocol : les enregistrements qu’il montre et un enregistrement de profil. Avec les statistiques, l’enregistrement de profil contient aussi le nombre de livres que vous possédez et le nombre que vous lisez chaque année, sans les œuvres que vous masquez. Ils sont alors publics pour tout le réseau, d’autres applis peuvent les copier, et une suppression n’est qu’une demande. Les prêts, les éléments masqués, les lecteurs autorisés et les réglages de la vérification cadeau ne vont jamais sur votre compte AT Protocol. Rien n’est publié tant que vous ne l’activez pas.',
   'privacy.profile-ended':
     'Avant les profils, vous pouviez partager des catégories sur votre compte AT Protocol. C’est fini : chaque bibliothèque est repartie en privé, et Atomes supprime les enregistrements qui étaient partagés. Il ne peut pas supprimer les copies que d’autres détiennent.',
   'privacy.basis-heading': 'Pourquoi',
@@ -1181,7 +1182,7 @@ Ce que cette instance garde : ${privacy}`,
     'Si vous n’utilisez pas votre compte pendant 2 ans, l’instance le supprime, comme le fait « Supprimer mon compte ». Les 2 ans partent de votre dernier jour d’activité, ou du jour de votre inscription. Si votre compte a une adresse e-mail, vous recevez un e-mail 30 jours avant ; utiliser l’instance pendant ce temps garde votre compte. Sans adresse e-mail, rien ne peut vous prévenir : le compte est supprimé après 2 ans, sans avertissement. Le compte d’un administrateur n’est pas supprimé ainsi.',
   'privacy.rights-backups': 'Les sauvegardes chiffrées la gardent encore 30 jours au plus.',
   'privacy.requests': 'Pour toute autre demande, écrivez au contact ci-dessus.',
-  'privacy.updated': 'Dernière modification : 22 décembre 2026.',
+  'privacy.updated': 'Dernière modification : 24 décembre 2026.',
   // Legal notice (src/pages/legal.astro, CORE-160), approved by the owner on
   // 2026-11-19 (CORE-162). A change to it needs the owner's approval and a new date.
   'legal.title': 'Mentions légales',
