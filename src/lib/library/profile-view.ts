@@ -93,10 +93,16 @@ export function profileView(everything: Library, parts: Parts, editions: Edition
     );
   }
   if (parts.statistics) {
-    const count = statistics({ library: everything, editions, labels: [], query: { period: 'all', label: null, ownedOnly: false }, language, today });
+    const count = profileStatistics(everything, editions, language, today);
     view.statistics = { read: count.read, added: count.added, ownedCopies: count.owned.copies, reading: count.reading, lentNow: count.loans.lentNow, followed: count.followed };
   }
   return view;
+}
+
+// The Statistics of a Profile: every period, every Label. `library` is without what the
+// reader Hid. The Profile page and the published profile record (ATO-225) both count with it.
+export function profileStatistics(library: Library, editions: Editions, language: Language, today: Date) {
+  return statistics({ library, editions, labels: [], query: { period: 'all', label: null, ownedOnly: false }, language, today });
 }
 
 // A book with no Volume number, or one that is not a number, comes after the numbered Volumes of its Series.

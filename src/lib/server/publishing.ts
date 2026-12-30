@@ -2,7 +2,7 @@
 // Public, ADR 0022 "Hosting", ADR 0003 amendment 2026-11-28). With the switch
 // on, the PDS holds the records the Profile shows (Copies, Reading Statuses,
 // Followed Series, To Buy) and one `app.atomes.profile` record (the display
-// name and which parts show). It never holds a Loan, a Label, a Hidden mark, a
+// name, which parts show and, with Statistics on, their counts: ATO-225). It never holds a Loan, a Label, a Hidden mark, a
 // Guest or a Gift Check setting: `published.ts` names no collection for them,
 // and `publicRepo` refuses any other collection before the call.
 //
@@ -44,7 +44,8 @@ import type { Edition } from '../catalog/catalog';
 import { withoutHidden, type HiddenMarks } from '../library/hidden';
 import type { Label } from '../library/label';
 import type { Library } from '../library/model';
-import { profileCollection, profileRkey, publishedProfile } from '../library/profile-record';
+import { profileCollection, profileCounts, profileRkey, publishedProfile } from '../library/profile-record';
+import { profileStatistics } from '../library/profile-view';
 import { visibleLibrary } from '../library/visible';
 import { publishedCollections, type PublishingState } from '../sharing/published';
 import type { AccountId, Did } from './accounts';
@@ -218,7 +219,9 @@ export function createPublishing({
       ]),
     ];
     const marks: HiddenMarks = hidden.marks(account);
-    const shown = visibleLibrary(withoutHidden(everything, marks, saved<Label>('app.atomes.label'), editions(isbns)), settings.parts);
+    const known = editions(isbns);
+    const notHidden = withoutHidden(everything, marks, saved<Label>('app.atomes.label'), known);
+    const shown = visibleLibrary(notHidden, settings.parts);
     // Never `shown.loans`: a Loan is never published.
     const lists: [string, { rkey: string; value: object }[]][] = [
       ['app.atomes.copy', shown.copies],
@@ -227,7 +230,9 @@ export function createPublishing({
       ['app.atomes.toBuy', shown.toBuy],
     ];
     for (const [collection, records] of lists) for (const { rkey, value } of records) wanted.get(collection)!.set(rkey, { $type: collection, ...value });
-    wanted.get(profileCollection)!.set(profileRkey, publishedProfile(settings.name, settings.parts, now()));
+    // The counts of the Profile page, computed the same way (ADR 0022, ATO-225).
+    const counts = settings.parts.statistics ? profileCounts(profileStatistics(notHidden, known, 'en', now())) : undefined;
+    wanted.get(profileCollection)!.set(profileRkey, publishedProfile(settings.name, settings.parts, now(), counts));
     return wanted;
   }
 
@@ -392,7 +397,11 @@ export function createPublishing({
           // No list first: the record is taken to be as this instance last wrote it, and the PDS refuses the write when it is not.
           const [[only, key]] = relevant as [[string, string]];
           const mine = written(account, only, key)?.cid;
-          const inLine = await settle(account, repo, only, key, wantedOf(account).get(only)?.get(key), mine ? { cid: mine, value: undefined } : undefined);
+          const wanted = wantedOf(account);
+          let inLine = await settle(account, repo, only, key, wanted.get(only)?.get(key), mine ? { cid: mine, value: undefined } : undefined);
+          // The record may change the counts of the Profile record: read it, so an unchanged one is not written again.
+          const profile = wanted.get(profileCollection)?.get(profileRkey);
+          if (profile && 'counts' in profile) inLine = (await settle(account, repo, profileCollection, profileRkey, profile, await repo.get(profileCollection, profileRkey))) && inLine;
           if (!inLine) markPending(account);
         } catch (error) {
           logFailure('publishing', error);
